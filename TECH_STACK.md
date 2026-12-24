@@ -1,0 +1,50 @@
+# Technology stack
+
+Versions were checked against the npm registry on 2026-12-24. All are free and
+open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
+
+## Runtime
+
+- **Electron 45** — application shell.
+- **better-sqlite3 13** — the only native module. Ships N-API binaries, so there
+  is no compiler requirement and no rebuild for Electron.
+- **Drizzle ORM 0.45** — typed schema and queries. SQL migrations are generated
+  by drizzle-kit, reviewed by hand and committed.
+- **Zod 4** — validation of every operation, shared by forms and IPC.
+
+## Interface
+
+- **React 19**, **React Router 7**, **TanStack Query 5** (loading, caching and
+  refresh of data read over IPC).
+- **Tailwind CSS 4**, **shadcn/ui** on **Radix UI**, **Lucide** icons.
+- **React Hook Form 7** for forms, **Sonner** for notifications.
+- **Recharts 3** — added in Phase 4 with the first real chart.
+- Fonts bundled for offline use: **Marcellus** (titles), **Hanken Grotesk**
+  (everything else, with tabular figures).
+
+## Tooling
+
+- **electron-vite 6** on **Vite 8**: one configuration for main, preload,
+  renderer.
+- **TypeScript 6.0**, not 7: typescript-eslint supports only versions below 6.1.
+- **Vitest 5** for business logic, **Playwright** driving the real Electron app.
+- **electron-builder 26** (NSIS) and **electron-updater 6** (Phase 6).
+
+## Planned for later phases
+
+- **ExcelJS 4.4** — XLSX reading and Excel export. It does not read legacy
+  `.xls`. The common alternative, SheetJS `xlsx`, is stuck at 0.18.5 on npm
+  with known vulnerabilities; the maintained build is distributed from the
+  vendor's own site. Decision to take in Phase 5, once we know whether the
+  client has any `.xls` files. "Save as .xlsx" may be enough.
+- **pdfjs-dist 6** — PDF text with positions, needed to rebuild tables. A page
+  with images and no text is reported as scanned.
+- **Papa Parse 5** — CSV, including `;` separators from French Excel.
+- PDF reports will use Electron's own `printToPDF`, with no extra library.
+
+## Deliberately not used
+
+- **NestJS, Express, JWT, axios**: there is no HTTP layer.
+- **bcrypt / argon2 packages**: Node's built-in scrypt is sufficient.
+- **A monorepo**: one application, one package. Boundaries are enforced by lint.
+- **Cloud services, telemetry, paid APIs**: none.

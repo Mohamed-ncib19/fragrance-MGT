@@ -1,0 +1,149 @@
+# Architecture
+
+Misk Fragrance is an offline-first Windows desktop application. One process owns
+the data, one window displays it, and nothing in the window can reach the data
+except through a fixed list of checked operations.
+
+## 1. Principles taken from earlier work
+
+An earlier desktop project was studied, read-only, before starting.
+
+### Kept (adapted, not copied)
+
+- **Money as integer millimes** (1 TND = 1000) and **quantities as integer
+  thousandths** of a unit. No floating point in stored values.
+- **Append-only stock ledger**: quantity on hand is the sum of movements, never
+  a stored number that can drift.
+- **Idempotency key per form** (`client_ref`), so a double click cannot book the
+  same operation twice.
+- **better-sqlite3 v13**, whose N-API binary loads in Node and in Electron
+  without a rebuild step.
+- **Release flow** `production` branch → GitHub Actions → GitHub Release →
+  electron-updater, with one publishing step so the feed is never half-updated.
+- **Per-user one-click NSIS installer** that never deletes application data.
+- UI habits: one shell with side navigation, a shared UI kit, drawers for
+  details, skeletons, error states with a retry, useful empty states.
+
+### Decided for Misk
+
+- **No local HTTP server**: Electron IPC only, nothing listens on a port.
+- **Versioned migrations** with a safety copy.
+- **Granular permissions** rather than two fixed roles.
+- **Safe restore**: always a copy first, and a rollback if the restored file
+  fails its checks.
+- **Local business day**: the date is stored on every transaction, so a sale at
+  00:30 never lands on the wrong day because of a UTC conversion.
+- **Audit inside the transaction**: an operation and its audit row succeed or
+  fail together.
+- **Renderer sandbox enabled.**
+- **Its own design system**: shadcn/ui on Radix with a light theme.
+
+## 2. Processes
+
+```
+┌──────────────────────── Main process (Node) ───────────────────────┐
+│  main/      window, IPC registration, session, updater, OS dialogs │
+│  core/      services → database (better-sqlite3 + Drizzle)         │
+└───────────────▲────────────────────────────────────────────────────┘
+                │ ipcMain.handle("domain.action")  — listed channels only
+┌───────────────┴──────────── Preload (sandboxed) ───────────────────┐
+│  window.misk.<domain>.<action>(input)   one function per operation │
+└───────────────▲────────────────────────────────────────────────────┘
+┌───────────────┴──────────── Renderer (React) ──────────────────────┐
+│  screens, forms, charts — no Node, no SQL, no file system          │
+└────────────────────────────────────────────────────────────────────┘
+```
+
+SQLite calls are synchronous and take well under a millisecond at this scale.
+Long work (document parsing, backup compression) will run in a utility process
+from Phase 5 so the window never freezes.
+
+## 3. Source layout
+
+```
+src/
+  shared/     types, Zod contracts, permission list, money and date helpers
+              (no Node, no DOM: usable everywhere)
+  core/       business logic; never imports Electron, so tests run it directly
+    db/         schema, connection, migration runner
+    services/   one file per domain
+    import/     readers → extractors → mappers → rules → validation → execution
+    backup/     backup format, verification, restore
+  main/       Electron only: window, IPC binding, updater
+  preload/    the bridge
+  renderer/   React application
+drizzle/      SQL migrations (generated, reviewed, committed)
+tests/        core tests (Vitest) and end-to-end tests (Playwright on Electron)
+```
+
+Dependency rule, checked by ESLint: `renderer → shared`, `main → core → shared`.
+`core` may not import `electron`; `renderer` may not import `core` or `main`.
+
+## 4. Life of an operation
+
+1. A screen calls `misk.users.create(input)`.
+2. Preload forwards it on the channel `users.create`. The list of functions is
+   fixed at build time; there is no generic "send anything" function.
+3. Main checks that the message comes from the application's own page.
+4. Main validates `input` with the Zod schema of the operation's contract.
+5. Main reads the session, then reloads the user and their permissions **from the
+   database**. A deactivated user or a removed permission takes effect on the
+   very next action.
+6. The registry checks the permission declared in the contract.
+7. The service checks it **again**, runs in one immediate transaction, and writes
+   its audit row in the same transaction.
+8. The result comes back as `{ ok: true, data }` or
+   `{ ok: false, error: { code, message, fields? } }`. Unexpected errors are
+   logged locally and shown as a generic message, never as a stack trace.
+
+An operation declared without a permission must be marked `public` (setup,
+login) or `authenticated` explicitly. A test fails if any operation omits it.
+
+## 5. Security decisions
+
+- `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
+- Strict Content-Security-Policy; the app loads no remote content. Fonts and
+  icons are bundled.
+- Navigation and new windows are blocked; `https` links open in the browser.
+- Passwords: scrypt (Node's built-in, no native dependency), random salt,
+  parameters stored with the hash so the cost can be raised later.
+- Sessions live in the main process memory. No token ever reaches the renderer.
+  Closing the application signs the user out.
+- Repeated failed logins lock the account for a growing delay.
+- File paths are never accepted from the renderer: main opens the system dialog
+  and passes on only what the user picked.
+
+The SQLite file itself is not encrypted. Someone with access to the Windows
+session can copy it. Protect the Windows account with a password, and use
+BitLocker if the machine could be stolen.
+
+## 6. Data location
+
+`%APPDATA%\Misk Fragrance\`
+
+```
+data/misk.sqlite     live database (WAL mode)
+data/install.json    marker proving a database existed here
+attachments/         logo, product images
+backups/             automatic and safety copies
+logs/                technical logs, no business data
+```
+
+Updating or uninstalling the application does not touch this folder.
+
+## 7. Startup states
+
+Before showing anything, main decides which state it is in:
+
+| State | Condition | Screen |
+|---|---|---|
+| `fresh` | no database, no marker | setup wizard |
+| `setup_in_progress` | database exists, setup not completed | wizard, resumed |
+| `ready` | setup completed | login |
+| `database_missing` | marker present, database gone | recovery |
+| `database_corrupt` | integrity check fails | recovery |
+| `database_too_new` | written by a newer version | "update the application" |
+| `migration_failed` | migration rolled back | recovery, data intact |
+
+An empty database is created only in the `fresh` state. In every other state the
+application stops and explains, instead of quietly starting over.
