@@ -24,6 +24,8 @@ export default defineConfig({
   },
   renderer: {
     resolve: { alias: { '@shared': shared, '@': resolve('src/renderer/src') } },
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss()],
+    // The security policy refuses data: fonts, so nothing may be inlined.
+    build: { assetsInlineLimit: 0 }
   }
 })

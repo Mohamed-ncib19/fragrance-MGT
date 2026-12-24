@@ -1,0 +1,42 @@
+import { useQuery } from '@tanstack/react-query'
+import { api, call } from '@/lib/api'
+import { useUser } from '@/lib/session'
+import { ErrorState, ListSkeleton, PageHeader, Panel } from '@/components/feedback'
+import { Button } from '@/components/ui/button'
+
+export function AboutPage() {
+  const user = useUser()
+  const info = useQuery({ queryKey: ['app-info'], queryFn: () => call(api.app.info()) })
+  return (
+    <>
+      <PageHeader title="À propos" />
+      <Panel>
+        {info.isPending && <ListSkeleton rows={2} />}
+        {info.isError && <ErrorState error={info.error} onRetry={() => void info.refetch()} />}
+        {info.data && (
+          <div className="grid gap-6 p-6">
+            <div>
+              <p className="font-display text-2xl">{info.data.name}</p>
+              <p className="text-muted-foreground">Version {info.data.version}</p>
+            </div>
+            <dl className="grid gap-4 text-sm">
+              <div>
+                <dt className="font-medium">Vos données</dt>
+                <dd className="mt-1 break-all text-muted-foreground">{info.data.dataFolder}</dd>
+              </div>
+              <div>
+                <dt className="font-medium">Version de la base</dt>
+                <dd className="mt-1 text-muted-foreground">{info.data.schemaVersion}</dd>
+              </div>
+            </dl>
+            {user.can('settings.manage') && (
+              <Button variant="outline" className="justify-self-start" onClick={() => void api.app.openDataFolder()}>
+                Ouvrir le dossier de données
+              </Button>
+            )}
+          </div>
+        )}
+      </Panel>
+    </>
+  )
+}

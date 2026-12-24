@@ -1,0 +1,71 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Toaster } from 'sonner'
+import type { PermissionKey } from '@shared/permissions'
+import { appStateQuery, queryClient, sessionQuery, useUser } from '@/lib/session'
+import { ErrorState } from '@/components/feedback'
+import { AppShell } from '@/components/layout/app-shell'
+import { AboutPage } from '@/pages/about'
+import { AccountPage, FirstPasswordPage } from '@/pages/account'
+import { AuditPage } from '@/pages/audit'
+import { HomePage } from '@/pages/home'
+import { LoginPage } from '@/pages/login'
+import { RecoveryPage } from '@/pages/recovery'
+import { RolesPage } from '@/pages/roles'
+import { SettingsPage } from '@/pages/settings'
+import { SetupPage } from '@/pages/setup'
+import { UsersPage } from '@/pages/users'
+
+/** Convenience only: the real check happens in the main process. */
+function Guard({ permission, children }: { permission: PermissionKey; children: ReactNode }) {
+  return useUser().can(permission) ? children : <Navigate to="/" replace />
+}
+
+/** Which part of the application is reachable: recovery, setup, login or inside. */
+function Gate() {
+  const state = useQuery(appStateQuery)
+  const session = useQuery({ ...sessionQuery, enabled: state.data?.status === 'ready' })
+
+  if (state.isError) return <ErrorState error={state.error} onRetry={() => void state.refetch()} />
+  if (!state.data) return null
+  if (state.data.status === 'fresh' || state.data.status === 'setup_in_progress') return <SetupPage draft={state.data.draft} />
+  if (state.data.status !== 'ready') return <RecoveryPage state={state.data} />
+  if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />
+  if (session.data === undefined) return null
+  if (session.data === null) return <LoginPage state={state.data} />
+  if (session.data.mustChangePassword) return <FirstPasswordPage />
+
+  return (
+    // A new account starts on the home page, not on the previous person's screen.
+    <HashRouter key={session.data.id}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<HomePage />} />
+          <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
+          <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
+          <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
+          <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
+          <Route path="compte" element={<AccountPage />} />
+          <Route path="a-propos" element={<AboutPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </HashRouter>
+  )
+}
+
+export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Gate />
+      <Toaster
+        position="bottom-right"
+        style={{
+          '--normal-bg': 'var(--card)', '--normal-text': 'var(--card-foreground)', '--normal-border': 'var(--border)',
+          fontFamily: 'var(--font-sans)'
+        } as CSSProperties}
+      />
+    </QueryClientProvider>
+  )
+}

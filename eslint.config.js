@@ -15,6 +15,8 @@ export default tseslint.config(
   { languageOptions: { globals: globals.node } },
   {
     rules: {
+      // French typography needs non-breaking spaces in visible text.
+      'no-irregular-whitespace': ['error', { skipStrings: true, skipTemplates: true, skipJSXText: true }],
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
     }
   },

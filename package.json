@@ -12,10 +12,11 @@
   },
   "packageManager": "pnpm@10.33.2",
   "scripts": {
+    "postinstall": "install-electron",
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "start": "electron-vite preview",
-    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
+    "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.e2e.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -25,8 +26,7 @@
     "dist": "electron-vite build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
-    "better-sqlite3": "13.2.0",
-    "cn": "^0.5.2"
+    "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -42,7 +42,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
     "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "^0.45.4",
     "electron": "45.8.2",
@@ -58,7 +58,6 @@
     "react-hook-form": "^7.94.0",
     "react-router-dom": "^7.18.8",
     "sonner": "^2.0.8",
-    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.3.0",
     "typescript": "~6.0.3",

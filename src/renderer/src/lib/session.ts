@@ -1,0 +1,53 @@
+import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
+import type { PermissionKey } from '@shared/permissions'
+import type { SessionUser } from '@shared/types'
+import { ApiError, api, call } from './api'
+
+export const appStateQuery = queryOptions({
+  queryKey: ['app-state'],
+  queryFn: () => call(api.app.state()),
+  staleTime: Infinity
+})
+
+export const sessionQuery = queryOptions({
+  queryKey: ['session'],
+  queryFn: () => call(api.auth.me()),
+  staleTime: Infinity
+})
+
+export const settingsQuery = queryOptions({
+  queryKey: ['settings'],
+  queryFn: () => call(api.settings.get())
+})
+
+/** Rights may have changed since the screen opened: read them again. */
+const onRefused = (error: unknown): void => {
+  if (error instanceof ApiError && ['UNAUTHENTICATED', 'FORBIDDEN', 'PASSWORD_CHANGE_REQUIRED'].includes(error.code)) {
+    void queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey })
+  }
+}
+
+export const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: onRefused }),
+  mutationCache: new MutationCache({ onError: onRefused }),
+  defaultOptions: {
+    // Local calls either work or fail for a reason: retrying hides it.
+    queries: { retry: false, refetchOnWindowFocus: false, networkMode: 'always' },
+    mutations: { retry: false, networkMode: 'always' }
+  }
+})
+
+/** Forgets everything read under the previous account. */
+export function startSession(user: SessionUser | null): void {
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => queryKey[0] !== 'app-state' && queryKey[0] !== 'session'
+  })
+  queryClient.setQueryData(sessionQuery.queryKey, user)
+}
+
+/** The signed-in user. Only used under the signed-in part of the application. */
+export function useUser(): SessionUser & { can: (permission: PermissionKey) => boolean } {
+  const { data } = useQuery(sessionQuery)
+  if (!data) throw new Error('useUser requires a session')
+  return { ...data, can: (permission) => data.permissions.includes(permission) }
+}

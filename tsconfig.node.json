@@ -5,5 +5,5 @@
     "types": ["node", "electron-vite/node"],
     "paths": { "@shared/*": ["./src/shared/*"], "@core/*": ["./src/core/*"] }
   },
-  "include": ["src/shared", "src/core", "src/main", "src/preload", "tests", "*.config.ts"]
+  "include": ["src/shared", "src/core", "src/main", "src/preload", "tests/core", "*.config.ts"]
 }

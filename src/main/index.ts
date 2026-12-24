@@ -15,6 +15,8 @@ if (!app.commandLine.hasSwitch('user-data-dir')) {
 }
 
 registerProtocolScheme()
+// Date fields and system dialogs follow the interface, not the Windows language.
+app.commandLine.appendSwitch('lang', 'fr')
 
 const paths = appPaths(
   app.getPath('userData'),
@@ -42,8 +44,10 @@ if (!app.requestSingleInstanceLock()) {
 
 async function boot(): Promise<void> {
   Menu.setApplicationMenu(null)
-  // The interface needs no camera, location or notification permission.
-  session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
+  // Copying the recovery code is the only browser permission ever needed.
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) =>
+    answer(permission === 'clipboard-sanitized-write')
+  )
   serveRenderer(path.join(import.meta.dirname, '../renderer'))
 
   application = new Application({

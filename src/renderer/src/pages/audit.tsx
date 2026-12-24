@@ -1,0 +1,162 @@
+import { Fragment, useState } from 'react'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { ChevronDown } from 'lucide-react'
+import { cn } from 'cn'
+import { formatDateTime } from '@shared/dates'
+import { PERMISSION_LABELS, type PermissionKey } from '@shared/permissions'
+import type { AuditEntry } from '@shared/types'
+import { api, call } from '@/lib/api'
+import { AUDIT_DOMAINS, actionLabel } from '@/lib/labels'
+import { settingsQuery } from '@/lib/session'
+import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel } from '@/components/feedback'
+import { Field } from '@/components/form'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+
+export function AuditPage() {
+  const [domain, setDomain] = useState('all')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [openId, setOpenId] = useState<number | null>(null)
+  const settings = useQuery(settingsQuery)
+  const audit = useInfiniteQuery({
+    queryKey: ['audit', domain, from, to],
+    initialPageParam: null as number | null,
+    queryFn: ({ pageParam }) =>
+      call(
+        api.audit.list({
+          ...(domain !== 'all' && { domain }), ...(from && { from }), ...(to && { to }),
+          ...(pageParam && { beforeId: pageParam })
+        })
+      ),
+    getNextPageParam: (page) => page.nextBeforeId
+  })
+  const entries = audit.data?.pages.flatMap((page) => page.entries)
+
+  return (
+    <>
+      <PageHeader title="Journal d'activité" description="Les actions sensibles, avec leur auteur. Ce journal ne peut être ni modifié ni effacé." />
+      <Panel>
+        <div className="flex flex-wrap gap-4 border-b p-4">
+          <Field label="Activité" className="w-56">
+            {(props) => (
+              <Select value={domain} onValueChange={setDomain}>
+                <SelectTrigger {...props}><SelectValue /></SelectTrigger>
+                <SelectContent position="popper">
+                  {AUDIT_DOMAINS.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+          <Field label="Du">
+            {(props) => <Input {...props} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />}
+          </Field>
+          <Field label="Au">
+            {(props) => <Input {...props} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />}
+          </Field>
+        </div>
+        {audit.isPending && <ListSkeleton rows={8} />}
+        {audit.isError && <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />}
+        {entries?.length === 0 && (
+          <EmptyState title="Aucune activité" description="Aucune action enregistrée pour ces critères. Élargissez la période." />
+        )}
+        {entries && entries.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-44 pl-5">Date</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Concerne</TableHead>
+                <TableHead>Par</TableHead>
+                <TableHead className="w-28"><span className="sr-only">Détail</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {entries.map((entry) => {
+                const hasDetail = entry.before !== null || entry.after !== null
+                const isOpen = openId === entry.id
+                return (
+                  <Fragment key={entry.id}>
+                    <TableRow>
+                      <TableCell className="py-2.5 pl-5">{formatDateTime(new Date(entry.at), settings.data?.dateFormat)}</TableCell>
+                      <TableCell className="font-medium">{actionLabel(entry.action)}</TableCell>
+                      <TableCell>{entry.entityLabel ?? '—'}</TableCell>
+                      <TableCell>{entry.actorName}</TableCell>
+                      <TableCell className="text-right">
+                        {hasDetail && (
+                          <Button variant="ghost" size="sm" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : entry.id)}>
+                            Détail
+                            <ChevronDown className={cn('transition-transform', isOpen && 'rotate-180')} />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                    {isOpen && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={5} className="bg-muted/40 px-5 py-4 whitespace-normal"><Changes entry={entry} /></TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+        {audit.hasNextPage && (
+          <div className="border-t p-3 text-center">
+            <Button variant="ghost" disabled={audit.isFetchingNextPage} onClick={() => void audit.fetchNextPage()}>
+              Afficher les activités plus anciennes
+            </Button>
+          </div>
+        )}
+      </Panel>
+    </>
+  )
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  nom: 'Nom', identifiant: 'Identifiant', role: 'Rôle', actif: 'Actif', exceptions: 'Exceptions', permissions: 'Droits',
+  tentatives: 'Tentatives', boutique: 'Boutique', name: 'Nom de la boutique', phone: 'Téléphone', address: 'Adresse',
+  email: 'E-mail', taxId: 'Matricule fiscal', currency: 'Devise', language: 'Langue', logoId: 'Logo',
+  dateFormat: 'Format des dates', receiptWidth: 'Format des reçus', receiptHeader: 'Haut du reçu',
+  receiptFooter: 'Bas du reçu', autoBackup: 'Sauvegarde automatique', lowStockDefault: 'Alerte de stock bas'
+}
+
+const permissionLabel = (key: string): string => PERMISSION_LABELS[key as PermissionKey] ?? key
+
+function show(value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'Vide'
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
+  if (Array.isArray(value)) {
+    if (value.length === 0) return 'Aucun'
+    return value
+      .map((item: string | { permission: string; effect: string }) =>
+        typeof item === 'string' ? permissionLabel(item) : `${item.effect === 'allow' ? 'Ajouté' : 'Retiré'} : ${permissionLabel(item.permission)}`
+      )
+      .join(', ')
+  }
+  return String(value)
+}
+
+/** Only the fields that differ, as "before" and "after". */
+function Changes({ entry }: { entry: AuditEntry }) {
+  const before = (entry.before ?? {}) as Record<string, unknown>
+  const after = (entry.after ?? {}) as Record<string, unknown>
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) => show(before[key]) !== show(after[key]))
+  if (keys.length === 0) return <p className="text-muted-foreground">Aucune valeur n'a changé.</p>
+  return (
+    <dl className="grid gap-3">
+      {keys.map((key) => (
+        <div key={key} className="grid gap-x-4 sm:grid-cols-[11rem_1fr]">
+          <dt className="font-medium">{FIELD_LABELS[key] ?? key}</dt>
+          <dd>
+            {entry.before !== null && key in before && <p className="text-muted-foreground line-through">{show(before[key])}</p>}
+            {entry.after !== null && <p>{show(after[key])}</p>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}

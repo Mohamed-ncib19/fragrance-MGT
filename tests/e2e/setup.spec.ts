@@ -1,0 +1,43 @@
+import { expect, login, shot, test } from './launch'
+
+test('first launch: setup, interruption, completion, login', async ({ boutique }) => {
+  const first = await boutique.open()
+  await expect(first.page.getByRole('heading', { name: 'Votre boutique' })).toBeVisible()
+  await shot(first.page, '01-setup-boutique')
+  await first.page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(first.page.getByText('Le nom de la boutique est obligatoire')).toBeVisible()
+  await first.page.getByLabel('Nom de la boutique').fill('Misk Fragrance (démo)')
+  await first.page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(first.page.getByRole('heading', { name: 'Votre compte' })).toBeVisible()
+  await first.app.close()
+
+  // The application was closed in the middle: it resumes where it stopped.
+  const { page } = await boutique.open()
+  await expect(page.getByRole('heading', { name: 'Votre compte' })).toBeVisible()
+  await page.getByLabel('Nom complet').fill('Amira Démo')
+  await page.getByLabel("Nom d'utilisateur").fill('Amira')
+  await page.getByLabel('Mot de passe', { exact: true }).fill('jasmin-de-nuit')
+  await page.getByLabel('Confirmer le mot de passe').fill('autre')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByText('Les deux mots de passe sont différents')).toBeVisible()
+  await shot(page, '02-setup-owner')
+  await page.getByLabel('Confirmer le mot de passe').fill('jasmin-de-nuit')
+  await page.getByRole('button', { name: 'Continuer' }).click()
+  await expect(page.getByRole('heading', { name: 'Vos préférences' })).toBeVisible()
+  await shot(page, '03-setup-preferences')
+  await page.getByRole('button', { name: 'Terminer la configuration' }).click()
+
+  await expect(page.getByTestId('recovery-code')).toHaveText(/^(\w{4}-){4}\w{4}$/)
+  await shot(page, '04-setup-done')
+  const leave = page.getByRole('button', { name: 'Aller à la connexion' })
+  await expect(leave).toBeDisabled()
+  await page.getByLabel("J'ai noté ce code").check()
+  await leave.click()
+
+  await login(page, 'amira', 'mauvais-mot-de-passe')
+  await expect(page.getByRole('alert')).toHaveText("Nom d'utilisateur ou mot de passe incorrect.")
+  await shot(page, '05-login')
+  await login(page)
+  await expect(page.getByRole('heading', { name: 'Bonjour Amira' })).toBeVisible()
+  await shot(page, '06-home')
+})
