@@ -4,48 +4,50 @@
 
 /*
  * Every colour and typeface of the application is defined here.
- * Ivory ground, black for structure and primary actions, champagne for accents.
+ * Taken from the Misk visual board: warm ivory ground, black for structure and
+ * primary actions, gold for the logo and accents.
  */
 :root {
   --radius: 0.75rem;
   /* Just right of the menu, which narrows below 1024px (see app-shell). */
   --toast-left: 16rem;
 
-  --background: #f6f1e7;
-  --foreground: #1c1813;
-  --card: #fffdf9;
-  --card-foreground: #1c1813;
-  --popover: #fffdf9;
-  --popover-foreground: #1c1813;
-  --primary: #15120e;
-  --primary-foreground: #f8f3e9;
-  --secondary: #ece2d0;
-  --secondary-foreground: #1c1813;
-  --muted: #f0e8d9;
-  --muted-foreground: #6b6051;
-  --accent: #f0e6d2;
-  --accent-foreground: #1c1813;
-  --destructive: #9c2f2b;
-  --border: #e4dac7;
-  --input: #d3c5ab;
-  --ring: #b08a48;
+  --background: #f7f2ee;
+  --foreground: #1b1917;
+  --card: #fffdfc;
+  --card-foreground: #1b1917;
+  --popover: #fffdfc;
+  --popover-foreground: #1b1917;
+  --primary: #1a1817;
+  --primary-foreground: #fbf7f3;
+  --secondary: #efe5dc;
+  --secondary-foreground: #1b1917;
+  --muted: #f3ebe4;
+  --muted-foreground: #6d625a;
+  --accent: #f3e8dc;
+  --accent-foreground: #1b1917;
+  --destructive: #a83228;
+  --border: #e9dfd7;
+  --input: #d9cbbf;
+  --ring: #b9853f;
 
-  /* Champagne: fills and rules. Its deep shade is for text on ivory. */
-  --gold: #c5a263;
-  --gold-deep: #7d5d24;
-  --success: #3f6039;
-  --warning: #8f5310;
+  /* Gold of the logo: fills and rules. Its deep shade is for text. */
+  --gold: #c58f45;
+  --gold-deep: #80551a;
+  --success: #2f6b3c;
+  --warning: #9a5207;
 
-  --sidebar: #0e0c0a;
-  --sidebar-foreground: #cfc5b4;
-  --sidebar-accent: #221d17;
-  --sidebar-accent-foreground: #fbf6ec;
-  --sidebar-border: #2b251d;
+  --sidebar: #1b1a19;
+  --sidebar-foreground: #cdc5bd;
+  --sidebar-accent: #34312e;
+  --sidebar-accent-foreground: #fffaf5;
+  --sidebar-border: #383431;
 }
 
 @theme inline {
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
-  --font-display: 'Marcellus', Georgia, serif;
+  /* Wordmark only. Titles use the interface face, as on the visual board. */
+  --font-display: 'Gilda Display', Georgia, serif;
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -136,5 +138,27 @@
 @media (width < 64rem) {
   :root {
     --toast-left: 5.25rem;
+  }
+}
+
+/* Receipts: only the receipt is printed, never the screen behind it. */
+.print-root {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 4mm;
+  }
+  html,
+  body {
+    height: auto;
+    background: #fff;
+  }
+  body > *:not(.print-root) {
+    display: none !important;
+  }
+  .print-root {
+    display: block;
+    color: #000;
   }
 }

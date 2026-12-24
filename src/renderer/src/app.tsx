@@ -5,7 +5,8 @@ import { Toaster } from 'sonner'
 import type { PermissionKey } from '@shared/permissions'
 import { appStateQuery, queryClient, sessionQuery, useUser } from '@/lib/session'
 import { ErrorState } from '@/components/feedback'
-import { AppShell } from '@/components/layout/app-shell'
+import { AppShell, PageFrame } from '@/components/layout/app-shell'
+import { CartProvider } from '@/lib/cart'
 import { AboutPage } from '@/pages/about'
 import { AccountPage, FirstPasswordPage } from '@/pages/account'
 import { AuditPage } from '@/pages/audit'
@@ -15,6 +16,13 @@ import { RecoveryPage } from '@/pages/recovery'
 import { RolesPage } from '@/pages/roles'
 import { SettingsPage } from '@/pages/settings'
 import { SetupPage } from '@/pages/setup'
+import { CustomerPage, CustomersPage } from '@/pages/shop/customers'
+import { LoyaltyPage } from '@/pages/shop/loyalty'
+import { MovementsPage } from '@/pages/shop/movements'
+import { PosPage } from '@/pages/shop/pos'
+import { ProductsPage } from '@/pages/shop/products'
+import { SalePage, SalesPage } from '@/pages/shop/sales'
+import { StockPage } from '@/pages/shop/stock'
 import { UsersPage } from '@/pages/users'
 
 /** Convenience only: the real check happens in the main process. */
@@ -39,18 +47,32 @@ function Gate() {
   return (
     // A new account starts on the home page, not on the previous person's screen.
     <HashRouter key={session.data.id}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route index element={<HomePage />} />
-          <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
-          <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
-          <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
-          <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
-          <Route path="compte" element={<AccountPage />} />
-          <Route path="a-propos" element={<AboutPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Route>
-      </Routes>
+      <CartProvider>
+        <Routes>
+          <Route element={<AppShell />}>
+            {/* The point of sale fills the window; every other screen scrolls. */}
+            <Route path="vente" element={<Guard permission="sales.create"><PosPage /></Guard>} />
+            <Route element={<PageFrame />}>
+              <Route index element={<HomePage />} />
+              <Route path="ventes" element={<Guard permission="sales.view"><SalesPage /></Guard>} />
+              <Route path="ventes/:id" element={<Guard permission="sales.view"><SalePage /></Guard>} />
+              <Route path="parfums" element={<Guard permission="products.view"><ProductsPage /></Guard>} />
+              <Route path="stock" element={<Guard permission="stock.view"><StockPage /></Guard>} />
+              <Route path="stock/mouvements" element={<Guard permission="stock.view"><MovementsPage /></Guard>} />
+              <Route path="clients" element={<Guard permission="customers.view"><CustomersPage /></Guard>} />
+              <Route path="clients/:id" element={<Guard permission="customers.view"><CustomerPage /></Guard>} />
+              <Route path="fidelite" element={<Guard permission="customers.view"><LoyaltyPage /></Guard>} />
+              <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
+              <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
+              <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
+              <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
+              <Route path="compte" element={<AccountPage />} />
+              <Route path="a-propos" element={<AboutPage />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Route>
+        </Routes>
+      </CartProvider>
     </HashRouter>
   )
 }

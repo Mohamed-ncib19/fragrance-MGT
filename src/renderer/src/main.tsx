@@ -1,5 +1,5 @@
-import '@fontsource/marcellus/latin.css'
-import '@fontsource/marcellus/latin-ext.css'
+import '@fontsource/gilda-display/latin.css'
+import '@fontsource/gilda-display/latin-ext.css'
 import '@fontsource-variable/hanken-grotesk/wght.css'
 import './styles/theme.css'
 import { StrictMode } from 'react'

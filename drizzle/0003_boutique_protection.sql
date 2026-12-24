@@ -89,6 +89,10 @@ BEGIN
 END;
 --> statement-breakpoint
 -- A stamp already used, or cancelled, cannot be used for another reward.
+CREATE TRIGGER `sale_refund_lines_enough` BEFORE INSERT ON `sale_refund_lines`
+WHEN (SELECT coalesce(sum(l.quantity), 0) FROM sale_refund_lines l WHERE l.sale_item_id = NEW.sale_item_id) + NEW.quantity
+  > (SELECT i.quantity FROM sale_items i WHERE i.id = NEW.sale_item_id)
+BEGIN SELECT RAISE(ABORT, 'more returned than sold'); END;--> statement-breakpoint
 CREATE TRIGGER `loyalty_stamps_single_use` BEFORE UPDATE OF `redemption_id` ON `loyalty_stamps`
 WHEN NEW.`redemption_id` IS NOT NULL AND (OLD.`redemption_id` IS NOT NULL OR OLD.`cancelled_at` IS NOT NULL)
 BEGIN

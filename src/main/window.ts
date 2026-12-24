@@ -14,7 +14,7 @@ export function createWindow(): BrowserWindow {
     minHeight: 640,
     show: false,
     title: 'Misk Fragrance',
-    backgroundColor: '#f6f1e7',
+    backgroundColor: '#f7f2ee',
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,

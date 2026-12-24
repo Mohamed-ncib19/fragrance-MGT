@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useWatch, type Control, type FieldErrors, type UseFormRegister, type UseFormSetValue } from 'react-hook-form'
 import { ImagePlus } from 'lucide-react'
 import type { z } from 'zod'
-import type { boutiqueSchema, preferencesSchema } from '@shared/schemas'
+import type { boutiqueSchema, preferencesSchema, salesRulesSchema } from '@shared/schemas'
 import type { Result } from '@shared/result'
 import type { LogoFile } from '@shared/types'
 import { call, errorMessage } from '@/lib/api'
@@ -18,6 +18,9 @@ import { Textarea } from '@/components/ui/textarea'
  * flat settings shape, so the two cannot drift apart.
  */
 export type SettingsForm = z.input<typeof boutiqueSchema> & z.input<typeof preferencesSchema>
+
+/** The settings screen also holds the selling rules, which the wizard does not ask. */
+export type AllSettingsForm = SettingsForm & z.input<typeof salesRulesSchema>
 
 interface Props {
   register: UseFormRegister<SettingsForm>
@@ -130,11 +133,43 @@ export function PreferenceFields({ register, control, errors }: Props) {
         {(props) => <Textarea {...props} rows={2} {...register('receiptFooter')} />}
       </Field>
       <Field
-        label="Alerte de stock bas" hint="Nombre d'unités, modifiable ensuite pour chaque article."
+        label="Alerte de stock bas" hint="Pour les flacons et emballages, en unités. Modifiable pour chaque article."
         error={errors.lowStockDefault?.message}
       >
         {(props) => (
           <Input {...props} type="number" min={0} className="max-w-32" {...register('lowStockDefault', { valueAsNumber: true })} />
+        )}
+      </Field>
+    </div>
+  )
+}
+
+export function SalesRuleFields({ register, control, errors }: {
+  register: UseFormRegister<AllSettingsForm>
+  control: Control<AllSettingsForm>
+  errors: FieldErrors<AllSettingsForm>
+}) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-2">
+      <Field
+        label="Remise maximum, en %" error={errors.discountMaxPercent?.message}
+        hint="0 : aucune remise, sauf pour les personnes qui ont le droit de dépasser la limite."
+      >
+        {(props) => <Input {...props} type="number" min={0} max={100} className="max-w-32" {...register('discountMaxPercent', { valueAsNumber: true })} />}
+      </Field>
+      <SelectField
+        control={control} name="discountScope" label="Remises possibles"
+        options={[
+          { value: 'both', label: 'Par article et sur le total' }, { value: 'line', label: 'Par article seulement' },
+          { value: 'sale', label: 'Sur le total seulement' }
+        ]}
+      />
+      <Field label="Délai de remboursement, en jours" optional hint="Vide : aucun délai, la boutique décide au cas par cas." error={errors.refundMaxDays?.message}>
+        {(props) => (
+          <Input
+            {...props} type="number" min={0} className="max-w-32"
+            {...register('refundMaxDays', { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+          />
         )}
       </Field>
     </div>

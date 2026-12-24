@@ -209,6 +209,11 @@ export function loyaltyService({ db, now }: ServiceContext) {
       })
     },
 
+    listCategories(actor: Actor): { id: number; name: string }[] {
+      requirePermission(actor, 'loyalty.manage')
+      return db.orm.select({ id: categories.id, name: categories.name }).from(categories).orderBy(categories.nameKey).all()
+    },
+
     listMembers(actor: Actor): LoyaltyMember[] {
       requirePermission(actor, 'customers.view')
       const progress = progressByCustomer(db.orm, now().getTime())

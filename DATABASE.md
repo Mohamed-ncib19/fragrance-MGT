@@ -22,13 +22,18 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
 
 - `journal_mode = WAL`, `synchronous = FULL`: a confirmed sale survives a power
   cut.
-- Triggers refuse `UPDATE` and `DELETE` on ledgers: `audit_logs` today, then
-  `stock_movements`, `payments`, `cash_movements` and `loyalty_transactions`.
-  A bug in the application cannot rewrite history silently.
+- Triggers refuse `UPDATE` and `DELETE` on `audit_logs`, `stock_movements`,
+  `purchases`, `preparations`, `sales`, `sale_items`, `sale_refunds`,
+  `sale_refund_lines` and `payments`. A bug in the application cannot rewrite
+  history silently.
+- Triggers also refuse a stock below zero, more bottles returned than sold, and a
+  loyalty stamp used twice.
 - `business_settings` and `setup_state` are limited to one row by a constraint.
 - At most one owner account, enforced by a partial unique index.
 
-## 3. Implemented (Phases 1 and 2)
+## 3. Implemented
+
+### Phases 1 and 2
 
 - **setup_state** — one row. Wizard step reached, answers so far (never the
   password), completion date.
@@ -45,54 +50,46 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
 
 Effective permissions = role permissions + `allow` − `deny`. The owner has all.
 
+### Phase 3 — Catalogue and stock
+
+- **categories**, **products** — perfume identity: code (unique), name (unique),
+  brand, category, description, image, `loyalty_eligible`, status.
+- **bottle_sizes** — volumes defined by the administrator, with `deduct_bottle` and
+  the empty-bottle item it removes.
+- **product_variants** — perfume × size with its price. Unique pair. Price changes
+  are kept in the audit log; sale lines keep their own copy.
+- **stock_items** — anything counted: `perfume`, `concentrate`, `alcohol`,
+  `ingredient`, `bottle`, `packaging`. Unit and low-stock threshold. Each perfume
+  has exactly one item, in millilitres.
+- **stock_movements** — append-only, signed quantity, type, cost, reason, user,
+  date, and the related sale, refund, purchase or preparation. Quantity on hand is
+  their sum: it is stored nowhere else.
+- **suppliers**, **purchases**, **preparations**
+
+### Phase 3 — Customers, sales, loyalty
+
+- **customers** — `phone_key` holds the digits only and is unique, so a number is
+  recognised however it is written.
+- **receipt_counters** — last number per year, incremented inside the sale.
+- **sales**, **sale_items** — amounts, copies of the name and price, and the empty
+  bottle taken. The status is computed from the refunds.
+- **sale_refunds**, **sale_refund_lines** — with return to stock or loss.
+- **payments** — cash `in` and `out`.
+- **loyalty_rules**
+- **loyalty_stamps** — one per rule and bottle bought, used by one redemption or
+  cancelled by a return.
+- **loyalty_redemptions** — one per free bottle.
+
+`client_ref`, made by the window for each form, is unique on sales, refunds,
+purchases and preparations: a double click records once.
+
+Inside a subquery, write outer columns in full (`sale_items.id`). Without a join,
+Drizzle writes a bare `id`, which SQLite resolves to the inner table.
+
 ## 4. Designed, created with their phase
 
 These are the working design. Points marked ◆ depend on an open question in
 `BUSINESS_RULES.md` and may change before the migration is written.
-
-### Phase 3 — Catalogue and stock
-
-- **categories**, **brands**
-- **products** — perfume identity: code (unique), name, brand, category,
-  description, image, status. No volume, no price.
-- **product_variants** — product × volume (`volume_milli`), selling price, SKU,
-  `loyalty_eligible` ◆, status. Unique (product, volume). This is what is sold.
-- **price_history** — previous selling prices with date and author.
-- **stock_items** — anything counted: `concentrate`, `alcohol`, `ingredient`,
-  `empty_bottle`, `packaging`, `prepared`. Unit (`ml`, `g`, `piece`), low-stock
-  threshold. A `prepared` item points to its product variant.
-- **stock_movements** — append-only. Signed quantity, type (`initial`,
-  `purchase`, `sale`, `sale_return`, `preparation_in`, `preparation_out`,
-  `adjustment`, `loss`), unit cost, reason, user, date, and the related sale,
-  purchase or preparation.
-- **stock_counts**, **stock_count_lines** — physical inventories; the difference
-  becomes an `adjustment`.
-- **suppliers**, **purchases**, **purchase_lines**
-- **formulas**, **formula_lines** — versioned, `draft` or `validated`. Never used
-  automatically while in draft ◆.
-- **preparations**, **preparation_lines** — ingredients really used, bottles
-  really produced.
-
-Quantity on hand is a view, `stock_levels`, summing movements over a covering
-index.
-
-### Phase 3 — Customers, sales, loyalty
-
-- **customers** — full name, phone (normalised, unique when present), email,
-  notes, status.
-- **sales** — receipt number (unique, yearly sequence), customer, seller,
-  business date, subtotal, discount, total, status (`completed`, `cancelled`,
-  `partially_refunded`, `refunded`), `client_ref` (unique: blocks duplicates).
-- **sale_items** — variant, snapshots, quantity, unit price, discount, total,
-  unit cost ◆, `is_reward`.
-- **payments** — append-only. Method (`cash` first), direction (`in`, `out`),
-  amount, sale.
-- **sale_refunds**, **sale_refund_lines** — with return to stock or loss ◆.
-- **loyalty_rules** — versioned: required purchases, eligibility, reward limits ◆.
-- **loyalty_transactions** — append-only: `earn`, `redeem`, `reverse`, `adjust`.
-- **loyalty_redemptions** — unique per reward and per sale line, which makes a
-  second redemption impossible at database level.
-- **counters** — receipt numbering, incremented inside the sale transaction.
 
 ### Phase 4 — Finance
 

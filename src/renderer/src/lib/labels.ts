@@ -1,5 +1,7 @@
 import { DATE_FORMATS, formatDate } from '@shared/dates'
 import { CURRENCIES, CURRENCY_CODES } from '@shared/money'
+import type { Unit } from '@shared/quantity'
+import type { MovementType, StockKind } from '@shared/types'
 
 const example = new Date(2026, 2, 8)
 
@@ -15,6 +17,15 @@ export const BACKUP_OPTIONS = [
   { value: 'weekly', label: 'Chaque semaine' },
   { value: 'off', label: 'Jamais' }
 ] as const
+
+export const KIND_LABELS: Record<StockKind, string> = {
+  perfume: 'Parfum', concentrate: 'Concentré', alcohol: 'Alcool', ingredient: 'Autre ingrédient', bottle: 'Flacon', packaging: 'Emballage'
+}
+export const UNIT_LABELS: Record<Unit, string> = { ml: 'Millilitres', g: 'Grammes', piece: 'Unités' }
+export const MOVEMENT_LABELS: Record<MovementType, string> = {
+  initial: 'Stock de départ', purchase: 'Achat', preparation_in: 'Préparation', preparation_out: 'Ingrédient utilisé', sale: 'Vente',
+  sale_return: 'Retour client', adjustment: 'Correction', loss: 'Perte', use: 'Utilisation'
+}
 
 /** Audit actions as a person would say them. */
 const ACTIONS: Record<string, string> = {
@@ -36,13 +47,46 @@ const ACTIONS: Record<string, string> = {
   'role.created': 'Rôle créé',
   'role.updated': 'Rôle modifié',
   'role.removed': 'Rôle supprimé',
-  'settings.updated': 'Paramètres modifiés'
+  'settings.updated': 'Paramètres modifiés',
+  'size.created': 'Volume ajouté',
+  'size.updated': 'Volume modifié',
+  'size.removed': 'Volume supprimé',
+  'product.created': 'Parfum ajouté',
+  'product.updated': 'Parfum modifié',
+  'product.activated': 'Parfum remis en vente',
+  'product.deactivated': 'Parfum retiré de la vente',
+  'stock.item_created': 'Article ajouté',
+  'stock.item_updated': 'Article modifié',
+  'stock.item_activated': 'Article réactivé',
+  'stock.item_deactivated': 'Article désactivé',
+  'stock.received': 'Entrée de stock',
+  'stock.prepared': 'Parfum préparé',
+  'stock.adjusted': 'Stock corrigé',
+  'stock.lost': 'Perte de stock',
+  'stock.used': 'Utilisation de stock',
+  'supplier.created': 'Fournisseur ajouté',
+  'supplier.updated': 'Fournisseur modifié',
+  'customer.created': 'Client ajouté',
+  'customer.updated': 'Client modifié',
+  'customer.activated': 'Client réactivé',
+  'customer.deactivated': 'Client désactivé',
+  'loyalty.rule_created': 'Règle de fidélité créée',
+  'loyalty.rule_updated': 'Règle de fidélité modifiée',
+  'sale.completed': 'Vente encaissée',
+  'sale.refunded': 'Vente remboursée'
 }
 export const actionLabel = (action: string): string => ACTIONS[action] ?? action
 
 export const AUDIT_DOMAINS = [
   { value: 'all', label: 'Toutes les activités' },
   { value: 'auth', label: 'Connexions' },
+  { value: 'sale', label: 'Ventes' },
+  { value: 'product', label: 'Parfums' },
+  { value: 'size', label: 'Volumes' },
+  { value: 'stock', label: 'Stock' },
+  { value: 'supplier', label: 'Fournisseurs' },
+  { value: 'customer', label: 'Clients' },
+  { value: 'loyalty', label: 'Fidélité' },
   { value: 'user', label: 'Utilisateurs' },
   { value: 'role', label: 'Rôles' },
   { value: 'settings', label: 'Paramètres' }

@@ -48,14 +48,13 @@ async function boot(): Promise<void> {
   session.defaultSession.setPermissionRequestHandler((_contents, permission, answer) =>
     answer(permission === 'clipboard-sanitized-write')
   )
-  serveRenderer(path.join(import.meta.dirname, '../renderer'))
-
   application = new Application({
     paths,
     version: app.getVersion(),
     logger,
     desktop: createDesktop(() => window)
   })
+  serveRenderer(path.join(import.meta.dirname, '../renderer'), (id) => application?.image(id) ?? null)
   registerIpc(application, () => window)
 
   window = createWindow()

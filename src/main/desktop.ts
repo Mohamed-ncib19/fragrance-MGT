@@ -5,7 +5,7 @@ export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
   return {
     async pickImage() {
       const options: OpenDialogOptions = {
-        title: 'Choisir le logo',
+        title: 'Choisir une image',
         properties: ['openFile'],
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
       }

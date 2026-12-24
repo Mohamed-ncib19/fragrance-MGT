@@ -21,9 +21,6 @@ importers:
       '@fontsource/gilda-display':
         specifier: ^5.3.1
         version: 5.3.1
-      '@fontsource/marcellus':
-        specifier: ^5.0.0
-        version: 5.3.1
       '@hookform/resolvers':
         specifier: ^7.0.27
         version: 7.0.27(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
@@ -776,9 +773,6 @@ packages:
 
   '@fontsource/gilda-display@5.3.1':
     resolution: {integrity: sha512-AyJWf1lGsoE7Q7A+3YS7/xRg7gCdHkrvgn6MYMisVDFbpevnFE/nclkCqsMeXtgpgCw57/oX7L+40Uw+AEkQ2w==}
-
-  '@fontsource/marcellus@5.3.1':
-    resolution: {integrity: sha512-Fb/9aP5tbrWsHyv7NtNsxFsISNGzYqDREtQgB3OXTT//gtr6tZoNl9+PD0keraTcuQfClmKYypz56MDn3PZMTg==}
 
   '@hookform/resolvers@7.0.27':
     resolution: {integrity: sha512-fV2NXz0RsNiW+VaIXvG+TKW5aK9WQeWu4m8OIlmJU/H4DVEm9cIrVYWf7wuw116LmL28IAvjbL2q9WkNbNH0xw==}
@@ -4365,8 +4359,6 @@ snapshots:
   '@fontsource-variable/hanken-grotesk@5.3.1': {}
 
   '@fontsource/gilda-display@5.3.1': {}
-
-  '@fontsource/marcellus@5.3.1': {}
 
   '@hookform/resolvers@7.0.27(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:

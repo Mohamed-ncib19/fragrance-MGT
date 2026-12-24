@@ -104,6 +104,7 @@ export const contract = {
 
   'loyalty.rules': op<LoyaltyRule[]>()('customers.view', nothing),
   'loyalty.saveRule': op<LoyaltyRule>()('loyalty.manage', s.loyaltyRuleSchema),
+  'loyalty.categories': op<{ id: number; name: string }[]>()('loyalty.manage', nothing),
   'loyalty.members': op<LoyaltyMember[]>()('customers.view', nothing),
 
   'sales.catalog': op<Catalog>()('sales.create', nothing),

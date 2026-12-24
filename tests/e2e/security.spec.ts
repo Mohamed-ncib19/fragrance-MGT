@@ -33,7 +33,10 @@ test('the page has no privileged access', async ({ boutique }) => {
     }
   })
   expect(reach).toEqual({
-    node: [], domains: ['app', 'audit', 'auth', 'recovery', 'roles', 'settings', 'setup', 'users'],
+    node: [], domains: [
+      'app', 'audit', 'auth', 'customers', 'loyalty', 'products', 'recovery', 'roles', 'sales', 'settings', 'setup', 'sizes', 'stock',
+      'suppliers', 'users'
+    ],
     evalBlocked: true, networkBlocked: true, outsideFile: true, frozen: true
   })
 
@@ -79,7 +82,7 @@ test('a seller cannot reach administration, by the menu or by the bridge', async
   await expect(page.getByRole('heading', { name: 'Bonjour Sami' })).toBeVisible()
   await shot(page, '21-seller-home')
   const menu = page.getByRole('navigation', { name: 'Navigation principale' })
-  await expect(menu.getByRole('link')).toHaveText(['Accueil', 'Mon compte', 'À propos'])
+  await expect(menu.getByRole('link')).toHaveText(['Accueil', 'Vente rapide', 'Ventes', 'Parfums', 'Clients', 'Fidélité', 'Mon compte', 'À propos'])
 
   await page.evaluate(() => {
     location.hash = '#/utilisateurs'

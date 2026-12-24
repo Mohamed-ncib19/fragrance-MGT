@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { Check } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { adminSchema, boutiqueSchema, newPassword, preferencesSchema, settingsSchema, type SetupDraft } from '@shared/schemas'
+import { adminSchema, boutiqueSchema, newPassword, preferencesSchema, type SetupDraft } from '@shared/schemas'
 import type { AppState } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
 import { appStateQuery, queryClient } from '@/lib/session'
@@ -27,6 +27,7 @@ const ownerSchema = adminSchema
     message: 'Les deux mots de passe sont différents'
   })
 type OwnerForm = z.input<typeof ownerSchema>
+const wizardSchema = boutiqueSchema.extend(preferencesSchema.shape)
 
 const keysOf = <T extends object>(schema: { shape: T }) => Object.keys(schema.shape) as (keyof T & string)[]
 const pick = <T extends object, K extends keyof T>(source: T, keys: readonly K[]): Pick<T, K> =>
@@ -36,7 +37,7 @@ export function SetupPage({ draft }: { draft: AppState['draft'] }) {
   // The password is never saved, so a resumed setup returns to that step at most.
   const [step, setStep] = useState(Math.min(draft?.step ?? 0, 1))
   const settings = useForm<SettingsForm>({
-    resolver: zodResolver(settingsSchema),
+    resolver: zodResolver(wizardSchema),
     defaultValues: { ...emptySettings, ...draft?.boutique, ...draft?.preferences }
   })
   const owner = useForm<OwnerForm>({
@@ -121,7 +122,7 @@ export function SetupPage({ draft }: { draft: AppState['draft'] }) {
       {done ? (
         <div className="grid gap-6">
           <div>
-            <h1 className="font-display text-4xl">Votre boutique est prête</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Votre boutique est prête</h1>
             <p className="mt-2 text-muted-foreground">Une dernière chose avant de vous connecter.</p>
           </div>
           <RecoveryCode
@@ -179,7 +180,7 @@ export function SetupPage({ draft }: { draft: AppState['draft'] }) {
 function StepTitle({ title, text }: { title: string; text: string }) {
   return (
     <div>
-      <h1 className="font-display text-4xl">{title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-2 max-w-[60ch] text-muted-foreground">{text}</p>
     </div>
   )

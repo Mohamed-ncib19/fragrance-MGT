@@ -9,9 +9,12 @@ interface Option {
   disabled?: boolean
 }
 
-/** Select bound to React Hook Form. `numeric` stores the value as a number. */
+/** Radix refuses an empty value: this one stands for "no choice". */
+const NONE = 'none'
+
+/** Select bound to React Hook Form. `numeric` stores the value as a number, `none` allows null. */
 export function SelectField<T extends FieldValues, Out>({
-  control, name, label, hint, options, numeric = false, disabled = false, placeholder = 'Choisir…'
+  control, name, label, hint, options, numeric = false, disabled = false, placeholder = 'Choisir…', none
 }: {
   control: Control<T, unknown, Out>
   name: Path<T>
@@ -21,6 +24,7 @@ export function SelectField<T extends FieldValues, Out>({
   numeric?: boolean
   disabled?: boolean
   placeholder?: string
+  none?: string
 }) {
   return (
     <Controller
@@ -30,14 +34,15 @@ export function SelectField<T extends FieldValues, Out>({
         <Field label={label} error={fieldState.error?.message} {...(hint && { hint })}>
           {(props) => (
             <Select
-              value={field.value ? String(field.value) : ''}
-              onValueChange={(value) => field.onChange(numeric ? Number(value) : value)}
+              value={field.value ? String(field.value) : none ? NONE : ''}
+              onValueChange={(value) => field.onChange(value === NONE ? null : numeric ? Number(value) : value)}
               disabled={disabled}
             >
               <SelectTrigger {...props} ref={field.ref} onBlur={field.onBlur}>
                 <SelectValue placeholder={placeholder} />
               </SelectTrigger>
               <SelectContent position="popper">
+                {none && <SelectItem value={NONE}>{none}</SelectItem>}
                 {options.map((option) => (
                   <SelectItem key={option.value} value={option.value} disabled={option.disabled ?? false}>
                     {option.label}

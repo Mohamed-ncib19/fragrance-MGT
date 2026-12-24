@@ -24,7 +24,7 @@ export function customerService({ db, now }: ServiceContext) {
         customer: customers,
         saleCount: sql<number>`count(${sales.id})`,
         lastSaleDate: sql<string | null>`max(${sales.businessDate})`,
-        spent: sql<number>`coalesce(sum(${sales.total}), 0) - coalesce(sum((select sum(amount_millimes) from sale_refunds where sale_id = ${sales.id})), 0)`
+        spent: sql<number>`coalesce(sum(${sales.total}), 0) - coalesce(sum((select sum(amount_millimes) from sale_refunds r where r.sale_id = sales.id)), 0)`
       })
       .from(customers)
       .leftJoin(sales, eq(sales.customerId, customers.id))

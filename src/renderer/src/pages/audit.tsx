@@ -121,7 +121,14 @@ const FIELD_LABELS: Record<string, string> = {
   tentatives: 'Tentatives', boutique: 'Boutique', name: 'Nom de la boutique', phone: 'Téléphone', address: 'Adresse',
   email: 'E-mail', taxId: 'Matricule fiscal', currency: 'Devise', language: 'Langue', logoId: 'Logo',
   dateFormat: 'Format des dates', receiptWidth: 'Format des reçus', receiptHeader: 'Haut du reçu',
-  receiptFooter: 'Bas du reçu', autoBackup: 'Sauvegarde automatique', lowStockDefault: 'Alerte de stock bas'
+  receiptFooter: 'Bas du reçu', autoBackup: 'Sauvegarde automatique', lowStockDefault: 'Alerte de stock bas',
+  discountMaxPercent: 'Remise maximum (%)', discountScope: 'Remises possibles', refundMaxDays: 'Délai de remboursement (jours)',
+  code: 'Code', marque: 'Marque', categorie: 'Catégorie', description: 'Description', image: 'Photo', fidelite: 'Compte pour la fidélité',
+  seuil: 'Alerte de stock bas', prix: 'Prix', volume: 'Volume', retire_flacon: 'Retire un flacon vide', articles: 'Articles', date: 'Date',
+  obtenu: 'Parfum obtenu', utilise: 'Ingrédients utilisés', quantite: 'Quantité', raison: 'Raison', unite: 'Unité', notes: 'Notes', note: 'Note',
+  total: 'Total', remise: 'Remise', offerts: 'Parfums offerts', montant: 'Montant rendu', achats: 'Parfums à acheter',
+  differents: 'Tous différents', volume_min: 'Volume minimum', remises_comptees: 'Compte les articles remisés', validite: 'Validité (jours)',
+  offert: 'Parfum offert'
 }
 
 const permissionLabel = (key: string): string => PERMISSION_LABELS[key as PermissionKey] ?? key

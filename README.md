@@ -7,11 +7,11 @@ perfumes. It works without Internet, and all data stays on the computer.
 
 Version 0.1.0, in development. **Not ready for daily use.**
 
-Available: first-launch setup, login, users, roles and permissions, activity log,
-boutique settings, recovery screens.
+Available: point of sale with receipts and refunds, perfumes and bottle sizes,
+stock with preparations and suppliers, customers, loyalty, users and permissions,
+activity log, settings, first-launch setup and recovery screens.
 
-Not built yet: products, stock, sales, customers, loyalty, finance, imports,
-backups, updates. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Not built yet: finance and reports, imports, backups, automatic updates. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Start
 

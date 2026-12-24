@@ -38,7 +38,7 @@ try {
     await document.fonts.ready
     return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, ''))
   })
-  check('bundled fonts loaded', fonts.includes('Marcellus') && fonts.includes('Hanken Grotesk Variable'))
+  check('bundled fonts loaded', fonts.includes('Gilda Display') && fonts.includes('Hanken Grotesk Variable'))
   const log = path.join(data, 'logs', 'misk.log')
   check('no error logged', !fs.existsSync(log) || !fs.readFileSync(log, 'utf8').includes('ERROR'))
 } finally {

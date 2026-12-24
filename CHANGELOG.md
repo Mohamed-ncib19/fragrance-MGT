@@ -5,6 +5,13 @@ Versions follow [semantic versioning](https://semver.org).
 ## [0.1.0] — unreleased
 
 ### Added
+- Point of sale: search, bottle sizes, customer, discounts, change, receipt.
+- Sales history, receipt reprint, refund by bottle with return to stock or loss.
+- Perfumes with photo and a price per bottle size; sizes set by the administrator.
+- Stock by movements: deliveries, preparations, counts, losses, suppliers, alerts.
+- Customers with purchases, favourite perfumes and rewards.
+- Loyalty rules: four different perfumes bought, the fifth free, and others.
+- Limits on discounts and refunds in the settings.
 - First-launch setup in three steps, resumed if the application is closed midway.
 - Owner recovery code, shown once.
 - Login, password change, growing delay after repeated failures.

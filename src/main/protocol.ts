@@ -38,9 +38,22 @@ export function registerProtocolScheme(): void {
   ])
 }
 
-export function serveRenderer(root: string): void {
+const headers = (type: string): Record<string, string> => ({
+  'Content-Type': type,
+  'Content-Security-Policy': CSP,
+  'X-Content-Type-Options': 'nosniff'
+})
+
+/** `image` finds a stored picture by number: the page never sends a path. */
+export function serveRenderer(root: string, image: (id: number) => { file: string; mime: string } | null): void {
   protocol.handle('misk', async (request) => {
     const url = new URL(request.url)
+    const media = /^\/media\/(\d{1,15})$/.exec(url.pathname)
+    if (url.host === 'app' && media) {
+      const found = image(Number(media[1]))
+      const bytes = found && (await fs.readFile(found.file).catch(() => null))
+      return bytes ? new Response(new Uint8Array(bytes), { headers: headers(found.mime) }) : new Response(null, { status: 404 })
+    }
     const file = path.normalize(path.join(root, decodeURIComponent(url.pathname)))
     const inside = file === root || file.startsWith(root + path.sep)
     if (url.host !== 'app' || !inside) return new Response(null, { status: 404 })
@@ -50,11 +63,7 @@ export function serveRenderer(root: string): void {
     if (!type) return new Response(null, { status: 404 })
     try {
       return new Response(new Uint8Array(await fs.readFile(target)), {
-        headers: {
-          'Content-Type': type,
-          'Content-Security-Policy': CSP,
-          'X-Content-Type-Options': 'nosniff'
-        }
+        headers: headers(type)
       })
     } catch {
       return new Response(null, { status: 404 })

@@ -1,11 +1,11 @@
 # Implementation plan
 
 Each phase ends with a working application, passing tests, updated documents and
-a commit on `dev`. `[x]` means built **and** verified.
+a commit on `main`. `[x]` means built **and** verified.
 
 ## Phase 0 — Inspection and planning
 - [x] Inspect the reference project: architecture, components, reusable patterns
-- [ ] Inspect the Misk visual bundle — **not found on this machine**, see below
+- [x] Inspect the Misk visual reference: a board showing every screen
 - [x] Architecture, database, stack, business rules, release documents
 
 ## Phase 1 — Foundation
@@ -28,14 +28,18 @@ button is not covered by a test (it would overwrite the tester's clipboard).
 The automatic backup preference is saved but has no effect before Phase 5; the
 screens say so.
 
-## Phase 3 — Core business operations — *needs answers Q1 to Q6*
-- [ ] Products, volumes, prices
-- [ ] Stock items, ledger, thresholds, counts, suppliers, purchases
-- [ ] Preparations with quantities really used
-- [ ] Customers
-- [ ] Point of sale: keyboard and scanner first, atomic sale, receipt
-- [ ] Cancellation and refund
-- [ ] Loyalty
+## Phase 3 — Core business operations
+- [x] Products, volumes, prices
+- [x] Stock items, ledger, thresholds, counts, suppliers, purchases
+- [x] Preparations with quantities really used
+- [x] Customers
+- [x] Point of sale: atomic sale, change, receipt
+- [x] Cancellation and refund
+- [x] Loyalty
+- [ ] Barcode scanner — no barcodes are used today, to confirm with the boutique
+
+Not verified yet: printing on a real receipt printer. The printed page was checked
+on screen only, in the 80 mm format.
 
 ## Phase 4 — Financial intelligence — *needs answers Q7 to Q10*
 - [ ] Expenses, cash movements, daily summary
@@ -61,21 +65,16 @@ screens say so.
 
 ## Known blockers
 
-- **Visual bundle.** It is not in the project folder, nor under any "misk" or
-  "parfum" name on the usual drives. The interface follows the written direction
-  of the brief. Colours and fonts are held in one file
-  (`src/renderer/src/styles/theme.css`), so aligning with the bundle later is a
-  contained change.
-- **Business questions** Q1 to Q11 in `BUSINESS_RULES.md`.
+- **Business questions** Q7 to Q11 in `BUSINESS_RULES.md`.
 
 ## Visual direction
 
-Fixed by the brief: ivory ground, black sidebar and primary actions, champagne
-gold accents, rounded cards, light borders.
+Taken from the visual board supplied by the boutique: warm ivory ground, black
+sidebar and primary actions, gold flame logo, rounded cards, light borders, green,
+orange and red status badges.
 
-Chosen here:
-- **Marcellus** for titles: a roman inscriptional face, close to perfume-label
-  lettering. **Hanken Grotesk** for the interface, tabular figures for amounts.
-- **The filling bottle** is the one signature element. It appears only where it
-  carries information: setup progress, stock level, loyalty progress.
-- Everything else stays quiet: no gradients, no decorative animation.
+- **Gilda Display** for the wordmark only. **Hanken Grotesk** for titles and the
+  interface, with tabular figures for amounts.
+- The logo and the login picture are drawn in SVG: the board is too small to be
+  cut up. A high-resolution photo can replace the login picture.
+- The boutique's own logo, once chosen in the settings, replaces the Misk one.

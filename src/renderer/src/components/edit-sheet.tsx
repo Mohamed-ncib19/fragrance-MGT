@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 
 /** Side panel holding a form: the list stays visible behind it. */
 export function EditSheet({
-  title, description, error, pending, submitLabel, onSubmit, onClose, children
+  title, description, error, pending, submitLabel, onSubmit, onClose, wide = false, children
 }: {
   title: string
   description: string
@@ -15,13 +15,14 @@ export function EditSheet({
   submitLabel: string
   onSubmit: FormEventHandler<HTMLFormElement>
   onClose: () => void
+  wide?: boolean
   children: ReactNode
 }) {
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="gap-0 data-[side=right]:sm:max-w-lg">
+      <SheetContent className={wide ? 'gap-0 data-[side=right]:sm:max-w-2xl' : 'gap-0 data-[side=right]:sm:max-w-lg'}>
         <SheetHeader className="border-b p-6">
-          <SheetTitle className="font-display text-2xl font-normal">{title}</SheetTitle>
+          <SheetTitle className="text-xl font-semibold tracking-tight">{title}</SheetTitle>
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">

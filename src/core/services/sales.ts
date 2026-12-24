@@ -48,13 +48,15 @@ interface Evaluation {
   quote: Quote
 }
 
+// Outer columns are written in full inside subqueries: without a join, Drizzle
+// writes a bare "id", which SQLite reads as the id of the inner table.
 const SUMMARY = {
   id: sales.id, number: sales.number, at: sales.at, businessDate: sales.businessDate, customerId: sales.customerId,
   customerName: customers.fullName, userName: users.fullName, totalMillimes: sales.total,
   subtotal: sales.subtotal, discount: sales.discount, rewards: sales.rewards,
-  bottles: sql<number>`(select sum(quantity) from sale_items where sale_id = ${sales.id})`,
-  returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l join sale_refunds r on r.id = l.refund_id where r.sale_id = ${sales.id})`,
-  refundedMillimes: sql<number>`(select coalesce(sum(amount_millimes), 0) from sale_refunds where sale_id = ${sales.id})`
+  bottles: sql<number>`(select sum(quantity) from sale_items where sale_id = sales.id)`,
+  returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l join sale_refunds r on r.id = l.refund_id where r.sale_id = sales.id)`,
+  refundedMillimes: sql<number>`(select coalesce(sum(amount_millimes), 0) from sale_refunds where sale_id = sales.id)`
 }
 
 const statusOf = (bottles: number, returned: number): SaleStatus =>
@@ -226,7 +228,7 @@ export function salesService({ db, now }: ServiceContext) {
         id: saleItems.id, productId: saleItems.productId, productName: saleItems.productName, volumeMilli: saleItems.volumeMilli,
         unitPrice: saleItems.unitPrice, quantity: saleItems.quantity, gross: saleItems.gross, discount: saleItems.discount,
         net: saleItems.net, isReward: saleItems.isReward,
-        returned: sql<number>`(select coalesce(sum(quantity), 0) from sale_refund_lines where sale_item_id = ${saleItems.id})`
+        returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l where l.sale_item_id = sale_items.id)`
       })
       .from(saleItems)
       .where(eq(saleItems.saleId, id))

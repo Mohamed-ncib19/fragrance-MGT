@@ -14,16 +14,20 @@ export const CURRENCY_CODES = Object.keys(CURRENCIES) as [CurrencyCode, ...Curre
 const NBSP = '\u00a0'
 
 /** 1234500 → "1 234,500 DT" */
-export function formatMoney(millimes: number, currency: CurrencyCode = 'TND'): string {
+export const formatMoney = (millimes: number, currency: CurrencyCode = 'TND'): string =>
+  `${formatAmount(millimes, currency)}${NBSP}${CURRENCIES[currency].symbol}`
+
+/** Without the symbol: "1 234,500" */
+export function formatAmount(millimes: number, currency: CurrencyCode = 'TND'): string {
   if (!Number.isSafeInteger(millimes)) throw new RangeError('Montant invalide')
-  const { symbol, decimals } = CURRENCIES[currency]
+  const { decimals } = CURRENCIES[currency]
   const abs = Math.abs(millimes)
   const step = 10 ** (3 - decimals)
   const minor = Math.round(abs / step)
   const base = 10 ** decimals
   const whole = String(Math.trunc(minor / base)).replace(/\B(?=(\d{3})+$)/g, NBSP)
   const fraction = String(minor % base).padStart(decimals, '0')
-  return `${millimes < 0 && minor > 0 ? '−' : ''}${whole},${fraction}${NBSP}${symbol}`
+  return `${millimes < 0 && minor > 0 ? '−' : ''}${whole},${fraction}`
 }
 
 /**

@@ -46,7 +46,7 @@ export function RecoveryPage({ state }: { state: AppState }) {
 
   return (
     <EntryLayout side={<Wordmark />}>
-      <h1 className="font-display text-4xl">{message?.title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{message?.title}</h1>
       <p className="mt-3 max-w-[62ch] text-muted-foreground">{message?.text}</p>
       <dl className="mt-6 text-sm">
         <dt className="font-medium">Dossier de données</dt>

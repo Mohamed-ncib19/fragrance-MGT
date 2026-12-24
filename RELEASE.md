@@ -1,11 +1,11 @@
 # Releases and updates
 
 > Status: **design**. The workflow is built in Phase 6. Nothing has been
-> published, and no GitHub repository has been created for this project.
+> released yet.
 
 ## Branches
 
-- `dev` — daily work and tests.
+- `main` — daily work and tests.
 - `production` — validated releases only. Created in Phase 6. Never force-pushed.
 
 ## Versions
@@ -41,13 +41,10 @@ Releases are not numbered from the CI run counter, because the version must tell
 
 ## Public repository
 
-The application downloads updates without credentials, so the **releases** must be
-public. Two options:
-
-- **A separate public repository for releases only** (recommended): the source
-  stays private. The workflow needs a token limited to that repository, stored as
-  a GitHub Actions secret, never in the application.
-- **One public repository**: simpler, but the source code is visible to all.
+The application downloads updates without credentials, so the releases must be
+public. This repository is public: releases can be published here, and the source
+code is visible to all. To make the source private later, publish the releases in a
+separate public repository.
 
 ## Unsigned installer
 

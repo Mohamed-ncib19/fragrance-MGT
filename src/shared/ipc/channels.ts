@@ -19,7 +19,7 @@ export const CHANNELS = [
   'stock.withdraw', 'stock.movements',
   'suppliers.list', 'suppliers.save',
   'customers.list', 'customers.get', 'customers.save', 'customers.setActive',
-  'loyalty.rules', 'loyalty.saveRule', 'loyalty.members',
+  'loyalty.rules', 'loyalty.saveRule', 'loyalty.categories', 'loyalty.members',
   'sales.catalog', 'sales.quote', 'sales.create', 'sales.list', 'sales.get', 'sales.refund',
   'audit.list'
 ] as const satisfies readonly Channel[]

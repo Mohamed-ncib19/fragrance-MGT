@@ -9,7 +9,8 @@ import { api, call, errorMessage } from '@/lib/api'
 import { startSession } from '@/lib/session'
 import { SubmitButton } from '@/components/feedback'
 import { Field, FormError, PasswordInput } from '@/components/form'
-import { EntryLayout } from '@/components/layout/entry-layout'
+import { Logo } from '@/components/brand/logo'
+import { LoginLayout } from '@/components/layout/entry-layout'
 import { RecoveryCode } from '@/components/recovery-code'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,31 +18,21 @@ import { Input } from '@/components/ui/input'
 export function LoginPage({ state }: { state: AppState }) {
   const [view, setView] = useState<'login' | 'forgotten'>('login')
   return (
-    <EntryLayout
-      side={
-        <>
-          <div className="my-auto grid justify-items-center gap-6 text-center">
-            {state.boutique?.logo && (
-              <img src={state.boutique.logo} alt="" className="size-28 rounded-xl bg-card object-contain p-2" />
-            )}
-            <p className="font-display text-4xl leading-tight text-sidebar-accent-foreground">{state.boutique?.name}</p>
-          </div>
-          <p className="text-xs opacity-65">Misk Fragrance, version {state.version}</p>
-        </>
-      }
-    >
-      <div className="w-full max-w-sm">
-        {view === 'login' ? (
-          <LoginForm onForgotten={() => setView('forgotten')} />
-        ) : (
-          <ForgottenForm onBack={() => setView('login')} />
-        )}
-      </div>
-    </EntryLayout>
+    <LoginLayout>
+      {state.boutique?.logo
+        ? <img src={state.boutique.logo} alt={state.boutique.name} className="mx-auto max-h-32 max-w-full object-contain" />
+        : <Logo className="scale-110" />}
+      {view === 'login' ? (
+        <LoginForm boutique={state.boutique?.name ?? ''} onForgotten={() => setView('forgotten')} />
+      ) : (
+        <ForgottenForm onBack={() => setView('login')} />
+      )}
+      <p className="text-center text-xs text-muted-foreground">Version {state.version}</p>
+    </LoginLayout>
   )
 }
 
-function LoginForm({ onForgotten }: { onForgotten: () => void }) {
+function LoginForm({ boutique, onForgotten }: { boutique: string; onForgotten: () => void }) {
   const form = useForm<z.input<typeof loginSchema>>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: '', password: '' }
@@ -57,7 +48,10 @@ function LoginForm({ onForgotten }: { onForgotten: () => void }) {
   const { errors } = form.formState
   return (
     <form noValidate className="grid gap-5" onSubmit={form.handleSubmit((values) => login.mutate(values))}>
-      <h1 className="font-display text-4xl">Connexion</h1>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Connexion</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{boutique}</p>
+      </div>
       <Field label="Nom d'utilisateur" error={errors.username?.message}>
         {(props) => <Input {...props} autoFocus autoComplete="off" {...form.register('username')} />}
       </Field>
@@ -66,7 +60,7 @@ function LoginForm({ onForgotten }: { onForgotten: () => void }) {
       </Field>
       <FormError message={login.error && errorMessage(login.error)} />
       <SubmitButton size="lg" pending={login.isPending}>Se connecter</SubmitButton>
-      <Button type="button" variant="link" className="justify-self-start px-0 text-gold-deep" onClick={onForgotten}>
+      <Button type="button" variant="link" className="justify-self-center px-0 text-gold-deep" onClick={onForgotten}>
         Mot de passe oublié ?
       </Button>
     </form>
@@ -86,7 +80,7 @@ function ForgottenForm({ onBack }: { onBack: () => void }) {
   if (recover.data) {
     return (
       <div className="grid gap-5">
-        <h1 className="font-display text-4xl">Accès rétabli</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Accès rétabli</h1>
         <p className="text-muted-foreground">L'ancien code ne fonctionne plus. En voici un nouveau.</p>
         <RecoveryCode code={recover.data.recoveryCode} doneLabel="Aller à la connexion" onDone={onBack} />
       </div>
@@ -95,7 +89,7 @@ function ForgottenForm({ onBack }: { onBack: () => void }) {
   return (
     <form noValidate className="grid gap-5" onSubmit={form.handleSubmit((values) => recover.mutate(values))}>
       <div>
-        <h1 className="font-display text-4xl">Mot de passe oublié</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">Mot de passe oublié</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Employé : demandez à un administrateur de réinitialiser votre mot de passe. Propriétaire : utilisez le code
           de secours noté lors de la configuration.

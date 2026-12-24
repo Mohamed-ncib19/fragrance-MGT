@@ -8,17 +8,61 @@ boutique has answered.
 
 - Currency is TND by default. Amounts are stored in millimes and shown with
   three decimals: `45,000 DT`.
-- Buy four eligible perfumes, receive the fifth free. Rules are configurable.
 - Stock is never overwritten. Every change is a movement with item, quantity,
   type, date, user, reason and related transaction.
 - Sale, stock, loyalty and payment are recorded together or not at all.
 - Cash is the only payment method at first.
-- Perfumes do not share one formula. No ingredient is deducted automatically
-  until a formula has been validated.
+- Perfumes do not share one formula. No ingredient is ever deducted
+  automatically: a preparation records the quantities really used.
 - A reward cannot be redeemed twice.
 - Nothing confirmed is ever deleted. Mistakes are corrected by an opposite entry.
 
-## 2. Safe defaults (reversible, changeable in settings)
+## 2. Confirmed by the boutique (24 December 2026, Q1 to Q6)
+
+**Q1, stock.** Each perfume has one stock, in millilitres, shared by all its
+bottle sizes. Selling a 50 ml bottle removes 50 ml. The administrator defines the
+sizes; 30, 50 and 80 ml are there at the start.
+
+**Q2, loyalty.** A customer who buys four *different* perfumes gets the fifth
+free, on all products. The administrator can define other rules; each active rule
+counts on its own.
+
+**Q3, refunds.** The boutique decides case by case: which bottles, back to stock
+or loss, with a reason. It needs the permission `sales.cancel`. The original sale
+is never edited.
+
+**Q4, not enough stock.** The sale is blocked, by the service and by the database.
+
+**Q5, discounts.** The administrator decides: maximum percentage, on lines, on the
+total or both. Exceeding the limit needs the permission `sales.discount`.
+
+**Q6, credit.** None for now: every sale is paid in full, in cash. Payments are a
+separate table, so partial payments can be added later.
+
+### How the details were settled
+
+The answers above leave some points open. Each of these is a setting or can be
+changed without touching past data. **To be confirmed by the boutique.**
+
+- **What may be the free bottle** is not assumed. The rule starts inactive until
+  the administrator chooses: any bottle, or a maximum volume or price.
+- Purchases count only from the moment a rule is active, and only when a customer
+  is chosen at the till.
+- The fifth may be free in the same sale as the first four.
+- The free bottle does not count towards the next reward. Extra bottles of the
+  same perfume are kept for the next one.
+- Progress does not expire, unless a rule sets a number of days.
+- A discounted perfume counts, unless the rule says otherwise.
+- **Empty bottles** are not deducted, unless the administrator switches it on for
+  a size. The sale is then blocked when no empty bottle is left.
+- Sellers cannot give any discount until a limit is set.
+- No time limit for refunds until one is set.
+- An exchange is a refund followed by a new sale.
+- If a refunded bottle already served to obtain a free one, the screen warns and
+  the customer keeps the free one. Returning the free bottle gives the four
+  purchases back.
+
+## 3. Safe defaults (reversible, changeable in settings)
 
 - **Business day** follows the computer's local date.
 - **Owner account**: created at setup. It always holds every permission and
@@ -35,48 +79,13 @@ boutique has answered.
   down. It is the only way back in if the owner forgets their password, since
   there is no online account to reset it.
 
-- **Two permissions added** to those of the brief: importing data
-  (`imports.manage`) and reading the activity log (`audit.view`).
+- **Three permissions added** to those of the brief: importing data
+  (`imports.manage`), reading the activity log (`audit.view`) and exceeding the
+  discount limit (`sales.discount`).
 
-## 3. Open questions
+## 4. Open questions
 
 These affect money, stock or customer rewards.
-
-### Needed before Phase 3 (stock, sales, loyalty)
-
-**Q1. What leaves the stock when a perfume is sold?**
-Blending happens in-store, so there are different possible realities:
-- A: bottles are prepared in advance; a sale removes one prepared bottle.
-- B: the perfume is blended at the counter; a sale removes concentrate, alcohol,
-  one empty bottle and packaging, which requires validated formulas.
-- C: both, depending on the perfume.
-
-*Planned foundation:* A, with a separate "preparation" step where the user enters
-the quantities really used. B and C can be added per product without changing past
-data. **Not finalised.**
-
-**Q2. Loyalty: what exactly counts, and what exactly is free?**
-- Does every bottle count, or one per visit? Three bottles in one sale: 3 or 1?
-- Must the four be the same volume, or above a minimum volume or price?
-- What may the free one be: any perfume, up to a volume, or up to a value (for
-  example the cheapest, or the average, of the four)?
-- Does the free bottle count towards the next reward?
-- Does progress expire?
-- If one of the four is refunded after the reward was used, what happens?
-
-**Q3. Refunds and cancellations.**
-- Does a returned bottle go back into sellable stock, or is it a loss?
-- Is there a time limit? Cash back, exchange, or both?
-- Who may cancel: the seller the same day, or only a manager?
-
-**Q4. Selling without enough stock.** Block the sale (planned default), or allow
-it with a warning because the count may be late?
-
-**Q5. Discounts.** By line, on the total, or both? A maximum percentage for
-sellers? Does a discounted perfume still count for loyalty?
-
-**Q6. Unpaid or partly paid sales.** Is credit ever given to a customer? If not,
-every sale is paid in full and the screen stays simpler.
 
 ### Needed before Phase 4 (finance)
 

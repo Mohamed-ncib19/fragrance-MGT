@@ -34,7 +34,6 @@
     "@eslint/js": "^10.0.0",
     "@fontsource-variable/hanken-grotesk": "^5.0.0",
     "@fontsource/gilda-display": "^5.3.1",
-    "@fontsource/marcellus": "^5.0.0",
     "@hookform/resolvers": "^7.0.27",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",

@@ -64,5 +64,5 @@ pnpm exec electron-builder --win --dir --publish never --config.directories.outp
 
 ## Git
 
-Work on `dev`. `production` will receive validated releases only and is never
+Work on `main`. `production` will receive validated releases only and is never
 force-pushed. Never commit databases, backups, client files or secrets.

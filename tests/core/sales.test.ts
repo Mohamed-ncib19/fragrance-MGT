@@ -157,6 +157,25 @@ describe('refunds', () => {
     expect((await refused('sales.refund', back(1, true))).code).toBe('INVALID_STATE')
   })
 
+  it('counts what came back article by article', async () => {
+    const { run, refused, sell, variant } = await shop()
+    // Earlier refunds, so that refund and article numbers no longer match.
+    const other = await sell([{ variantId: variant(4), quantity: 3 }])
+    const back = (sale: typeof other, index: number, quantity: number) => ({
+      clientRef: ref(), saleId: sale.id, reason: 'x', lines: [{ saleItemId: sale.items[index]!.id, quantity, restock: true }]
+    })
+    await run('sales.refund', back(other, 0, 1))
+    await run('sales.refund', back(other, 0, 1))
+    const sale = await sell([{ variantId: variant(0), quantity: 2 }, { variantId: variant(1), quantity: 2 }, { variantId: variant(2, 50) }])
+    const after = await run('sales.refund', back(sale, 1, 1))
+    expect(after.items.map((i) => i.returned)).toEqual([0, 1, 0])
+    expect((await run('sales.get', { id: other.id })).items.map((i) => i.returned)).toEqual([2])
+    expect(await run('sales.refund', back(sale, 0, 2))).toMatchObject({ refundedMillimes: 135 * DT, status: 'partially_refunded' })
+    expect((await refused('sales.refund', back(sale, 1, 2))).message).toContain('1 flacon(s) au plus')
+    const end = await run('sales.refund', { ...back(sale, 1, 1), lines: [back(sale, 1, 1).lines[0]!, back(sale, 2, 1).lines[0]!] })
+    expect(end).toMatchObject({ status: 'refunded', refundedMillimes: end.totalMillimes })
+  })
+
   it('is recorded once, needs the right, and respects the time limit', async () => {
     const boutique = await shop()
     const { run, refused, sell, variant, setRules, clock } = boutique
@@ -171,6 +190,18 @@ describe('refunds', () => {
     expect((await run('sales.get', { id: sale.id })).refundBlocked).toBeNull()
     clock.now = new Date(2027, 0, 1, 9, 0)
     expect((await refused('sales.refund', { ...input, clientRef: ref() })).message).toContain('7 jour(s)')
+  })
+
+  it('cannot exceed what was sold, even by editing the database', async () => {
+    const { app, paths, run, sell, variant } = await shop()
+    const sale = await sell([{ variantId: variant(0), quantity: 2 }])
+    const saleItemId = sale.items[0]!.id
+    await run('sales.refund', { clientRef: ref(), saleId: sale.id, reason: 'x', lines: [{ saleItemId, quantity: 1, restock: true }] })
+    app.close()
+    const { sqlite, close } = connect(paths.database)
+    const insert = sqlite.prepare('insert into sale_refund_lines (refund_id, sale_item_id, quantity, amount_millimes, restocked) values (1, ?, ?, 0, 0)')
+    expect(() => insert.run(saleItemId, 2)).toThrow(/more returned than sold/)
+    close()
   })
 
   it('cannot be aimed at another sale', async () => {
