@@ -2,6 +2,11 @@ import { z } from 'zod'
 import { DATE_FORMATS } from './dates'
 import { CURRENCY_CODES } from './money'
 import { PERMISSION_KEYS } from './permissions'
+import { UNITS } from './quantity'
+
+export const MOVEMENT_TYPES = [
+  'initial', 'purchase', 'preparation_in', 'preparation_out', 'sale', 'sale_return', 'adjustment', 'loss', 'use'
+] as const
 
 /** Validation shared by the forms and by every IPC operation. */
 
@@ -46,7 +51,19 @@ export const preferencesSchema = z.object({
     .max(100_000, 'Seuil trop élevé')
 })
 
-export const settingsSchema = boutiqueSchema.extend(preferencesSchema.shape)
+/** Selling rules left to the administrator. Not asked by the setup wizard. */
+export const salesRulesSchema = z.object({
+  /** For people without "sales.discount". 0: they cannot give any discount. */
+  discountMaxPercent: z
+    .number('Indiquez un nombre').int('Nombre entier uniquement').min(0, 'Entre 0 et 100').max(100, 'Entre 0 et 100'),
+  discountScope: z.enum(['line', 'sale', 'both']),
+  /** Null: no time limit. */
+  refundMaxDays: z
+    .number('Indiquez un nombre').int('Nombre entier uniquement').min(0, 'Nombre de jours positif').max(3650, 'Délai trop long')
+    .nullable()
+})
+
+export const settingsSchema = boutiqueSchema.extend(preferencesSchema.shape).extend(salesRulesSchema.shape)
 
 export const adminSchema = z.object({
   fullName: required(80, 'Le nom complet est obligatoire'),
@@ -120,9 +137,182 @@ export const auditQuerySchema = z.object({
 
 export const idSchema = z.object({ id })
 
+// ------------------------------------------------------------------ boutique
+
+/** Made by the window once per form: sending it twice records it once. */
+const clientRef = z.uuid()
+const amount = z.number('Montant invalide').int().min(0, 'Montant invalide').max(1_000_000_000, 'Montant trop élevé')
+const quantity = z
+  .number('Quantité invalide').int().positive('Indiquez une quantité supérieure à zéro').max(1_000_000_000, 'Quantité trop élevée')
+const threshold = z.number('Quantité invalide').int().min(0, 'Quantité invalide').max(1_000_000_000, 'Quantité trop élevée').nullable()
+const day = z.iso.date('Date invalide')
+const period = { from: day.optional(), to: day.optional() }
+const reason = required(200, 'Indiquez la raison')
+
+export const bottleSizeSchema = z.object({
+  id: id.optional(),
+  volumeMilli: quantity.max(10_000_000, '10 litres maximum'),
+  /** The sale also removes one empty bottle of this size. */
+  deductBottle: z.boolean(),
+  isActive: z.boolean()
+})
+
+export const productSchema = z.object({
+  id: id.optional(),
+  name: required(80, 'Le nom du parfum est obligatoire'),
+  /** Empty: a code is given automatically. */
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{0,19}$|^$/, 'Lettres, chiffres et tirets, 20 maximum'),
+  brand: text(60),
+  category: text(60),
+  description: text(500),
+  imageId: id.nullable(),
+  loyaltyEligible: z.boolean(),
+  thresholdMilli: threshold,
+  prices: z.array(z.object({ sizeId: id, priceMillimes: amount.min(1, 'Indiquez un prix') })).max(50)
+})
+
+export const stockItemSchema = z.object({
+  id: id.optional(),
+  kind: z.enum(['concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging']),
+  name: required(80, "Le nom de l'article est obligatoire"),
+  unit: z.enum(UNITS),
+  thresholdMilli: threshold
+})
+
+export const supplierSchema = z.object({
+  id: id.optional(),
+  name: required(80, 'Le nom du fournisseur est obligatoire'),
+  phone: text(30),
+  notes: text(300)
+})
+
+export const receiveSchema = z.object({
+  clientRef,
+  type: z.enum(['purchase', 'initial']),
+  supplierId: id.nullable(),
+  reference: text(60),
+  date: day,
+  lines: z
+    .array(z.object({ itemId: id, quantityMilli: quantity, costMillimes: amount.nullable() }))
+    .min(1, 'Ajoutez au moins un article').max(100)
+})
+
+export const prepareSchema = z.object({
+  clientRef,
+  productId: id,
+  producedMilli: quantity,
+  note: text(200),
+  lines: z.array(z.object({ itemId: id, quantityMilli: quantity })).min(1, 'Ajoutez au moins un ingrédient').max(50)
+})
+
+export const adjustSchema = z.object({
+  itemId: id,
+  countedMilli: z.number('Quantité invalide').int().min(0, 'Quantité invalide').max(1_000_000_000, 'Quantité trop élevée'),
+  /** Quantity on screen when counting: refused if it has changed since. */
+  expectedMilli: z.number().int(),
+  reason
+})
+
+export const withdrawSchema = z.object({
+  clientRef, itemId: id, quantityMilli: quantity, type: z.enum(['loss', 'use']), reason
+})
+
+export const movementQuerySchema = z.object({
+  itemId: id.optional(),
+  type: z.enum(MOVEMENT_TYPES).optional(),
+  ...period,
+  beforeId: id.optional(),
+  limit: z.number().int().min(1).max(200).default(50)
+})
+
+export const customerSchema = z.object({
+  id: id.optional(),
+  fullName: required(80, 'Le nom du client est obligatoire'),
+  phone: z.string().trim().max(30, '30 caractères maximum').regex(/^[+\d\s().-]*$/, 'Numéro invalide'),
+  email: z.union([z.literal(''), z.email('Adresse e-mail invalide').max(120)]),
+  notes: text(500)
+})
+
+const discount = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('percent'), value: z.number().int().min(1).max(10_000) }),
+    z.object({ kind: z.literal('amount'), value: amount.min(1) })
+  ])
+  .nullable()
+
+export const cartSchema = z.object({
+  customerId: id.nullable(),
+  lines: z
+    .array(
+      z.object({
+        variantId: id,
+        quantity: z.number().int().min(1).max(999),
+        discount,
+        /** Set when this bottle is the free one of a loyalty rule. */
+        rewardRuleId: id.nullable()
+      })
+    )
+    .max(100),
+  discount
+})
+
+export const saleSchema = cartSchema.extend({
+  clientRef,
+  lines: cartSchema.shape.lines.min(1, 'Le panier est vide'),
+  /** Total on screen: refused if a price has changed meanwhile. */
+  expectedTotal: amount,
+  /** Cash handed over, to work out the change. Null: exact amount. */
+  receivedMillimes: amount.nullable()
+})
+
+export const saleQuerySchema = z.object({
+  search: text(80).optional(),
+  customerId: id.optional(),
+  ...period,
+  beforeId: id.optional(),
+  limit: z.number().int().min(1).max(200).default(50)
+})
+
+export const refundSchema = z.object({
+  clientRef,
+  saleId: id,
+  reason,
+  lines: z
+    .array(z.object({ saleItemId: id, quantity: z.number().int().min(1).max(999), restock: z.boolean() }))
+    .min(1, 'Choisissez au moins un article')
+})
+
+export const loyaltyRuleSchema = z
+  .object({
+    id: id.optional(),
+    name: required(60, 'Le nom de la règle est obligatoire'),
+    requiredCount: z.number('Indiquez un nombre').int('Nombre entier uniquement').min(1, 'Au moins 1').max(100, '100 maximum'),
+    distinctPerfumes: z.boolean(),
+    /** Null: all perfumes. */
+    categoryId: id.nullable(),
+    minVolumeMilli: quantity.nullable(),
+    countsDiscounted: z.boolean(),
+    /** Null: progress never expires. */
+    validityDays: z.number('Indiquez un nombre').int('Nombre entier uniquement').min(1, 'Au moins 1 jour').max(3650, 'Durée trop longue').nullable(),
+    /** "undecided" until the administrator says what may be given away. */
+    rewardLimit: z.enum(['undecided', 'any', 'limited']),
+    rewardMaxVolumeMilli: quantity.nullable(),
+    rewardMaxPriceMillimes: amount.min(1, 'Indiquez un prix').nullable(),
+    isActive: z.boolean()
+  })
+  .refine((r) => !r.isActive || r.rewardLimit !== 'undecided', {
+    path: ['rewardLimit'], message: 'Choisissez quel parfum peut être offert'
+  })
+  .refine((r) => r.rewardLimit !== 'limited' || r.rewardMaxVolumeMilli !== null || r.rewardMaxPriceMillimes !== null, {
+    path: ['rewardLimit'], message: 'Indiquez un volume ou un prix maximum'
+  })
+
 export type Boutique = z.infer<typeof boutiqueSchema>
 export type Preferences = z.infer<typeof preferencesSchema>
+export type SalesRules = z.infer<typeof salesRulesSchema>
 export type Settings = z.infer<typeof settingsSchema>
+export type Cart = z.infer<typeof cartSchema>
+export type LoyaltyRuleInput = z.infer<typeof loyaltyRuleSchema>
 export type SetupDraft = z.infer<typeof setupDraftSchema>
 export type SetupInput = z.infer<typeof setupSchema>
 export type PermissionOverride = z.infer<typeof overrides>[number]

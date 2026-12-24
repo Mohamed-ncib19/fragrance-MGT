@@ -3,7 +3,9 @@ import type { PermissionKey } from '../permissions'
 import type { Result } from '../result'
 import * as s from '../schemas'
 import type {
-  AppInfo, AppState, AuditPage, LogoFile, RoleSummary, SessionUser, SettingsView, UserSummary
+  AppInfo, AppState, AuditPage, BottleSize, Catalog, CustomerDetail, CustomerSummary, LogoFile, LoyaltyMember,
+  LoyaltyRule, MovementPage, ProductSummary, Quote, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView,
+  StockItem, Supplier, UserSummary
 } from '../types'
 
 /**
@@ -74,6 +76,42 @@ export const contract = {
   'settings.get': op<SettingsView>()('authenticated', nothing),
   'settings.update': op<SettingsView>()('settings.manage', s.settingsSchema),
   'settings.pickLogo': op<LogoFile | null>()('settings.manage', nothing),
+
+  'sizes.list': op<BottleSize[]>()('authenticated', nothing),
+  'sizes.save': op<BottleSize>()('products.manage', s.bottleSizeSchema),
+  'sizes.remove': op<void>()('products.manage', s.idSchema),
+
+  'products.list': op<ProductSummary[]>()('products.view', nothing),
+  'products.save': op<ProductSummary>()('products.manage', s.productSchema),
+  'products.setActive': op<ProductSummary>()('products.manage', s.idSchema.extend({ isActive: z.boolean() })),
+  'products.pickImage': op<LogoFile | null>()('products.manage', nothing),
+
+  'stock.items': op<StockItem[]>()('stock.view', nothing),
+  'stock.saveItem': op<StockItem>()('stock.create', s.stockItemSchema),
+  'stock.setItemActive': op<StockItem>()('stock.create', s.idSchema.extend({ isActive: z.boolean() })),
+  'stock.receive': op<void>()('stock.create', s.receiveSchema),
+  'stock.prepare': op<void>()('stock.create', s.prepareSchema),
+  'stock.adjust': op<StockItem>()('stock.adjust', s.adjustSchema),
+  'stock.withdraw': op<StockItem>()('stock.adjust', s.withdrawSchema),
+  'stock.movements': op<MovementPage>()('stock.view', s.movementQuerySchema),
+  'suppliers.list': op<Supplier[]>()('stock.view', nothing),
+  'suppliers.save': op<Supplier>()('stock.create', s.supplierSchema),
+
+  'customers.list': op<CustomerSummary[]>()('customers.view', nothing),
+  'customers.get': op<CustomerDetail>()('customers.view', s.idSchema),
+  'customers.save': op<CustomerSummary>()('customers.manage', s.customerSchema),
+  'customers.setActive': op<CustomerSummary>()('customers.manage', s.idSchema.extend({ isActive: z.boolean() })),
+
+  'loyalty.rules': op<LoyaltyRule[]>()('customers.view', nothing),
+  'loyalty.saveRule': op<LoyaltyRule>()('loyalty.manage', s.loyaltyRuleSchema),
+  'loyalty.members': op<LoyaltyMember[]>()('customers.view', nothing),
+
+  'sales.catalog': op<Catalog>()('sales.create', nothing),
+  'sales.quote': op<Quote>()('sales.create', s.cartSchema),
+  'sales.create': op<SaleDetail>()('sales.create', s.saleSchema),
+  'sales.list': op<SalePage>()('sales.view', s.saleQuerySchema),
+  'sales.get': op<SaleDetail>()('sales.view', s.idSchema),
+  'sales.refund': op<SaleDetail>()('sales.cancel', s.refundSchema),
 
   'audit.list': op<AuditPage>()('audit.view', s.auditQuerySchema)
 } as const

@@ -61,6 +61,11 @@ export function attachmentService({ db, paths, now }: ServiceContext) {
       return { id, dataUrl: `data:${type.mime};base64,${bytes.toString('base64')}` }
     },
 
+    locate(id: number): { file: string; mime: string } | null {
+      const row = db.orm.select().from(attachments).where(eq(attachments.id, id)).get()
+      return row ? { file: fileOf(row.sha256, row.mimeType), mime: row.mimeType } : null
+    },
+
     /** Null when there is no image or its file is gone: never blocks a screen. */
     dataUrl(id: number | null | undefined): string | null {
       if (!id) return null

@@ -86,4 +86,40 @@ describe('database protections', () => {
     ).toThrow(/UNIQUE/)
     raw.close()
   })
+
+  it('upgrades a 0.1.0 database without losing anything', async () => {
+    const paths = tempPaths()
+    fs.mkdirSync(paths.dataDir, { recursive: true })
+    const old = path.join(paths.root, 'migrations-0.1.0')
+    fs.cpSync(MIGRATIONS, old, { recursive: true })
+    const journalFile = path.join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+    journal.entries = journal.entries.slice(0, 2)
+    fs.writeFileSync(journalFile, JSON.stringify(journal))
+
+    const db = connect(paths.database)
+    migrate(db.sqlite, { migrationsDir: old, backupsDir: paths.backups, now: new Date() })
+    db.sqlite.exec(`
+      insert into business_settings (id, name, phone, address, email, tax_id, currency, language, date_format, receipt_width, receipt_header, receipt_footer, auto_backup, low_stock_default, updated_at)
+        values (1, 'Boutique 0.1.0 (démo)', '', '', '', '', 'TND', 'fr', 'dd/MM/yyyy', '80mm', '', '', 'daily', 5, 0);
+      insert into roles (id, name, name_key, description, is_system, grants_all, created_at, updated_at) values (1, 'Administrateur', 'administrateur', '', 1, 1, 0, 0);
+      insert into users (id, full_name, username, password_hash, role_id, is_owner, is_active, must_change_password, created_at, updated_at)
+        values (1, 'Amira Démo', 'amira', 'x', 1, 1, 1, 0, 0, 0);
+      insert into setup_state (id, updated_at, completed_at) values (1, 1798100000000, 1798100000000);
+      insert into audit_logs (at, action, actor_id, actor_name) values (0, 'setup.completed', 1, 'Amira Démo');`)
+    db.close()
+
+    const { app } = openApp(paths)
+    const state = unwrap(await app.dispatch('app.state', undefined, WINDOW))
+    expect(state).toMatchObject({ status: 'ready', boutique: { name: 'Boutique 0.1.0 (démo)' } })
+    app.close()
+    expect(fs.readdirSync(paths.backups)).toHaveLength(1)
+    const after = connect(paths.database)
+    expect(after.sqlite.prepare('select discount_max_percent, discount_scope, refund_max_days from business_settings').get()).toEqual({
+      discount_max_percent: 0, discount_scope: 'both', refund_max_days: null
+    })
+    expect(after.sqlite.prepare('select count(*) as n from audit_logs').get()).toEqual({ n: 1 })
+    expect(after.sqlite.prepare('select count(*) as n from bottle_sizes').get()).toEqual({ n: 3 })
+    after.close()
+  })
 })

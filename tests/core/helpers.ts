@@ -5,9 +5,12 @@ import { afterEach } from 'vitest'
 import { Application, type Desktop } from '@core/app/application'
 import { silentLogger } from '@core/app/logger'
 import { appPaths, type AppPaths } from '@core/app/paths'
+import type { Channel, InputOf, OutputOf } from '@shared/ipc/contract'
 import type { PermissionKey } from '@shared/permissions'
-import type { Result } from '@shared/result'
-import type { SetupInput } from '@shared/schemas'
+import type { Discount } from '@shared/pricing'
+import type { AppErrorShape, Result } from '@shared/result'
+import type { SalesRules, SetupInput } from '@shared/schemas'
+import type { LoyaltyRule, ProductSummary } from '@shared/types'
 
 export const MIGRATIONS = path.resolve('drizzle')
 export const OWNER = { username: 'amira', password: 'jasmin-de-nuit' }
@@ -109,3 +112,69 @@ export async function employee(
   )
   return { id: user.id, roleId: role.id }
 }
+
+let refs = 0
+/** A new form reference, as the window makes one per form. */
+export const ref = (): string => `00000000-0000-4000-8000-${String(++refs).padStart(12, '0')}`
+
+export const ML = 1000
+export const DT = 1000
+
+/** Demonstration boutique: perfumes at 45 DT (30 ml) and 70 DT (50 ml), with stock. */
+export async function shop(names = ['Musk Velvet', 'Floral Dream', 'Amber Touch', 'Royal Oud', 'Pure Rose'], stock = 1000 * ML) {
+  const test = await signedInApp()
+  const run = async <C extends Channel>(channel: C, input: InputOf<C>, windowId = WINDOW): Promise<OutputOf<C>> =>
+    unwrap(await test.app.dispatch(channel, input, windowId))
+  const refused = async <C extends Channel>(channel: C, input: InputOf<C>, windowId = WINDOW): Promise<AppErrorShape> => {
+    const result = await test.app.dispatch(channel, input, windowId)
+    if (result.ok) throw new Error(`${channel} should have been refused`)
+    return result.error
+  }
+  const sizes = await run('sizes.list', undefined)
+  const size = (ml: number): number => sizes.find((s) => s.volumeMilli === ml * ML)!.id
+  const products: ProductSummary[] = []
+  for (const name of names) {
+    products.push(
+      await run('products.save', {
+        name, code: '', brand: 'Misk', category: 'Démo', description: '', imageId: null, loyaltyEligible: true, thresholdMilli: null,
+        prices: [{ sizeId: size(30), priceMillimes: 45 * DT }, { sizeId: size(50), priceMillimes: 70 * DT }]
+      })
+    )
+  }
+  const items = await run('stock.items', undefined)
+  const itemOf = (productId: number): number => items.find((i) => i.productId === productId)!.id
+  if (stock > 0 && names.length > 0) {
+    await run('stock.receive', {
+      clientRef: ref(), type: 'initial', supplierId: null, reference: '', date: '2026-12-24',
+      lines: products.map((p) => ({ itemId: itemOf(p.id), quantityMilli: stock, costMillimes: null }))
+    })
+  }
+  const variant = (index: number, ml = 30): number => products[index]!.prices.find((p) => p.volumeMilli === ml * ML)!.variantId
+  const quantity = async (itemId: number): Promise<number> =>
+    (await run('stock.items', undefined)).find((i) => i.id === itemId)!.quantityMilli
+
+  type Lines = { variantId: number; quantity?: number; discount?: Discount; rewardRuleId?: number }[]
+  const cart = (lines: Lines, customerId: number | null = null, discount: Discount | null = null) => ({
+    customerId, discount,
+    lines: lines.map((l) => ({ quantity: 1, discount: null, rewardRuleId: null, ...l }))
+  })
+  /** Quotes then records, as the point of sale does. */
+  const sell = async (lines: Lines, customerId: number | null = null, discount: Discount | null = null, windowId = WINDOW) => {
+    const content = cart(lines, customerId, discount)
+    const quote = await run('sales.quote', content, windowId)
+    return run('sales.create', { ...content, clientRef: ref(), expectedTotal: quote.total, receivedMillimes: null }, windowId)
+  }
+  const customer = async (fullName = 'Cliente Démo', phone = '') =>
+    (await run('customers.save', { fullName, phone, email: '', notes: '' })).id
+  const setRules = async (rules: Partial<SalesRules>) => {
+    const { logo: _logo, ...settings } = await run('settings.get', undefined)
+    await run('settings.update', { ...settings, ...rules })
+  }
+  /** "4 different perfumes, the 5th free", activated by the administrator. */
+  const activateLoyalty = async (changes: Partial<LoyaltyRule> = {}): Promise<LoyaltyRule> => {
+    const [{ categoryName: _name, ...rule }] = (await run('loyalty.rules', undefined)) as [LoyaltyRule]
+    return run('loyalty.saveRule', { ...rule, rewardLimit: 'any', isActive: true, ...changes })
+  }
+  return { ...test, run, refused, products, size, itemOf, variant, quantity, cart, sell, customer, setRules, activateLoyalty }
+}
+export type Shop = Awaited<ReturnType<typeof shop>>

@@ -8,10 +8,15 @@ import { loadActor, requirePermission, toSessionUser, type Actor } from '../serv
 import { attachmentService } from '../services/attachments'
 import { listAudit } from '../services/audit'
 import { authService } from '../services/auth'
+import { catalogService } from '../services/catalog'
 import type { ServiceContext } from '../services/context'
+import { customerService } from '../services/customers'
+import { loyaltyService } from '../services/loyalty'
 import type { ScryptCost } from '../services/password'
+import { salesService } from '../services/sales'
 import { settingsService } from '../services/settings'
 import { setupService } from '../services/setup'
+import { stockService } from '../services/stock'
 import type { Logger } from './logger'
 import type { AppPaths } from './paths'
 import { setAside, start } from './startup'
@@ -39,7 +44,12 @@ function createServices(context: ServiceContext) {
     auth: authService(context),
     access: accessService(context),
     settings: settingsService(context, files),
-    setup: setupService(context)
+    setup: setupService(context),
+    catalog: catalogService(context),
+    stock: stockService(context),
+    customers: customerService(context),
+    loyalty: loyaltyService(context),
+    sales: salesService(context)
   }
 }
 
@@ -136,6 +146,11 @@ export class Application {
         error: { code: 'INTERNAL', message: "Une erreur inattendue s'est produite. Rien n'a été enregistré." }
       }
     }
+  }
+
+  /** Stored image, for the window's <img> tags. Null when it does not exist. */
+  image(id: number): { file: string; mime: string } | null {
+    return this.live?.services.files.locate(id) ?? null
   }
 
   private open(): void {
@@ -259,6 +274,41 @@ export class Application {
       'settings.get': () => this.services.settings.get(),
       'settings.update': (input, call) => this.services.settings.update(signedIn(call), input),
       'settings.pickLogo': pickLogo,
+
+      'sizes.list': () => this.services.catalog.listSizes(),
+      'sizes.save': (input, call) => this.services.catalog.saveSize(signedIn(call), input),
+      'sizes.remove': ({ id }, call) => this.services.catalog.removeSize(signedIn(call), id),
+      'products.list': (_input, call) => this.services.catalog.listProducts(signedIn(call)),
+      'products.save': (input, call) => this.services.catalog.saveProduct(signedIn(call), input),
+      'products.setActive': (input, call) => this.services.catalog.setProductActive(signedIn(call), input),
+      'products.pickImage': pickLogo,
+
+      'stock.items': (_input, call) => this.services.stock.listItems(signedIn(call)),
+      'stock.saveItem': (input, call) => this.services.stock.saveItem(signedIn(call), input),
+      'stock.setItemActive': (input, call) => this.services.stock.setItemActive(signedIn(call), input),
+      'stock.receive': (input, call) => this.services.stock.receive(signedIn(call), input),
+      'stock.prepare': (input, call) => this.services.stock.prepare(signedIn(call), input),
+      'stock.adjust': (input, call) => this.services.stock.adjust(signedIn(call), input),
+      'stock.withdraw': (input, call) => this.services.stock.withdraw(signedIn(call), input),
+      'stock.movements': (query, call) => this.services.stock.movements(signedIn(call), query),
+      'suppliers.list': (_input, call) => this.services.stock.listSuppliers(signedIn(call)),
+      'suppliers.save': (input, call) => this.services.stock.saveSupplier(signedIn(call), input),
+
+      'customers.list': (_input, call) => this.services.customers.list(signedIn(call)),
+      'customers.get': ({ id }, call) => this.services.customers.get(signedIn(call), id),
+      'customers.save': (input, call) => this.services.customers.save(signedIn(call), input),
+      'customers.setActive': (input, call) => this.services.customers.setActive(signedIn(call), input),
+
+      'loyalty.rules': (_input, call) => this.services.loyalty.listRules(signedIn(call)),
+      'loyalty.saveRule': (input, call) => this.services.loyalty.saveRule(signedIn(call), input),
+      'loyalty.members': (_input, call) => this.services.loyalty.listMembers(signedIn(call)),
+
+      'sales.catalog': (_input, call) => this.services.sales.catalog(signedIn(call)),
+      'sales.quote': (cart, call) => this.services.sales.quote(signedIn(call), cart),
+      'sales.create': (input, call) => this.services.sales.create(signedIn(call), input),
+      'sales.list': (query, call) => this.services.sales.list(signedIn(call), query),
+      'sales.get': ({ id }, call) => this.services.sales.get(signedIn(call), id),
+      'sales.refund': (input, call) => this.services.sales.refund(signedIn(call), input),
 
       'audit.list': (query, call) => {
         if (!this.live) throw new AppError('INVALID_STATE', "La base de données n'est pas ouverte.")

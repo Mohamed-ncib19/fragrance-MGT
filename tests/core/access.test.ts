@@ -13,7 +13,8 @@ const forbidden = { ok: false, error: { code: 'FORBIDDEN' } }
 describe('authorisation of every operation', () => {
   it('stops an employee without rights, before even looking at the input', async () => {
     const test = await signedInApp()
-    await employee(test, 'sami', ['sales.view'], SELLER)
+    // A right that no operation uses yet.
+    await employee(test, 'sami', ['dashboard.view'], SELLER)
     const guarded = (Object.keys(contract) as Channel[]).filter((c) => !['public', 'authenticated'].includes(contract[c].access))
     expect(guarded.length).toBeGreaterThan(10)
     for (const channel of guarded) {

@@ -5,7 +5,9 @@ import {
 import type { DateFormat } from '@shared/dates'
 import type { CurrencyCode } from '@shared/money'
 import type { PermissionKey } from '@shared/permissions'
-import type { SetupDraft } from '@shared/schemas'
+import type { Unit } from '@shared/quantity'
+import type { LoyaltyRuleInput, SalesRules, SetupDraft } from '@shared/schemas'
+import type { MovementType, StockKind } from '@shared/types'
 
 /** Conventions (units, suffixes, ledgers) are described in DATABASE.md. */
 
@@ -54,6 +56,9 @@ export const businessSettings = sqliteTable(
     receiptFooter: text('receipt_footer').notNull(),
     autoBackup: text('auto_backup').$type<'off' | 'daily' | 'weekly'>().notNull(),
     lowStockDefault: integer('low_stock_default').notNull(),
+    discountMaxPercent: integer('discount_max_percent').notNull().default(0),
+    discountScope: text('discount_scope').$type<SalesRules['discountScope']>().notNull().default('both'),
+    refundMaxDays: integer('refund_max_days'),
     updatedAt: integer('updated_at').notNull()
   },
   (t) => [
@@ -149,5 +154,380 @@ export const auditLogs = sqliteTable(
     index('audit_logs_at_idx').on(t.at),
     index('audit_logs_actor_idx').on(t.actorId, t.id),
     index('audit_logs_entity_idx').on(t.entityType, t.entityId)
+  ]
+)
+
+// ----------------------------------------------------------------- catalogue
+
+export const categories = sqliteTable(
+  'categories',
+  { id: id(), name: text('name').notNull(), nameKey: text('name_key').notNull() },
+  (t) => [uniqueIndex('categories_name_key').on(t.nameKey)]
+)
+
+export const products = sqliteTable(
+  'products',
+  {
+    id: id(),
+    code: text('code').notNull(),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    brand: text('brand').notNull(),
+    categoryId: integer('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+    description: text('description').notNull(),
+    imageId: integer('image_id').references(() => attachments.id, { onDelete: 'restrict' }),
+    loyaltyEligible: bool('loyalty_eligible').notNull(),
+    isActive: bool('is_active').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (t) => [uniqueIndex('products_code').on(t.code), uniqueIndex('products_name_key').on(t.nameKey)]
+)
+
+/** Anything counted. A perfume is one item, in millilitres, whatever the bottle. */
+export const stockItems = sqliteTable(
+  'stock_items',
+  {
+    id: id(),
+    kind: text('kind').$type<StockKind>().notNull(),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    unit: text('unit').$type<Unit>().notNull(),
+    thresholdMilli: integer('threshold_milli'),
+    productId: integer('product_id').references(() => products.id, { onDelete: 'restrict' }),
+    isActive: bool('is_active').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (t) => [
+    uniqueIndex('stock_items_name_key').on(t.kind, t.nameKey),
+    uniqueIndex('stock_items_product').on(t.productId),
+    check('stock_items_kind', sql`${t.kind} in ('perfume', 'concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging')`),
+    check('stock_items_unit', sql`${t.unit} in ('ml', 'g', 'piece')`),
+    check('stock_items_perfume', sql`(${t.kind} = 'perfume') = (${t.productId} is not null)`)
+  ]
+)
+
+export const bottleSizes = sqliteTable(
+  'bottle_sizes',
+  {
+    id: id(),
+    volumeMilli: integer('volume_milli').notNull(),
+    deductBottle: bool('deduct_bottle').notNull(),
+    /** Created the first time the size is set to deduct a bottle. */
+    bottleItemId: integer('bottle_item_id').references(() => stockItems.id, { onDelete: 'restrict' }),
+    isActive: bool('is_active').notNull()
+  },
+  (t) => [
+    uniqueIndex('bottle_sizes_volume').on(t.volumeMilli),
+    check('bottle_sizes_positive', sql`${t.volumeMilli} > 0`),
+    check('bottle_sizes_bottle', sql`${t.deductBottle} = 0 or ${t.bottleItemId} is not null`)
+  ]
+)
+
+/** A perfume in a given bottle size, with its price: this is what is sold. */
+export const productVariants = sqliteTable(
+  'product_variants',
+  {
+    id: id(),
+    productId: integer('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    sizeId: integer('size_id').notNull().references(() => bottleSizes.id, { onDelete: 'restrict' }),
+    priceMillimes: integer('price_millimes').notNull(),
+    isActive: bool('is_active').notNull()
+  },
+  (t) => [
+    uniqueIndex('product_variants_key').on(t.productId, t.sizeId),
+    check('product_variants_price', sql`${t.priceMillimes} > 0`)
+  ]
+)
+
+// --------------------------------------------------------------------- stock
+
+export const suppliers = sqliteTable(
+  'suppliers',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    phone: text('phone').notNull(),
+    notes: text('notes').notNull()
+  },
+  (t) => [uniqueIndex('suppliers_name_key').on(t.nameKey)]
+)
+
+/** One delivery (or opening stock). Its lines are stock movements. */
+export const purchases = sqliteTable(
+  'purchases',
+  {
+    id: id(),
+    clientRef: text('client_ref').notNull(),
+    supplierId: integer('supplier_id').references(() => suppliers.id, { onDelete: 'restrict' }),
+    reference: text('reference').notNull(),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
+  },
+  (t) => [uniqueIndex('purchases_client_ref').on(t.clientRef)]
+)
+
+/** One blending. Quantities are those really used: no formula is assumed. */
+export const preparations = sqliteTable(
+  'preparations',
+  {
+    id: id(),
+    clientRef: text('client_ref').notNull(),
+    productId: integer('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    producedMilli: integer('produced_milli').notNull(),
+    note: text('note').notNull(),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    uniqueIndex('preparations_client_ref').on(t.clientRef),
+    check('preparations_produced', sql`${t.producedMilli} > 0`)
+  ]
+)
+
+/** Append-only. The quantity on hand is the sum of this table, stored nowhere. */
+export const stockMovements = sqliteTable(
+  'stock_movements',
+  {
+    id: id(),
+    itemId: integer('item_id').notNull().references(() => stockItems.id, { onDelete: 'restrict' }),
+    quantityMilli: integer('quantity_milli').notNull(),
+    type: text('type').$type<MovementType>().notNull(),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    reason: text('reason').notNull(),
+    /** Price paid for the whole line, when known. */
+    costMillimes: integer('cost_millimes'),
+    /** Protects single-line operations from a double click. */
+    clientRef: text('client_ref'),
+    purchaseId: integer('purchase_id').references(() => purchases.id, { onDelete: 'restrict' }),
+    preparationId: integer('preparation_id').references(() => preparations.id, { onDelete: 'restrict' }),
+    saleId: integer('sale_id').references(() => sales.id, { onDelete: 'restrict' }),
+    refundId: integer('refund_id').references(() => saleRefunds.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    index('stock_movements_item_idx').on(t.itemId, t.quantityMilli),
+    index('stock_movements_date_idx').on(t.businessDate),
+    index('stock_movements_sale_idx').on(t.saleId),
+    uniqueIndex('stock_movements_client_ref').on(t.clientRef),
+    check('stock_movements_not_zero', sql`${t.quantityMilli} <> 0`),
+    check(
+      'stock_movements_type',
+      sql`${t.type} in ('initial', 'purchase', 'preparation_in', 'preparation_out', 'sale', 'sale_return', 'adjustment', 'loss', 'use')`
+    ),
+    check(
+      'stock_movements_sign',
+      sql`case when ${t.type} in ('initial', 'purchase', 'preparation_in', 'sale_return') then ${t.quantityMilli} > 0 when ${t.type} = 'adjustment' then 1 else ${t.quantityMilli} < 0 end`
+    )
+  ]
+)
+
+// ----------------------------------------------------------------- customers
+
+export const customers = sqliteTable(
+  'customers',
+  {
+    id: id(),
+    fullName: text('full_name').notNull(),
+    phone: text('phone').notNull(),
+    /** Digits only: finds "+216 98 123 456" from "98123456". */
+    phoneKey: text('phone_key'),
+    email: text('email').notNull(),
+    notes: text('notes').notNull(),
+    isActive: bool('is_active').notNull(),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (t) => [uniqueIndex('customers_phone_key').on(t.phoneKey)]
+)
+
+// --------------------------------------------------------------------- sales
+
+/** Receipt numbers, taken inside the sale's transaction: no gap, no duplicate. */
+export const receiptCounters = sqliteTable('receipt_counters', {
+  year: integer('year').primaryKey(),
+  last: integer('last').notNull()
+})
+
+/** Append-only, like everything a sale records. A mistake is refunded. */
+export const sales = sqliteTable(
+  'sales',
+  {
+    id: id(),
+    clientRef: text('client_ref').notNull(),
+    number: text('number').notNull(),
+    customerId: integer('customer_id').references(() => customers.id, { onDelete: 'restrict' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    subtotal: integer('subtotal_millimes').notNull(),
+    discount: integer('discount_millimes').notNull(),
+    rewards: integer('rewards_millimes').notNull(),
+    total: integer('total_millimes').notNull()
+  },
+  (t) => [
+    uniqueIndex('sales_client_ref').on(t.clientRef),
+    uniqueIndex('sales_number').on(t.number),
+    index('sales_date_idx').on(t.businessDate),
+    index('sales_customer_idx').on(t.customerId),
+    check('sales_balance', sql`${t.total} >= 0 and ${t.total} = ${t.subtotal} - ${t.discount} - ${t.rewards}`)
+  ]
+)
+
+/** Names and prices are copied: editing a perfume never rewrites a receipt. */
+export const saleItems = sqliteTable(
+  'sale_items',
+  {
+    id: id(),
+    saleId: integer('sale_id').notNull().references(() => sales.id, { onDelete: 'restrict' }),
+    variantId: integer('variant_id').notNull().references(() => productVariants.id, { onDelete: 'restrict' }),
+    productId: integer('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    productName: text('product_name').notNull(),
+    volumeMilli: integer('volume_milli').notNull(),
+    unitPrice: integer('unit_price_millimes').notNull(),
+    quantity: integer('quantity').notNull(),
+    gross: integer('gross_millimes').notNull(),
+    discount: integer('discount_millimes').notNull(),
+    net: integer('net_millimes').notNull(),
+    isReward: bool('is_reward').notNull(),
+    /** Empty bottle taken with it, so that a return gives the same back. */
+    bottleItemId: integer('bottle_item_id').references(() => stockItems.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    index('sale_items_sale_idx').on(t.saleId),
+    index('sale_items_product_idx').on(t.productId),
+    check('sale_items_quantity', sql`${t.quantity} > 0`),
+    check(
+      'sale_items_balance',
+      sql`${t.net} >= 0 and ${t.gross} = ${t.unitPrice} * ${t.quantity} and ${t.net} = ${t.gross} - ${t.discount}`
+    )
+  ]
+)
+
+export const saleRefunds = sqliteTable(
+  'sale_refunds',
+  {
+    id: id(),
+    clientRef: text('client_ref').notNull(),
+    saleId: integer('sale_id').notNull().references(() => sales.id, { onDelete: 'restrict' }),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    reason: text('reason').notNull(),
+    amount: integer('amount_millimes').notNull()
+  },
+  (t) => [
+    uniqueIndex('sale_refunds_client_ref').on(t.clientRef),
+    index('sale_refunds_sale_idx').on(t.saleId),
+    check('sale_refunds_amount', sql`${t.amount} >= 0`)
+  ]
+)
+
+export const saleRefundLines = sqliteTable(
+  'sale_refund_lines',
+  {
+    id: id(),
+    refundId: integer('refund_id').notNull().references(() => saleRefunds.id, { onDelete: 'restrict' }),
+    saleItemId: integer('sale_item_id').notNull().references(() => saleItems.id, { onDelete: 'restrict' }),
+    quantity: integer('quantity').notNull(),
+    amount: integer('amount_millimes').notNull(),
+    /** False: the bottle came back but cannot be sold again. */
+    restocked: bool('restocked').notNull()
+  },
+  (t) => [
+    index('sale_refund_lines_item_idx').on(t.saleItemId),
+    check('sale_refund_lines_quantity', sql`${t.quantity} > 0 and ${t.amount} >= 0`)
+  ]
+)
+
+/** Cash only for now. Another method, or a later payment, is one more row. */
+export const payments = sqliteTable(
+  'payments',
+  {
+    id: id(),
+    saleId: integer('sale_id').notNull().references(() => sales.id, { onDelete: 'restrict' }),
+    refundId: integer('refund_id').references(() => saleRefunds.id, { onDelete: 'restrict' }),
+    method: text('method').$type<'cash'>().notNull(),
+    direction: text('direction').$type<'in' | 'out'>().notNull(),
+    amount: integer('amount_millimes').notNull(),
+    /** Cash handed over, before giving change. */
+    received: integer('received_millimes').notNull(),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    index('payments_sale_idx').on(t.saleId),
+    index('payments_date_idx').on(t.businessDate),
+    check('payments_method', sql`${t.method} in ('cash')`),
+    check('payments_amount', sql`${t.amount} > 0 and ${t.received} >= ${t.amount}`),
+    check('payments_direction', sql`(${t.direction} = 'out') = (${t.refundId} is not null)`)
+  ]
+)
+
+// ------------------------------------------------------------------- loyalty
+
+export const loyaltyRules = sqliteTable(
+  'loyalty_rules',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    requiredCount: integer('required_count').notNull(),
+    distinctPerfumes: bool('distinct_perfumes').notNull(),
+    categoryId: integer('category_id').references(() => categories.id, { onDelete: 'restrict' }),
+    minVolumeMilli: integer('min_volume_milli'),
+    countsDiscounted: bool('counts_discounted').notNull(),
+    validityDays: integer('validity_days'),
+    rewardLimit: text('reward_limit').$type<LoyaltyRuleInput['rewardLimit']>().notNull(),
+    rewardMaxVolumeMilli: integer('reward_max_volume_milli'),
+    rewardMaxPriceMillimes: integer('reward_max_price_millimes'),
+    isActive: bool('is_active').notNull(),
+    updatedAt: integer('updated_at').notNull()
+  },
+  (t) => [
+    check('loyalty_rules_count', sql`${t.requiredCount} > 0`),
+    check('loyalty_rules_decided', sql`${t.isActive} = 0 or ${t.rewardLimit} <> 'undecided'`)
+  ]
+)
+
+/** One free bottle given. */
+export const loyaltyRedemptions = sqliteTable(
+  'loyalty_redemptions',
+  {
+    id: id(),
+    ruleId: integer('rule_id').notNull().references(() => loyaltyRules.id, { onDelete: 'restrict' }),
+    customerId: integer('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    saleItemId: integer('sale_item_id').notNull().references(() => saleItems.id, { onDelete: 'restrict' }),
+    at: integer('at').notNull(),
+    cancelledAt: integer('cancelled_at')
+  },
+  (t) => [index('loyalty_redemptions_customer_idx').on(t.customerId), index('loyalty_redemptions_item_idx').on(t.saleItemId)]
+)
+
+/**
+ * One eligible bottle bought, for one rule. `redemptionId` holds the free bottle
+ * it served for: a stamp has room for one, so it can never pay for two.
+ */
+export const loyaltyStamps = sqliteTable(
+  'loyalty_stamps',
+  {
+    id: id(),
+    ruleId: integer('rule_id').notNull().references(() => loyaltyRules.id, { onDelete: 'restrict' }),
+    customerId: integer('customer_id').notNull().references(() => customers.id, { onDelete: 'restrict' }),
+    saleItemId: integer('sale_item_id').notNull().references(() => saleItems.id, { onDelete: 'restrict' }),
+    productId: integer('product_id').notNull().references(() => products.id, { onDelete: 'restrict' }),
+    earnedAt: integer('earned_at').notNull(),
+    cancelledAt: integer('cancelled_at'),
+    redemptionId: integer('redemption_id').references(() => loyaltyRedemptions.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    index('loyalty_stamps_open_idx').on(t.customerId, t.ruleId).where(sql`cancelled_at is null and redemption_id is null`),
+    index('loyalty_stamps_item_idx').on(t.saleItemId),
+    index('loyalty_stamps_redemption_idx').on(t.redemptionId)
   ]
 )

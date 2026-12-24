@@ -12,6 +12,7 @@ export const PERMISSION_GROUPS = [
     permissions: [
       { key: 'sales.view', label: "Voir l'historique des ventes" },
       { key: 'sales.create', label: 'Encaisser une vente' },
+      { key: 'sales.discount', label: 'Accorder une remise au-delà de la limite', sensitive: true },
       { key: 'sales.cancel', label: 'Annuler ou rembourser une vente', sensitive: true }
     ]
   },
@@ -89,7 +90,7 @@ export const DEFAULT_ROLES: {
     description: 'Gère la boutique au quotidien, sans les comptes ni les sauvegardes.',
     grantsAll: false,
     permissions: [
-      'dashboard.view', 'sales.view', 'sales.create', 'sales.cancel', 'products.view',
+      'dashboard.view', 'sales.view', 'sales.create', 'sales.discount', 'sales.cancel', 'products.view',
       'products.manage', 'stock.view', 'stock.create', 'stock.adjust', 'customers.view',
       'customers.manage', 'loyalty.manage', 'finance.view', 'finance.manage', 'reports.view'
     ]
