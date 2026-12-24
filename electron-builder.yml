@@ -1,0 +1,50 @@
+appId: tn.miskfragrance.desktop
+productName: Misk Fragrance
+copyright: Misk Fragrance
+
+directories:
+  output: release
+  buildResources: resources
+
+files:
+  - out/**
+  - package.json
+  # The native module ships only its JavaScript and the Windows binary.
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/binding.gyp'
+  - '!node_modules/node-addon-api/**'
+  - '!node_modules/better-sqlite3/prebuilds/!(win32-x64.node)'
+
+asarUnpack:
+  - node_modules/better-sqlite3/prebuilds/**
+
+extraResources:
+  - from: drizzle
+    to: drizzle
+
+# better-sqlite3 ships an N-API binary: nothing to compile.
+npmRebuild: false
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  # Per user: no administrator password to install or update.
+  oneClick: true
+  perMachine: false
+  artifactName: Misk-Fragrance-Setup-${version}.${ext}
+  shortcutName: Misk Fragrance
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  # Uninstalling must never delete the boutique's data.
+  deleteAppDataOnUninstall: false

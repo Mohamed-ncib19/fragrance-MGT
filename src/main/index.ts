@@ -1,0 +1,76 @@
+import path from 'node:path'
+import { app, BrowserWindow, dialog, Menu, session } from 'electron'
+import { fileLogger } from '@core/app/logger'
+import { Application } from '@core/app/application'
+import { appPaths } from '@core/app/paths'
+import { createDesktop } from './desktop'
+import { registerIpc } from './ipc'
+import { registerProtocolScheme, serveRenderer } from './protocol'
+import { createWindow } from './window'
+
+// One data folder for every way of starting the application. An explicit
+// --user-data-dir (automated tests) still wins.
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  app.setPath('userData', path.join(app.getPath('appData'), 'Misk Fragrance'))
+}
+
+registerProtocolScheme()
+
+const paths = appPaths(
+  app.getPath('userData'),
+  app.isPackaged ? path.join(process.resourcesPath, 'drizzle') : path.join(app.getAppPath(), 'drizzle')
+)
+const logger = fileLogger(paths.logs)
+
+process.on('uncaughtException', (error) => logger.error('Uncaught exception', error))
+process.on('unhandledRejection', (error) => logger.error('Unhandled rejection', error))
+
+let window: BrowserWindow | null = null
+let application: Application | null = null
+
+// Two processes on one database would show each other stale figures.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0)
+} else {
+  app.on('second-instance', () => {
+    if (window?.isMinimized()) window.restore()
+    window?.show()
+    window?.focus()
+  })
+  app.whenReady().then(boot).catch(failToStart)
+}
+
+async function boot(): Promise<void> {
+  Menu.setApplicationMenu(null)
+  // The interface needs no camera, location or notification permission.
+  session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
+  serveRenderer(path.join(import.meta.dirname, '../renderer'))
+
+  application = new Application({
+    paths,
+    version: app.getVersion(),
+    logger,
+    desktop: createDesktop(() => window)
+  })
+  registerIpc(application, () => window)
+
+  window = createWindow()
+  const windowId = window.webContents.id
+  window.on('closed', () => {
+    application?.endSession(windowId)
+    window = null
+  })
+}
+
+/** Without a window, the process would keep the lock and block later starts. */
+function failToStart(error: unknown): void {
+  logger.error('Startup failed', error)
+  dialog.showErrorBox(
+    'Misk Fragrance ne peut pas démarrer',
+    `Vos données n'ont pas été modifiées.\n\nLe détail se trouve dans :\n${paths.logs}`
+  )
+  app.exit(1)
+}
+
+app.on('window-all-closed', () => app.quit())
+app.on('will-quit', () => application?.close())

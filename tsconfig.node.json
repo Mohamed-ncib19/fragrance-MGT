@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node", "electron-vite/node"],
+    "paths": { "@shared/*": ["./src/shared/*"], "@core/*": ["./src/core/*"] }
+  },
+  "include": ["src/shared", "src/core", "src/main", "src/preload", "tests", "*.config.ts"]
+}
