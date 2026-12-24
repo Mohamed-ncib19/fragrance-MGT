@@ -13,6 +13,8 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { languageOptions: { globals: globals.node } },
+  // These also hold functions that run inside the page.
+  { files: ['scripts/**', 'tests/e2e/**'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
   {
     rules: {
       // French typography needs non-breaking spaces in visible text.

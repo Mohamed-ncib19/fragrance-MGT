@@ -54,6 +54,14 @@ describe('lockout', () => {
     unwrap(await login())
   })
 
+  it('counts attempts sent at the same moment', async () => {
+    const test = await configuredApp()
+    const burst = [...Array.from({ length: 20 }, (_, i) => `essai-${i}`), OWNER.password]
+    const codes = (await Promise.all(burst.map((password) => attempt(test, password)))).map((r) => (r.ok ? 'OK' : r.error.code))
+    expect(codes.filter((code) => code === 'UNAUTHENTICATED')).toHaveLength(5)
+    expect(codes.filter((code) => code === 'LOCKED')).toHaveLength(16)
+  })
+
   it('also covers the password asked when changing it', async () => {
     const { app } = await signedInApp()
     const guess = () =>

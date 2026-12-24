@@ -28,6 +28,20 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
     await expect(row).toContainText('1 exception')
     await expect(row).toContainText('Mot de passe provisoire')
     await shot(page, '11-users')
+
+    // Adding the next person at once: the notification must not cover the buttons.
+    await page.getByRole('button', { name: 'Ajouter un utilisateur' }).click()
+    await page.getByRole('button', { name: 'Créer le compte' }).click({ trial: true })
+    const notice = (await page.locator('[data-sonner-toast]').first().boundingBox())!
+    for (const name of ['Créer le compte', 'Annuler']) {
+      const button = (await page.getByRole('button', { name }).boundingBox())!
+      expect(
+        notice.x + notice.width <= button.x || button.x + button.width <= notice.x ||
+        notice.y + notice.height <= button.y || button.y + button.height <= notice.y,
+        `the notification covers "${name}"`
+      ).toBe(true)
+    }
+    await page.getByRole('button', { name: 'Annuler' }).click()
   })
 
   await test.step('deactivate after confirmation', async () => {
@@ -76,6 +90,10 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
     await menu.getByRole('link', { name: 'Utilisateurs' }).click()
     await expect(page.getByRole('heading', { name: 'Utilisateurs' })).toBeVisible()
     await shot(page, '17-small-window')
+    await page.getByRole('button', { name: 'Ajouter un utilisateur' }).click()
+    await expect(page.getByRole('button', { name: 'Créer le compte' })).toBeInViewport()
+    await shot(page, '18-small-form')
+    await page.getByRole('button', { name: 'Annuler' }).click()
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
     expect(overflow).toBe(false)
   })

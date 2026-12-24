@@ -2,6 +2,9 @@ appId: tn.miskfragrance.desktop
 productName: Misk Fragrance
 copyright: Misk Fragrance
 
+# Chromium's own strings: French, with English as its required fallback.
+electronLanguages: [fr, en-US]
+
 directories:
   output: release
   buildResources: resources
@@ -22,6 +25,10 @@ extraResources:
   - from: drizzle
     to: drizzle
 
+# The Electron already installed and tested here: no second download.
+electronDist: node_modules/electron/dist
+afterPack: scripts/after-pack.mjs
+
 # better-sqlite3 ships an N-API binary: nothing to compile.
 npmRebuild: false
 
@@ -34,6 +41,7 @@ electronFuses:
   onlyLoadAppFromAsar: true
 
 win:
+  icon: resources/icon.ico
   target:
     - target: nsis
       arch: [x64]

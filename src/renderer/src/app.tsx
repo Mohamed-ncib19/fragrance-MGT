@@ -60,7 +60,9 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <Gate />
       <Toaster
-        position="bottom-right"
+        // Beside the menu: the right side holds the buttons of the side panels.
+        position="bottom-left"
+        offset={{ left: 'var(--toast-left)', bottom: '1.5rem' }}
         style={{
           '--normal-bg': 'var(--card)', '--normal-text': 'var(--card-foreground)', '--normal-border': 'var(--border)',
           fontFamily: 'var(--font-sans)'

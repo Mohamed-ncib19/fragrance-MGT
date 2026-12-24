@@ -61,15 +61,25 @@ export function authService({ db, now, passwordCost }: ServiceContext) {
     })
   }
 
+  let queue: Promise<unknown> = Promise.resolve()
+
   /**
    * Verifies a secret with the lock and failure counter applied. Used by every
    * place that accepts a password, so none of them can be used to guess freely.
+   * One at a time: attempts sent together must not all pass the lock check
+   * before the first failure is counted.
    */
-  const checkSecret = async (user: UserRow, secret: string, hash: string, failure: string): Promise<boolean> => {
-    if (user.lockedUntil && user.lockedUntil > now().getTime()) throw lockedError(user.lockedUntil, now())
-    if (await verifySecret(secret, hash)) return true
-    registerFailure(user, failure)
-    return false
+  const checkSecret = (user: UserRow, secret: string, hash: string, failure: string): Promise<boolean> => {
+    const attempt = async (): Promise<boolean> => {
+      const { lockedUntil } = findById(user.id)
+      if (lockedUntil && lockedUntil > now().getTime()) throw lockedError(lockedUntil, now())
+      if (await verifySecret(secret, hash)) return true
+      registerFailure(user, failure)
+      return false
+    }
+    const result = queue.then(attempt)
+    queue = result.catch(() => undefined)
+    return result
   }
 
   return {

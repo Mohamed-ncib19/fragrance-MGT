@@ -35,6 +35,9 @@ boutique has answered.
   down. It is the only way back in if the owner forgets their password, since
   there is no online account to reset it.
 
+- **Two permissions added** to those of the brief: importing data
+  (`imports.manage`) and reading the activity log (`audit.view`).
+
 ## 3. Open questions
 
 These affect money, stock or customer rewards.

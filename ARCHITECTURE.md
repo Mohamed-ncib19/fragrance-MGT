@@ -85,11 +85,12 @@ Dependency rule, checked by ESLint: `renderer → shared`, `main → core → sh
 2. Preload forwards it on the channel `users.create`. The list of functions is
    fixed at build time; there is no generic "send anything" function.
 3. Main checks that the message comes from the application's own page.
-4. Main validates `input` with the Zod schema of the operation's contract.
-5. Main reads the session, then reloads the user and their permissions **from the
+4. Main reads the session, then reloads the user and their permissions **from the
    database**. A deactivated user or a removed permission takes effect on the
    very next action.
-6. The registry checks the permission declared in the contract.
+5. The registry checks the permission declared in the contract.
+6. Main validates `input` with the Zod schema of the operation's contract. This
+   comes after the permission, so a refused user learns nothing about the form.
 7. The service checks it **again**, runs in one immediate transaction, and writes
    its audit row in the same transaction.
 8. The result comes back as `{ ok: true, data }` or
@@ -109,7 +110,11 @@ login) or `authenticated` explicitly. A test fails if any operation omits it.
   parameters stored with the hash so the cost can be raised later.
 - Sessions live in the main process memory. No token ever reaches the renderer.
   Closing the application signs the user out.
-- Repeated failed logins lock the account for a growing delay.
+- Repeated failed logins lock the account for a growing delay. Passwords are
+  verified one at a time, so attempts sent together cannot slip past the lock.
+- The page is served from `misk://app/`, never from `file://`. In the packaged
+  application, Electron fuses forbid running it as plain Node and loading code
+  from anywhere but `app.asar`, whose integrity is checked.
 - File paths are never accepted from the renderer: main opens the system dialog
   and passes on only what the user picked.
 

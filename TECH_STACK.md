@@ -17,6 +17,7 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
 - **React 19**, **React Router 7**, **TanStack Query 5** (loading, caching and
   refresh of data read over IPC).
 - **Tailwind CSS 4**, **shadcn/ui** on **Radix UI**, **Lucide** icons.
+- **cn** (by the shadcn author): merges Tailwind classes. Bundled at build time.
 - **React Hook Form 7** for forms, **Sonner** for notifications.
 - **Recharts 3** — added in Phase 4 with the first real chart.
 - Fonts bundled for offline use: **Marcellus** (titles), **Hanken Grotesk**
@@ -28,7 +29,7 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
   renderer.
 - **TypeScript 6.0**, not 7: typescript-eslint supports only versions below 6.1.
 - **Vitest 5** for business logic, **Playwright** driving the real Electron app.
-- **electron-builder 26** (NSIS) and **electron-updater 6** (Phase 6).
+- **electron-builder 26** (NSIS), packaging the Electron copy in `node_modules` and **electron-updater 6** (Phase 6).
 
 ## Planned for later phases
 

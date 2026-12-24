@@ -1,4 +1,7 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { expect, login, shot, test } from './launch'
 
@@ -103,4 +106,17 @@ test('missing data leads to recovery, not to a new setup', async ({ boutique }) 
   fs.renameSync(`${file}.moved`, file)
   await page.getByRole('button', { name: 'Réessayer' }).click()
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+})
+
+test('a second start on the same data gives way to the first', async ({ boutique }) => {
+  const { app, page } = await boutique.open()
+  await expect(page.getByRole('heading', { name: 'Votre boutique' })).toBeVisible()
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.minimize())
+
+  const electron = createRequire(import.meta.url)('electron') as unknown as string
+  const second = spawn(electron, ['.', `--user-data-dir=${boutique.dataDir}`], { stdio: 'ignore' })
+  const [code] = (await once(second, 'exit', { signal: AbortSignal.timeout(20_000) })) as [number]
+  expect(code).toBe(0)
+  // The first window comes back to the front.
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isMinimized())).toBe(false)
 })

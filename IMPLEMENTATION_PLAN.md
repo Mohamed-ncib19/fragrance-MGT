@@ -9,19 +9,24 @@ a commit on `dev`. `[x]` means built **and** verified.
 - [x] Architecture, database, stack, business rules, release documents
 
 ## Phase 1 — Foundation
-- [ ] Project, TypeScript, lint, tests, layer boundaries
-- [ ] Electron: sandboxed window, strict CSP, single instance
-- [ ] Typed IPC contract, validation, uniform errors
-- [ ] SQLite, migrations, safety copy, startup states
-- [ ] Theme, fonts, UI kit
-- [ ] Development and production builds
+- [x] Project, TypeScript, lint, tests, layer boundaries
+- [x] Electron: sandboxed window, strict CSP, single instance
+- [x] Typed IPC contract, validation, uniform errors
+- [x] SQLite, migrations, safety copy, startup states
+- [x] Theme, fonts, UI kit
+- [x] Development and production builds
 
 ## Phase 2 — Initialisation and security
-- [ ] Setup wizard, resumable, with recovery screens
-- [ ] Login, logout, password change, lockout, owner recovery code
-- [ ] Users, roles, individual permissions
-- [ ] Audit log and its screen
-- [ ] Editable boutique settings
+- [x] Setup wizard, resumable, with recovery screens
+- [x] Login, logout, password change, lockout, owner recovery code
+- [x] Users, roles, individual permissions
+- [x] Audit log and its screen
+- [x] Editable boutique settings
+
+Not verified yet: the installer was built but not run, and the "copy the code"
+button is not covered by a test (it would overwrite the tester's clipboard).
+The automatic backup preference is saved but has no effect before Phase 5; the
+screens say so.
 
 ## Phase 3 — Core business operations — *needs answers Q1 to Q6*
 - [ ] Products, volumes, prices
@@ -46,7 +51,8 @@ a commit on `dev`. `[x]` means built **and** verified.
 ## Phase 6 — Updates and deployment — *needs a public GitHub repository*
 - [ ] `production` branch workflow, version checks, release
 - [ ] In-app update screen, deferral, never during a sale
-- [ ] Windows installer with icon
+- [ ] Windows installer with icon — builds since Phase 1, still to be installed
+      and updated on a real machine
 
 ## Phase 7 — Final QA
 - [ ] End-to-end scenarios, security review, performance with 5 years of data

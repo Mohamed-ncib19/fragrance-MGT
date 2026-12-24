@@ -12,8 +12,13 @@ test('first launch: setup, interruption, completion, login', async ({ boutique }
   await first.app.close()
 
   // The application was closed in the middle: it resumes where it stopped.
-  const { page } = await boutique.open()
+  const { app, page } = await boutique.open()
   await expect(page.getByRole('heading', { name: 'Votre compte' })).toBeVisible()
+  await page.getByRole('button', { name: 'Retour' }).click()
+  await expect(page.getByLabel('Nom de la boutique')).toHaveValue('Misk Fragrance (démo)')
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
+  await shot(page, '07-setup-small')
+  await page.getByRole('button', { name: 'Continuer' }).click()
   await page.getByLabel('Nom complet').fill('Amira Démo')
   await page.getByLabel("Nom d'utilisateur").fill('Amira')
   await page.getByLabel('Mot de passe', { exact: true }).fill('jasmin-de-nuit')

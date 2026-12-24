@@ -65,7 +65,7 @@ export function FirstPasswordPage() {
     <EntryLayout side={<Wordmark />}>
       <h1 className="font-display text-4xl">Choisissez votre mot de passe</h1>
       <p className="mt-2 mb-7 max-w-[60ch] text-muted-foreground">
-        Bonjour {user.fullName}. Votre mot de passe actuel est provisoire : remplacez-le pour que vous seul le connaissiez.
+        Bonjour {user.fullName}. Votre mot de passe actuel est provisoire. Choisissez-en un nouveau, connu de personne d'autre.
       </p>
       <ChangePasswordForm />
       <Button

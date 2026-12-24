@@ -8,6 +8,8 @@
  */
 :root {
   --radius: 0.75rem;
+  /* Just right of the menu, which narrows below 1024px (see app-shell). */
+  --toast-left: 16rem;
 
   --background: #f6f1e7;
   --foreground: #1c1813;
@@ -128,5 +130,11 @@
   *::after {
     animation-duration: 1ms !important;
     transition-duration: 1ms !important;
+  }
+}
+
+@media (width < 64rem) {
+  :root {
+    --toast-left: 5.25rem;
   }
 }
