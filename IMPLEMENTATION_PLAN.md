@@ -60,7 +60,7 @@ The process was killed before each file operation of a restoration (42 points, a
 29 when replacing a damaged database): the data was each time either the old or the
 restored one. A real power cut was not tried.
 
-### Import — *needs sample files, Q11*
+### Import — *on hold until the boutique supplies sample files, Q11*
 - [ ] Readers (XLSX, CSV, text PDF), scanned-PDF detection
 - [ ] Mapping profiles, transformations, validation, duplicates
 - [ ] Preview, confirmation, report, undo
@@ -69,8 +69,10 @@ restored one. A real power cut was not tried.
 - [x] Version rules, checked before building and before publishing
 - [x] Update screen: progress, notes, confirmation, deferral, never during a sale
 - [x] Backup before installing; update possible from the recovery screen
-- [ ] `production` workflow and first release on GitHub
-- [ ] Installation, update and removal on GitHub's Windows computers
+- [x] `production` workflow and first release on GitHub: 0.1.0
+- [x] Installation, update and removal on GitHub's Windows computers, at each push
+- [x] An older copy finds and downloads the published release
+- [ ] Installation on the boutique's own computer, with its antivirus
 
 ## Phase 7 — Final QA
 - [ ] End-to-end scenarios, security review, performance with 5 years of data
