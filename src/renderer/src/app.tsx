@@ -3,9 +3,11 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import type { PermissionKey } from '@shared/permissions'
-import { appStateQuery, queryClient, sessionQuery, useUser } from '@/lib/session'
+import type { SessionUser } from '@shared/types'
+import { appStateQuery, queryClient, sessionQuery, UserContext, useUser } from '@/lib/session'
 import { ErrorState } from '@/components/feedback'
 import { AppShell, PageFrame } from '@/components/layout/app-shell'
+import { WindowBoundary } from '@/components/screen-boundary'
 import { CartProvider } from '@/lib/cart'
 import { AboutPage } from '@/pages/about'
 import { AccountPage, FirstPasswordPage } from '@/pages/account'
@@ -46,11 +48,14 @@ function Gate() {
   if (session.isError) return <ErrorState error={session.error} onRetry={() => void session.refetch()} />
   if (session.data === undefined) return null
   if (session.data === null) return <LoginPage state={state.data} />
-  if (session.data.mustChangePassword) return <FirstPasswordPage />
 
+  return <UserContext value={session.data}>{session.data.mustChangePassword ? <FirstPasswordPage /> : <Inside user={session.data} />}</UserContext>
+}
+
+function Inside({ user }: { user: SessionUser }) {
   return (
     // A new account starts on the home page, not on the previous person's screen.
-    <HashRouter key={session.data.id}>
+    <HashRouter key={user.id}>
       <CartProvider>
         <Routes>
           <Route element={<AppShell />}>
@@ -88,7 +93,7 @@ function Gate() {
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Gate />
+      <WindowBoundary><Gate /></WindowBoundary>
       <Toaster
         // Beside the menu: the right side holds the buttons of the side panels.
         position="bottom-left"

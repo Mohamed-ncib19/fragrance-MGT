@@ -28,6 +28,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm db:check
+      # 1024 x 768 by default. The other job keeps that small screen.
+      - run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
       - run: pnpm test:e2e
       - name: Keep what explains a failure (demonstration data only)
         if: failure()

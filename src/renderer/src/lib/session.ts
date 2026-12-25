@@ -1,4 +1,5 @@
-import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
+import { createContext, useContext } from 'react'
+import { QueryCache, MutationCache, QueryClient, queryOptions } from '@tanstack/react-query'
 import type { PermissionKey } from '@shared/permissions'
 import type { Result } from '@shared/result'
 import type { AppState, SessionUser, UpdateState } from '@shared/types'
@@ -67,9 +68,16 @@ export function adoptRestored(state: AppState): void {
   queryClient.setQueryData(appStateQuery.queryKey, state)
 }
 
+/**
+ * Given by the gate that chooses between the login and the application. Reading
+ * the session query in each screen instead would let a screen redraw after the
+ * sign-out but before the gate has removed it, with nobody signed in.
+ */
+export const UserContext = createContext<SessionUser | null>(null)
+
 /** The signed-in user. Only used under the signed-in part of the application. */
 export function useUser(): SessionUser & { can: (permission: PermissionKey) => boolean } {
-  const { data } = useQuery(sessionQuery)
+  const data = useContext(UserContext)
   if (!data) throw new Error('useUser requires a session')
   return { ...data, can: (permission) => data.permissions.includes(permission) }
 }

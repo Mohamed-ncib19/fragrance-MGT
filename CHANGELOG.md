@@ -30,3 +30,4 @@ Versions follow [semantic versioning](https://semver.org).
 - Boutique settings and logo.
 - Recovery screens when the database is missing, damaged or too recent.
 - Database migrations with a safety copy.
+- An unexpected failure of the window is announced and can be recovered from.
