@@ -1,5 +1,8 @@
-import { dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
+import { BrowserWindow, dialog, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import type { Desktop } from '@core/app/application'
+import { escapeHtml } from '@core/documents/html'
+
+const FORMATS = { pdf: 'Document PDF', xlsx: 'Classeur Excel' }
 
 export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
   return {
@@ -15,7 +18,39 @@ export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
         : await dialog.showOpenDialog(options)
       return canceled ? null : (filePaths[0] ?? null)
     },
+    async pickSave(suggestedName, format) {
+      const options: SaveDialogOptions = {
+        title: 'Enregistrer le rapport',
+        defaultPath: suggestedName,
+        filters: [{ name: FORMATS[format], extensions: [format] }]
+      }
+      const window = getWindow()
+      const { canceled, filePath } = window
+        ? await dialog.showSaveDialog(window, options)
+        : await dialog.showSaveDialog(options)
+      return canceled || !filePath ? null : filePath
+    },
+    async renderPdf(html, footer) {
+      const page = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } })
+      try {
+        await page.loadURL('about:blank')
+        // Parsed as an inert document: scripts it could contain never run.
+        await page.webContents.executeJavaScript(
+          `document.replaceChild(document.adoptNode(new DOMParser().parseFromString(${JSON.stringify(html)}, 'text/html').documentElement), document.documentElement); document.fonts.ready.then(() => true)`
+        )
+        return await page.webContents.printToPDF({
+          pageSize: 'A4', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
+          footerTemplate: `<div style="width:100%;padding:0 1.5cm;font:7pt 'Segoe UI',sans-serif;color:#6d625a;display:flex;justify-content:space-between"><span>${escapeHtml(footer)}</span><span>Page <span class="pageNumber"></span> sur <span class="totalPages"></span></span></div>`,
+          margins: { top: 0.6, bottom: 0.7, left: 0.6, right: 0.6 }
+        })
+      } finally {
+        page.destroy()
+      }
+    },
     async openFolder(path) {
+      await shell.openPath(path)
+    },
+    async openFile(path) {
       await shell.openPath(path)
     }
   }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Gift, Minus, Percent, Plus, ShoppingBag, Trash2, UserRound, X } from 'lucide-react'
+import { Banknote, Gift, Minus, Percent, Plus, ShoppingBag, Trash2, UserRound, X } from 'lucide-react'
 import { CURRENCIES, parseMoney } from '@shared/money'
 import type { Discount } from '@shared/pricing'
 import { nameKey } from '@shared/text'
@@ -10,7 +11,7 @@ import { api, call, errorMessage } from '@/lib/api'
 import { useCart } from '@/lib/cart'
 import { plural, useFormat, volume } from '@/lib/format'
 import { useUser } from '@/lib/session'
-import { catalogQuery, customersQuery, refreshShop } from '@/lib/shop'
+import { cashQuery, catalogQuery, customersQuery, refreshShop } from '@/lib/shop'
 import { AmountInput } from '@/components/amount-field'
 import { CustomerSheet } from '@/components/customer-sheet'
 import { EmptyState, ErrorState, ListSkeleton, StatusBadge, SubmitButton } from '@/components/feedback'
@@ -101,6 +102,7 @@ export function PosPage() {
 function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>> }) {
   const { add } = useCart()
   const { money } = useFormat()
+  const cash = useQuery({ ...cashQuery, enabled: useUser().can('cash.manage') })
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const products = catalog.data?.products
@@ -112,6 +114,13 @@ function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>
     <section className="flex min-h-0 min-w-0 flex-col" aria-label="Parfums en vente">
       <header className="grid gap-4 px-6 pt-6 pb-4">
         <h1 className="text-2xl leading-tight font-semibold tracking-tight">Vente rapide</h1>
+        {cash.data && !cash.data.open && (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gold/40 bg-accent px-3 py-2 text-sm">
+            <Banknote className="size-4 text-gold-deep" />
+            <span className="flex-1">La caisse n'est pas ouverte : ces ventes ne seront pas dans le comptage du soir.</span>
+            <Link to="/caisse" className="font-medium underline underline-offset-4">Ouvrir la caisse</Link>
+          </p>
+        )}
         <SearchInput value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code ou marque" className="max-w-none" />
         {categories.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégories">

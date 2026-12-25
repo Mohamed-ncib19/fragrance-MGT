@@ -3,7 +3,7 @@ import { businessDate, localDayRange } from '@shared/dates'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { countRewards } from '@shared/loyalty'
 import { formatMoney } from '@shared/money'
-import { priceSale, refundAmount, withinDiscountLimit, type Pricing } from '@shared/pricing'
+import { allocate, includedVat, priceSale, refundAmount, smallestAmount, withinDiscountLimit, type Pricing } from '@shared/pricing'
 import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
 import type { Cart, Settings } from '@shared/schemas'
@@ -15,6 +15,7 @@ import {
 } from '../db/schema'
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
+import { openSession } from './cash'
 import { readProducts } from './catalog'
 import type { ServiceContext } from './context'
 import { move, onHand, shortage } from './ledger'
@@ -53,7 +54,7 @@ interface Evaluation {
 const SUMMARY = {
   id: sales.id, number: sales.number, at: sales.at, businessDate: sales.businessDate, customerId: sales.customerId,
   customerName: customers.fullName, userName: users.fullName, totalMillimes: sales.total,
-  subtotal: sales.subtotal, discount: sales.discount, rewards: sales.rewards,
+  subtotal: sales.subtotal, discount: sales.discount, rewards: sales.rewards, vatPercent: sales.vatPercent, vat: sales.vat,
   bottles: sql<number>`(select sum(quantity) from sale_items where sale_id = sales.id)`,
   returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l join sale_refunds r on r.id = l.refund_id where r.sale_id = sales.id)`,
   refundedMillimes: sql<number>`(select coalesce(sum(amount_millimes), 0) from sale_refunds where sale_id = sales.id)`
@@ -72,7 +73,9 @@ export function readSales(q: Queryable, where: SQL | undefined, limit: number): 
     .orderBy(desc(sales.id))
     .limit(limit)
     .all()
-    .map(({ returned, subtotal: _s, discount: _d, rewards: _r, ...sale }) => ({ ...sale, status: statusOf(sale.bottles, returned) }))
+    .map(({ returned, subtotal: _s, discount: _d, rewards: _r, vatPercent: _p, vat: _v, ...sale }) => ({
+      ...sale, status: statusOf(sale.bottles, returned)
+    }))
 }
 
 export function salesService({ db, now }: ServiceContext) {
@@ -278,7 +281,7 @@ export function salesService({ db, now }: ServiceContext) {
       requirePermission(actor, 'sales.create')
       const settings = readSettings(db.orm)
       return {
-        products: readProducts(db.orm)
+        products: readProducts(db.orm, false)
           .filter((p) => p.isActive && p.prices.length > 0)
           .map(({ id, code, name, brand, category, imageId, stockMilli, prices }) => ({
             id, code, name, brand, category, imageId, stockMilli, prices
@@ -303,7 +306,7 @@ export function salesService({ db, now }: ServiceContext) {
 
         const { lines, pricing, quote } = evaluate(tx, actor, input)
         if (quote.problems.length > 0) throw new AppError('CONFLICT', quote.problems.join(' '))
-        const { currency } = readSettings(tx)
+        const { currency, vatPercent } = readSettings(tx)
         if (pricing.total !== input.expectedTotal) {
           throw new AppError('CONFLICT', `Un prix a changé : le total est maintenant de ${formatMoney(pricing.total, currency)}. Vérifiez le panier.`)
         }
@@ -315,11 +318,14 @@ export function salesService({ db, now }: ServiceContext) {
         const at = now().getTime()
         const when = { at, businessDate: businessDate(now()), userId: actor.id }
         const number = nextNumber(tx, now().getFullYear())
+        const vat = includedVat(pricing.total, vatPercent, currency)
+        const vatShares = allocate(vat, pricing.lines.map((l) => l.net), smallestAmount(currency))
         const { id: saleId } = tx
           .insert(sales)
           .values({
             clientRef: input.clientRef, number, customerId: input.customerId, ...when,
-            subtotal: pricing.subtotal, discount: pricing.discount, rewards: pricing.rewards, total: pricing.total
+            subtotal: pricing.subtotal, discount: pricing.discount, rewards: pricing.rewards, total: pricing.total,
+            vatPercent, vat
           })
           .returning({ id: sales.id })
           .get()
@@ -333,7 +339,7 @@ export function salesService({ db, now }: ServiceContext) {
             .values({
               saleId, variantId: line.variantId, productId: line.productId, productName: line.productName,
               volumeMilli: line.volumeMilli, unitPrice: line.unitPrice, quantity: line.quantity,
-              isReward: line.rewardRuleId !== null, bottleItemId: line.bottleItemId, ...amounts
+              isReward: line.rewardRuleId !== null, bottleItemId: line.bottleItemId, ...amounts, vat: vatShares[i]!
             })
             .returning({ id: saleItems.id })
             .get()
@@ -357,7 +363,8 @@ export function salesService({ db, now }: ServiceContext) {
         for (const { rule, saleItemId } of gifts) redeem(tx, rule, input.customerId!, saleItemId, at)
 
         if (pricing.total > 0) {
-          tx.insert(payments).values({ saleId, method: 'cash', direction: 'in', amount: pricing.total, received, ...when }).run()
+          const sessionId = openSession(tx)?.id ?? null
+          tx.insert(payments).values({ saleId, method: 'cash', direction: 'in', amount: pricing.total, received, sessionId, ...when }).run()
         }
         recordAudit(tx, {
           at: now(), actor, action: 'sale.completed', entity: { type: 'sale', id: saleId, label: number },
@@ -414,14 +421,18 @@ export function salesService({ db, now }: ServiceContext) {
           if (line.quantity > left) {
             throw new AppError('CONFLICT', `${item.productName} : ${left} flacon(s) au plus peuvent être retournés.`)
           }
-          return { ...line, item, bottleItemId: stored.get(item.id)!.bottleItemId, amount: refundAmount(item, item.returned, line.quantity) }
+          const { bottleItemId, vat } = stored.get(item.id)!
+          return {
+            ...line, item, bottleItemId, amount: refundAmount(item, item.returned, line.quantity),
+            vat: refundAmount({ net: vat, quantity: item.quantity }, item.returned, line.quantity)
+          }
         })
         const amount = lines.reduce((sum, l) => sum + l.amount, 0)
         const at = now().getTime()
         const when = { at, businessDate: businessDate(now()), userId: actor.id }
         const { id: refundId } = tx
           .insert(saleRefunds)
-          .values({ clientRef: input.clientRef, saleId: sale.id, reason: input.reason, amount, ...when })
+          .values({ clientRef: input.clientRef, saleId: sale.id, reason: input.reason, amount, vat: lines.reduce((sum, l) => sum + l.vat, 0), ...when })
           .returning({ id: saleRefunds.id })
           .get()
 
@@ -429,7 +440,7 @@ export function salesService({ db, now }: ServiceContext) {
         // those purchases are themselves cancelled.
         for (const line of [...lines].sort((a, b) => Number(b.item.isReward) - Number(a.item.isReward))) {
           tx.insert(saleRefundLines)
-            .values({ refundId, saleItemId: line.item.id, quantity: line.quantity, amount: line.amount, restocked: line.restock })
+            .values({ refundId, saleItemId: line.item.id, quantity: line.quantity, amount: line.amount, vat: line.vat, restocked: line.restock })
             .run()
           if (line.restock) {
             const back = { type: 'sale_return' as const, reason: `Retour ${sale.number} : ${input.reason}`, refundId, ...when }
@@ -441,7 +452,10 @@ export function salesService({ db, now }: ServiceContext) {
           else cancelStamps(tx, line.item.id, line.quantity, at)
         }
         if (amount > 0) {
-          tx.insert(payments).values({ saleId: sale.id, refundId, method: 'cash', direction: 'out', amount, received: amount, ...when }).run()
+          const sessionId = openSession(tx)?.id ?? null
+          tx.insert(payments)
+            .values({ saleId: sale.id, refundId, method: 'cash', direction: 'out', amount, received: amount, sessionId, ...when })
+            .run()
         }
         const { currency } = readSettings(tx)
         recordAudit(tx, {

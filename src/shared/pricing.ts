@@ -95,6 +95,12 @@ export function withinDiscountLimit(
   )
 }
 
+/** Tax contained in an amount that already includes it. */
+export function includedVat(amount: number, percent: number | null, currency: CurrencyCode): number {
+  const step = smallestAmount(currency)
+  return percent ? Math.round((amount * percent) / (100 + percent) / step) * step : 0
+}
+
 /** Amount to give back when `quantity` more bottles of a line are returned. */
 export function refundAmount(line: { net: number; quantity: number }, alreadyReturned: number, quantity: number): number {
   const upTo = (n: number): number => Math.floor((line.net * n) / line.quantity)

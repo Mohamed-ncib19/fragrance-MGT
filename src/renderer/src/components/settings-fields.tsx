@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { useWatch, type Control, type FieldErrors, type UseFormRegister, type UseFormSetValue } from 'react-hook-form'
 import { ImagePlus } from 'lucide-react'
 import type { z } from 'zod'
-import type { boutiqueSchema, preferencesSchema, salesRulesSchema } from '@shared/schemas'
+import type { boutiqueSchema, preferencesSchema, salesRulesSchema, taxRulesSchema } from '@shared/schemas'
 import type { Result } from '@shared/result'
 import type { LogoFile } from '@shared/types'
 import { call, errorMessage } from '@/lib/api'
 import { BACKUP_OPTIONS, CURRENCY_OPTIONS, DATE_FORMAT_OPTIONS, RECEIPT_OPTIONS } from '@/lib/labels'
 import { Field } from '@/components/form'
 import { SelectField } from '@/components/select-field'
+import { ToggleField } from '@/components/toggle-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -19,8 +20,8 @@ import { Textarea } from '@/components/ui/textarea'
  */
 export type SettingsForm = z.input<typeof boutiqueSchema> & z.input<typeof preferencesSchema>
 
-/** The settings screen also holds the selling rules, which the wizard does not ask. */
-export type AllSettingsForm = SettingsForm & z.input<typeof salesRulesSchema>
+/** The settings screen also holds the rules that the wizard does not ask. */
+export type AllSettingsForm = SettingsForm & z.input<typeof salesRulesSchema> & z.input<typeof taxRulesSchema>
 
 interface Props {
   register: UseFormRegister<SettingsForm>
@@ -144,11 +145,34 @@ export function PreferenceFields({ register, control, errors }: Props) {
   )
 }
 
-export function SalesRuleFields({ register, control, errors }: {
+interface RuleProps {
   register: UseFormRegister<AllSettingsForm>
   control: Control<AllSettingsForm>
   errors: FieldErrors<AllSettingsForm>
-}) {
+}
+
+export function TaxFields({ register, control, errors }: RuleProps) {
+  return (
+    <div className="grid items-start gap-5 sm:grid-cols-2">
+      <Field
+        label="TVA comprise dans vos prix, en %" optional error={errors.vatPercent?.message}
+        hint="Vide : aucune TVA. Vos prix ne changent pas : la TVA est affichée sur le reçu et retirée du bénéfice. Votre comptable connaît le taux."
+      >
+        {(props) => (
+          <Input
+            {...props} type="number" min={1} max={99} className="max-w-32"
+            {...register('vatPercent', { setValueAs: (v) => (v === '' || v === null ? null : Number(v)) })}
+          />
+        )}
+      </Field>
+      <div className="sm:pt-6">
+        <ToggleField control={control} name="showTaxId" label="Imprimer le matricule fiscal" hint="Sur chaque reçu, s'il est renseigné plus haut." />
+      </div>
+    </div>
+  )
+}
+
+export function SalesRuleFields({ register, control, errors }: RuleProps) {
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field

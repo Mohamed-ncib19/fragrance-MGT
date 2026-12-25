@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { DATE_FORMATS } from './dates'
 import { CURRENCY_CODES } from './money'
+import { PERIOD_PRESETS } from './period'
 import { PERMISSION_KEYS } from './permissions'
 import { UNITS } from './quantity'
 
@@ -9,6 +10,11 @@ export const MOVEMENT_TYPES = [
 ] as const
 
 /** Validation shared by the forms and by every IPC operation. */
+
+/** Said when a rule has no message of its own: Zod would answer in English. */
+z.config({
+  customError: ({ input }) => (input === undefined || input === null || input === '' || Number.isNaN(input) ? 'À compléter' : 'Valeur invalide')
+})
 
 const text = (max: number) => z.string().trim().max(max, `${max} caractères maximum`)
 const required = (max: number, message: string) => text(max).min(1, message)
@@ -63,7 +69,17 @@ export const salesRulesSchema = z.object({
     .nullable()
 })
 
-export const settingsSchema = boutiqueSchema.extend(preferencesSchema.shape).extend(salesRulesSchema.shape)
+/** Tax rules, left to the owner and their accountant. Not asked by the wizard. */
+export const taxRulesSchema = z.object({
+  /** Null: no tax shown anywhere. Prices always are what the customer pays. */
+  vatPercent: z
+    .number('Indiquez un nombre').int('Nombre entier uniquement').min(1, 'Entre 1 et 99, ou vide').max(99, 'Entre 1 et 99, ou vide')
+    .nullable(),
+  showTaxId: z.boolean()
+})
+
+export const settingsSchema = boutiqueSchema
+  .extend(preferencesSchema.shape).extend(salesRulesSchema.shape).extend(taxRulesSchema.shape)
 
 export const adminSchema = z.object({
   fullName: required(80, 'Le nom complet est obligatoire'),
@@ -168,7 +184,17 @@ export const productSchema = z.object({
   imageId: id.nullable(),
   loyaltyEligible: z.boolean(),
   thresholdMilli: threshold,
-  prices: z.array(z.object({ sizeId: id, priceMillimes: amount.min(1, 'Indiquez un prix') })).max(50)
+  prices: z
+    .array(
+      z.object({
+        sizeId: id, priceMillimes: amount.min(1, 'Indiquez un prix'),
+        /** What this bottle costs, declared by the owner. Null: leave as it is. */
+        costMillimes: amount.nullable().default(null)
+      })
+    )
+    .max(50),
+  /** Day from which changed costs apply. Today when absent. */
+  costsFrom: day.optional()
 })
 
 export const stockItemSchema = z.object({
@@ -307,6 +333,53 @@ export const loyaltyRuleSchema = z
     path: ['rewardLimit'], message: 'Indiquez un volume ou un prix maximum'
   })
 
+// ------------------------------------------------------------------- finance
+
+const positiveAmount = amount.min(1, 'Indiquez un montant')
+
+export const openCashSchema = z.object({ clientRef, openingMillimes: amount, note: text(200) })
+
+export const closeCashSchema = z
+  .object({ id, countedMillimes: amount, leftMillimes: amount, note: text(200) })
+  .refine((c) => c.leftMillimes <= c.countedMillimes, { path: ['leftMillimes'], message: 'Plus que le montant compté' })
+
+export const cashQuerySchema = z.object({
+  ...period, beforeId: id.optional(), limit: z.number().int().min(1).max(100).default(20)
+})
+
+export const cashMoveSchema = z.object({
+  clientRef, direction: z.enum(['in', 'out']), amountMillimes: positiveAmount, reason
+})
+
+export const expenseSchema = z.object({
+  clientRef,
+  category: required(60, 'Indiquez une catégorie'),
+  amountMillimes: positiveAmount,
+  date: day,
+  description: text(200),
+  /** The money left the drawer: it is taken off the evening count. */
+  fromDrawer: z.boolean()
+})
+
+export const periodSchema = z
+  .object({ preset: z.enum(PERIOD_PRESETS), ...period })
+  .refine((p) => p.preset !== 'custom' || (p.from && p.to), { path: ['from'], message: 'Choisissez les deux dates' })
+  .refine((p) => !p.from || !p.to || p.from <= p.to, { path: ['to'], message: 'Avant la date de début' })
+  .refine((p) => !p.from || !p.to || Number(p.to.slice(0, 4)) - Number(p.from.slice(0, 4)) <= 20, {
+    path: ['from'], message: 'Période trop longue'
+  })
+
+export const JOURNAL_KINDS = ['sale', 'refund', 'expense', 'purchase', 'cash', 'difference'] as const
+
+export const journalQuerySchema = periodSchema.safeExtend({
+  kind: z.enum(JOURNAL_KINDS).optional(),
+  offset: z.number().int().min(0).max(1_000_000).default(0),
+  limit: z.number().int().min(1).max(200).default(50)
+})
+
+export const exportSchema = periodSchema.safeExtend({ format: z.enum(['pdf', 'xlsx']) })
+
+export type PeriodQuery = z.infer<typeof periodSchema>
 export type Boutique = z.infer<typeof boutiqueSchema>
 export type Preferences = z.infer<typeof preferencesSchema>
 export type SalesRules = z.infer<typeof salesRulesSchema>

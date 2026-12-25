@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
-import { toast } from 'sonner'
 import type { z } from 'zod'
 import { businessDate } from '@shared/dates'
 import { formatQuantity, type Unit } from '@shared/quantity'
@@ -12,7 +11,8 @@ import type { StockItem, StockKind, Supplier } from '@shared/types'
 import { api, call, showFieldErrors } from '@/lib/api'
 import { KIND_LABELS, UNIT_LABELS } from '@/lib/labels'
 import { settingsQuery } from '@/lib/session'
-import { newRef, refreshShop, suppliersQuery } from '@/lib/shop'
+import { newRef, suppliersQuery } from '@/lib/shop'
+import { blank, useSave } from '@/lib/use-save'
 import { AmountField } from '@/components/amount-field'
 import { EditSheet } from '@/components/edit-sheet'
 import { ListSkeleton, SubmitButton } from '@/components/feedback'
@@ -22,23 +22,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
-/** Empty numbers start as null: the schema then says what is missing. */
-const blank = null as unknown as number
 const byName = (a: StockItem, b: StockItem): number => a.name.localeCompare(b.name, 'fr')
 const optionOf = (item: StockItem) => ({ value: String(item.id), label: `${item.name}, ${formatQuantity(item.quantityMilli, item.unit)}` })
-
-function useSave<Values>(save: (values: Values) => Promise<unknown>, message: string, onClose: () => void) {
-  const [error, setError] = useState<string | null>(null)
-  const mutation = useMutation({
-    mutationFn: save,
-    onSuccess: () => {
-      refreshShop()
-      toast.success(message)
-      onClose()
-    }
-  })
-  return { error, setError, mutation }
-}
 
 type ReceiveForm = z.input<typeof receiveSchema>
 

@@ -12,6 +12,10 @@ Versions follow [semantic versioning](https://semver.org).
 - Customers with purchases, favourite perfumes and rewards.
 - Loyalty rules: four different perfumes bought, the fifth free, and others.
 - Limits on discounts and refunds in the settings.
+- Dashboard, finances (revenue, costs, expenses, profit) and every operation behind them.
+- Cost of each perfume and size, declared by the owner; VAT included in prices.
+- Cash drawer: opening, evening count, difference.
+- Reports by period on sales, perfumes, customers and stock, saved as PDF or Excel.
 - First-launch setup in three steps, resumed if the application is closed midway.
 - Owner recovery code, shown once.
 - Login, password change, growing delay after repeated failures.

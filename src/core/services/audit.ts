@@ -54,7 +54,11 @@ export function listAudit(q: Queryable, actor: Actor, query: ParsedInputOf<'audi
     .orderBy(desc(auditLogs.id))
     .limit(query.limit + 1)
     .all()
-  const entries = rows.slice(0, query.limit)
+  // Costs, expenses and drawer counts stay with those who may see them.
+  const seesAmounts = actor.permissions.has('finance.view')
+  const entries = rows
+    .slice(0, query.limit)
+    .map((row) => (seesAmounts || !/^(cost|expense|cash)\./.test(row.action) ? row : { ...row, before: null, after: null }))
   return {
     entries,
     nextBeforeId: rows.length > query.limit ? (entries.at(-1)?.id ?? null) : null

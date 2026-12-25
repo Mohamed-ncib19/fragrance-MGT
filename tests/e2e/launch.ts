@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { _electron, test as base, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron, expect, test as base, type ElectronApplication, type Page } from '@playwright/test'
 import type { MiskApi } from '../../src/shared/ipc/contract'
 
 declare global {
@@ -68,4 +68,56 @@ export async function login(page: Page, username = OWNER.username, password = OW
 export const shot = (page: Page, name: string): Promise<Buffer> =>
   page.screenshot({ path: `test-results/screens/${name}.png`, animations: 'disabled' })
 
-export { expect } from '@playwright/test'
+export const watchErrors = (page: Page): string[] => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
+  return errors
+}
+export const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
+export const go = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true }).click()
+export const nbsp = (text: string): string => text.replaceAll('_', '\u00a0')
+
+/** Demonstration catalogue, through the same bridge as the screens. */
+export async function stockShop(page: Page, names: string[], ml = 1000): Promise<void> {
+  await expect(menu(page)).toBeVisible()
+  const failure = await page.evaluate(
+    async ({ names, ml }) => {
+      const get = <T>(result: { ok: true; data: T } | { ok: false; error: { message: string } }): T => {
+        if (!result.ok) throw new Error(result.error.message)
+        return result.data
+      }
+      try {
+        const sizes = get(await window.misk.sizes.list())
+        const size = (volume: number): number => sizes.find((s) => s.volumeMilli === volume * 1000)!.id
+        for (const [i, name] of names.entries()) {
+          get(await window.misk.products.save({
+            name, code: '', brand: 'Misk', category: i % 2 ? 'Floral' : 'Oriental', description: '', imageId: null, loyaltyEligible: true,
+            thresholdMilli: 200_000, prices: [{ sizeId: size(30), priceMillimes: 45_000 + i * 5000 }, { sizeId: size(50), priceMillimes: 70_000 + i * 5000 }]
+          }))
+        }
+        const items = get(await window.misk.stock.items())
+        const now = new Date()
+        const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+        get(await window.misk.stock.receive({
+          clientRef: crypto.randomUUID(), type: 'initial', supplierId: null, reference: '', date,
+          lines: items.filter((i) => names.includes(i.name)).map((i) => ({ itemId: i.id, quantityMilli: ml * 1000, costMillimes: null }))
+        }))
+        return null
+      } catch (error) {
+        return String(error)
+      }
+    },
+    { names, ml }
+  )
+  expect(failure).toBeNull()
+  await page.reload()
+}
+
+export const stubPrint = (page: Page) => page.evaluate(() => {
+  const target = window as unknown as { printed: string[]; print: () => void }
+  target.printed = []
+  target.print = () => void target.printed.push(document.querySelector('.print-root')?.textContent ?? '')
+})
+
+export { expect }

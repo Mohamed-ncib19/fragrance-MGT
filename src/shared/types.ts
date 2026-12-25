@@ -1,7 +1,8 @@
+import type { BucketUnit, Period } from './period'
 import type { PermissionKey } from './permissions'
 import type { PricedLine, Pricing } from './pricing'
 import type { Unit } from './quantity'
-import type { LoyaltyRuleInput, MOVEMENT_TYPES, PermissionOverride, SalesRules, Settings, SetupDraft } from './schemas'
+import type { JOURNAL_KINDS, LoyaltyRuleInput, MOVEMENT_TYPES, PermissionOverride, SalesRules, Settings, SetupDraft } from './schemas'
 
 export type StartupStatus =
   | 'fresh'
@@ -111,6 +112,8 @@ export interface ProductPrice {
   sizeId: number
   volumeMilli: number
   priceMillimes: number
+  /** Declared by the owner. Null when it is not, or when the reader may not see it. */
+  costMillimes: number | null
   /** Bottles of this size that the current stock allows. */
   available: number
 }
@@ -299,9 +302,233 @@ export interface SaleDetail extends SaleSummary {
   subtotal: number
   discount: number
   rewards: number
+  /** Tax contained in the total, at the rate of that day. */
+  vatPercent: number | null
+  vat: number
   receivedMillimes: number
   items: SaleItem[]
   refunds: SaleRefund[]
   /** Why nothing can be returned any more, or null. */
   refundBlocked: string | null
+}
+
+// ------------------------------------------------------------------- finance
+
+/** What went through the drawer while it was open. All amounts positive. */
+export interface CashFlows {
+  sales: number
+  refunds: number
+  entries: number
+  withdrawals: number
+  expenses: number
+}
+
+export interface CashState {
+  open: {
+    id: number
+    businessDate: string
+    openedAt: number
+    openedByName: string
+    openingMillimes: number
+    /** Null for whoever may not see finances: they count without a hint. */
+    flows: CashFlows | null
+    expectedMillimes: number | null
+  } | null
+  /** What the drawer should hold when opening it. Null the first time. */
+  expectedOpening: number | null
+}
+
+export interface CashSession {
+  id: number
+  businessDate: string
+  openedAt: number
+  openedByName: string
+  openingMillimes: number
+  openingDifference: number | null
+  closedAt: number | null
+  closedByName: string | null
+  flows: CashFlows
+  expectedMillimes: number
+  countedMillimes: number | null
+  /** Counted minus expected: negative when money is missing. */
+  differenceMillimes: number | null
+  leftMillimes: number | null
+  note: string
+}
+
+export interface CashSessionPage {
+  entries: CashSession[]
+  nextBeforeId: number | null
+}
+
+export interface Expense {
+  id: number
+  businessDate: string
+  category: string
+  description: string
+  amountMillimes: number
+  userName: string
+  fromDrawer: boolean
+  isCancelled: boolean
+}
+
+export interface ExpenseList {
+  period: Period
+  /** Cancelled ones are listed but not counted. */
+  totalMillimes: number
+  entries: Expense[]
+  categories: string[]
+}
+
+export interface FinanceFigures {
+  saleCount: number
+  /** Sold minus returned. */
+  bottles: number
+  /** Totals of the sales, as paid. */
+  salesMillimes: number
+  refundsMillimes: number
+  /** Sales minus refunds, tax included. */
+  revenueMillimes: number
+  vatMillimes: number
+  /** Revenue without tax: what profits are worked out from. */
+  netRevenueMillimes: number
+  /** Bottles sold without a declared cost. Above zero, no profit can be given. */
+  uncostedBottles: number
+  costMillimes: number | null
+  grossProfitMillimes: number | null
+  expensesMillimes: number
+  netProfitMillimes: number | null
+  /** Already taken off the sales: given for information. */
+  discountsMillimes: number
+  rewardsMillimes: number
+}
+
+export interface FinanceBucket {
+  key: string
+  saleCount: number
+  netRevenueMillimes: number
+  costMillimes: number | null
+  expensesMillimes: number
+  netProfitMillimes: number | null
+}
+
+export interface FinanceSummary {
+  period: Period
+  unit: 'day' | 'month'
+  current: FinanceFigures
+  previous: FinanceFigures
+  buckets: FinanceBucket[]
+  expensesByCategory: { category: string; amountMillimes: number }[]
+  purchases: { totalMillimes: number; /** Lines received without a price. */ unpriced: number }
+  cash: CashFlows & { differencesMillimes: number }
+}
+
+export type JournalKind = (typeof JOURNAL_KINDS)[number]
+
+export interface JournalEntry {
+  kind: JournalKind
+  at: number
+  businessDate: string
+  label: string
+  /** Positive when money comes in. */
+  amountMillimes: number
+  saleId: number | null
+}
+
+export interface JournalPage {
+  entries: JournalEntry[]
+  hasMore: boolean
+}
+
+// ------------------------------------------------------------------- reports
+
+export interface TrendPoint {
+  /** "2026-12-24", "2026-12" or an hour, "09". */
+  key: string
+  revenueMillimes: number
+  saleCount: number
+  /** Same position in the previous period. Null when it has none. */
+  previousMillimes: number | null
+}
+
+export interface SalesFigures {
+  revenueMillimes: number
+  saleCount: number
+  bottles: number
+}
+
+export interface ProductFigures {
+  productId: number
+  name: string
+  code: string
+  imageId: number | null
+  isActive: boolean
+  bottles: number
+  revenueMillimes: number
+  /** Null when a cost is missing, or hidden from the reader. */
+  profitMillimes: number | null
+}
+
+export interface CustomerFigures {
+  customerId: number
+  fullName: string
+  saleCount: number
+  bottles: number
+  spentMillimes: number
+}
+
+export interface StockUsage {
+  itemId: number
+  name: string
+  kind: StockKind
+  unit: Unit
+  soldMilli: number
+  usedMilli: number
+  lostMilli: number
+  onHandMilli: number
+  status: StockStatus
+  /** At the pace of the period. Null when nothing was used. */
+  daysLeft: number | null
+}
+
+export interface Report {
+  period: Period
+  unit: BucketUnit
+  sales: SalesFigures
+  previousSales: SalesFigures
+  hasVat: boolean
+  trend: TrendPoint[]
+  bySize: { volumeMilli: number; bottles: number; revenueMillimes: number }[]
+  products: ProductFigures[]
+  seesProfits: boolean
+  customers: {
+    active: number
+    /** First purchase ever during the period. */
+    added: number
+    /** Customers of the previous period, and those of them who came back. */
+    previousActive: number
+    retained: number
+    anonymousSales: number
+    ranking: CustomerFigures[]
+  }
+  stock: StockUsage[]
+}
+
+export interface Dashboard {
+  period: Period
+  unit: BucketUnit
+  /** Amounts are null without the right to see them. */
+  today: { saleCount: number; revenueMillimes: number | null; previousMillimes: number | null }
+  sales: { saleCount: number; previousCount: number; revenueMillimes: number | null; previousMillimes: number | null }
+  trend: TrendPoint[] | null
+  top: Pick<ProductFigures, 'productId' | 'name' | 'imageId' | 'bottles'>[]
+  customers: { total: number; added: number } | null
+  stock: { watched: number; items: Pick<StockItem, 'id' | 'name' | 'unit' | 'quantityMilli' | 'status'>[] } | null
+  recent: SaleSummary[] | null
+  /** Null when everything has a cost, or without the right to know. */
+  uncostedPerfumes: number | null
+}
+
+export interface ExportedFile {
+  name: string
 }

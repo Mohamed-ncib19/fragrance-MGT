@@ -62,9 +62,61 @@ changed without touching past data. **To be confirmed by the boutique.**
   the customer keeps the free one. Returning the free bottle gives the four
   purchases back.
 
-## 3. Safe defaults (reversible, changeable in settings)
+## 3. Confirmed by the boutique (25 December 2026, Q7 to Q10)
 
-- **Business day** follows the computer's local date.
+**Q7, cost of a perfume.** The owner declares it, inside the application, not in
+the setup wizard.
+
+**Q8, VAT and receipt.** The owner decides: the rate, and whether the tax number
+(*matricule fiscal*) is printed.
+
+**Q9, cash drawer.** Yes: opening amount, evening count, difference recorded.
+
+**Q10, late evenings.** A sale belongs to the calendar day: 00:30 is the new day.
+
+The application, its receipts, its exports and its installer are in French.
+
+### How the details were settled
+
+**To be confirmed by the boutique**, like those of section 2.
+
+Cost and profit
+
+- The cost is typed for each bottle size, beside its price, by someone who holds
+  `finance.view` and `finance.manage`. Nothing is computed from purchases.
+- It covers whatever the owner decides to count (perfume, bottle, packaging,
+  work). The free bottle of a loyalty rule costs the same as a sold one.
+- The first cost declared also covers earlier sales. A later change applies from a
+  chosen date, today unless changed. Earlier sales keep the earlier cost.
+- While a bottle sold has no cost, **no profit is shown** for the period, rather
+  than one that is too high.
+- Margin = sales − refunds − VAT − cost. Net profit = margin − expenses.
+- A refund counts on the day it is made. A bottle back in stock gives its cost
+  back; a broken one does not.
+- Buying stock is not an expense: the cost counts when the bottle is sold.
+  Purchases of the period are shown separately.
+- Stock losses and drawer differences are shown, but are **not** taken off the
+  profit.
+
+VAT
+
+- One rate for all perfumes, empty by default (no VAT).
+- Prices **include** VAT: setting a rate never changes what the customer pays.
+- Rate and amount are kept with each sale. Changing the rate leaves past receipts
+  as they were. Fiscal stamp: not handled.
+
+Cash drawer
+
+- Opening it is not required to sell; the till reminds the seller. Sales made
+  while it is closed are added to the amount expected at the next opening.
+- Whoever holds `cash.manage` without `finance.view` counts **without** being told
+  the expected amount or the difference.
+- The part of the count not left in the drawer is considered taken away.
+- A closed count never changes. An expense paid from the drawer and cancelled
+  later corrects the drawer only if it is still open.
+
+## 4. Safe defaults (reversible, changeable in settings)
+
 - **Owner account**: created at setup. It always holds every permission and
   cannot be deactivated or demoted, so the boutique cannot lock itself out.
 - **No escalation**: a user who manages accounts cannot give a permission they
@@ -79,28 +131,13 @@ changed without touching past data. **To be confirmed by the boutique.**
   down. It is the only way back in if the owner forgets their password, since
   there is no online account to reset it.
 
-- **Three permissions added** to those of the brief: importing data
-  (`imports.manage`), reading the activity log (`audit.view`) and exceeding the
-  discount limit (`sales.discount`).
+- **Four permissions added** to those of the brief: importing data
+  (`imports.manage`), reading the activity log (`audit.view`), exceeding the
+  discount limit (`sales.discount`) and counting the drawer (`cash.manage`). The
+  last one is in the default roles of new installations only: an administrator
+  gives it to roles that already exist.
 
-## 4. Open questions
-
-These affect money, stock or customer rewards.
-
-### Needed before Phase 4 (finance)
-
-**Q7. Cost of a perfume.** Weighted average of purchases (planned default), or
-last purchase price? Are labour and packaging included?
-
-**Q8. VAT and receipt.** Are prices VAT-inclusive? Which rate? Must the receipt
-show the tax identification number (*matricule fiscal*) or a fiscal stamp? The
-accountant should confirm.
-
-**Q9. Cash drawer.** Is there an opening float and an evening count, with the
-difference recorded?
-
-**Q10. Late evenings.** During Ramadan, does a sale at 00:30 belong to the
-previous day?
+## 5. Open questions
 
 ### Needed before Phase 5 (import)
 

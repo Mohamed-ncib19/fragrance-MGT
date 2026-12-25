@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
-  check, index, integer, primaryKey, sqliteTable, text, uniqueIndex
+  check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core'
 import type { DateFormat } from '@shared/dates'
 import type { CurrencyCode } from '@shared/money'
@@ -59,6 +59,9 @@ export const businessSettings = sqliteTable(
     discountMaxPercent: integer('discount_max_percent').notNull().default(0),
     discountScope: text('discount_scope').$type<SalesRules['discountScope']>().notNull().default('both'),
     refundMaxDays: integer('refund_max_days'),
+    /** Tax already contained in the prices. Null: none. */
+    vatPercent: integer('vat_percent'),
+    showTaxId: bool('show_tax_id').notNull().default(true),
     updatedAt: integer('updated_at').notNull()
   },
   (t) => [
@@ -241,6 +244,26 @@ export const productVariants = sqliteTable(
   ]
 )
 
+/**
+ * What a bottle costs, as declared by the owner. Append-only: a change applies
+ * from a date, so that past profits stay as they were. See costs.ts.
+ */
+export const variantCosts = sqliteTable(
+  'variant_costs',
+  {
+    id: id(),
+    variantId: integer('variant_id').notNull().references(() => productVariants.id, { onDelete: 'restrict' }),
+    costMillimes: integer('cost_millimes').notNull(),
+    effectiveFrom: text('effective_from').notNull(),
+    at: integer('at').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    index('variant_costs_variant_idx').on(t.variantId, t.id),
+    check('variant_costs_positive', sql`${t.costMillimes} >= 0`)
+  ]
+)
+
 // --------------------------------------------------------------------- stock
 
 export const suppliers = sqliteTable(
@@ -368,7 +391,10 @@ export const sales = sqliteTable(
     subtotal: integer('subtotal_millimes').notNull(),
     discount: integer('discount_millimes').notNull(),
     rewards: integer('rewards_millimes').notNull(),
-    total: integer('total_millimes').notNull()
+    total: integer('total_millimes').notNull(),
+    /** Rate and tax contained in the total, as they were on that day. */
+    vatPercent: integer('vat_percent'),
+    vat: integer('vat_millimes').notNull().default(0)
   },
   (t) => [
     uniqueIndex('sales_client_ref').on(t.clientRef),
@@ -394,6 +420,7 @@ export const saleItems = sqliteTable(
     gross: integer('gross_millimes').notNull(),
     discount: integer('discount_millimes').notNull(),
     net: integer('net_millimes').notNull(),
+    vat: integer('vat_millimes').notNull().default(0),
     isReward: bool('is_reward').notNull(),
     /** Empty bottle taken with it, so that a return gives the same back. */
     bottleItemId: integer('bottle_item_id').references(() => stockItems.id, { onDelete: 'restrict' })
@@ -419,10 +446,12 @@ export const saleRefunds = sqliteTable(
     at: integer('at').notNull(),
     businessDate: text('business_date').notNull(),
     reason: text('reason').notNull(),
-    amount: integer('amount_millimes').notNull()
+    amount: integer('amount_millimes').notNull(),
+    vat: integer('vat_millimes').notNull().default(0)
   },
   (t) => [
     uniqueIndex('sale_refunds_client_ref').on(t.clientRef),
+    index('sale_refunds_date_idx').on(t.businessDate),
     index('sale_refunds_sale_idx').on(t.saleId),
     check('sale_refunds_amount', sql`${t.amount} >= 0`)
   ]
@@ -436,6 +465,7 @@ export const saleRefundLines = sqliteTable(
     saleItemId: integer('sale_item_id').notNull().references(() => saleItems.id, { onDelete: 'restrict' }),
     quantity: integer('quantity').notNull(),
     amount: integer('amount_millimes').notNull(),
+    vat: integer('vat_millimes').notNull().default(0),
     /** False: the bottle came back but cannot be sold again. */
     restocked: bool('restocked').notNull()
   },
@@ -457,6 +487,8 @@ export const payments = sqliteTable(
     amount: integer('amount_millimes').notNull(),
     /** Cash handed over, before giving change. */
     received: integer('received_millimes').notNull(),
+    /** Null when the drawer was not open. */
+    sessionId: integer('session_id').references(() => cashSessions.id, { onDelete: 'restrict' }),
     at: integer('at').notNull(),
     businessDate: text('business_date').notNull(),
     userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
@@ -464,9 +496,95 @@ export const payments = sqliteTable(
   (t) => [
     index('payments_sale_idx').on(t.saleId),
     index('payments_date_idx').on(t.businessDate),
+    index('payments_session_idx').on(t.sessionId),
     check('payments_method', sql`${t.method} in ('cash')`),
     check('payments_amount', sql`${t.amount} > 0 and ${t.received} >= ${t.amount}`),
     check('payments_direction', sql`(${t.direction} = 'out') = (${t.refundId} is not null)`)
+  ]
+)
+
+// ------------------------------------------------------------------- finance
+
+/** One day of the cash drawer: amount at opening, count at closing. */
+export const cashSessions = sqliteTable(
+  'cash_sessions',
+  {
+    id: id(),
+    clientRef: text('client_ref').notNull(),
+    isOpen: bool('is_open').notNull(),
+    businessDate: text('business_date').notNull(),
+    openedAt: integer('opened_at').notNull(),
+    openedBy: integer('opened_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    opening: integer('opening_millimes').notNull(),
+    /** What should have been there, from the previous closing. Null the first time. */
+    openingExpected: integer('opening_expected_millimes'),
+    closedAt: integer('closed_at'),
+    closedBy: integer('closed_by').references(() => users.id, { onDelete: 'restrict' }),
+    expected: integer('expected_millimes'),
+    counted: integer('counted_millimes'),
+    /** Kept in the drawer for the next opening; the rest was taken out. */
+    left: integer('left_millimes'),
+    note: text('note').notNull()
+  },
+  (t) => [
+    uniqueIndex('cash_sessions_client_ref').on(t.clientRef),
+    uniqueIndex('cash_sessions_single_open').on(t.isOpen).where(sql`is_open = 1`),
+    index('cash_sessions_date_idx').on(t.businessDate),
+    check('cash_sessions_opening', sql`${t.opening} >= 0`),
+    check(
+      'cash_sessions_closed',
+      sql`case when ${t.isOpen} = 1 then ${t.closedAt} is null and ${t.counted} is null and ${t.expected} is null and ${t.left} is null else ${t.closedAt} is not null and ${t.closedBy} is not null and ${t.expected} is not null and ${t.counted} >= 0 and ${t.left} between 0 and ${t.counted} end`
+    )
+  ]
+)
+
+export const expenseCategories = sqliteTable(
+  'expense_categories',
+  { id: id(), name: text('name').notNull(), nameKey: text('name_key').notNull() },
+  (t) => [uniqueIndex('expense_categories_name_key').on(t.nameKey)]
+)
+
+/** Append-only. Cancelling adds the opposite amount, at the same date. */
+export const expenses = sqliteTable(
+  'expenses',
+  {
+    id: id(),
+    clientRef: text('client_ref'),
+    categoryId: integer('category_id').notNull().references(() => expenseCategories.id, { onDelete: 'restrict' }),
+    amount: integer('amount_millimes').notNull(),
+    description: text('description').notNull(),
+    businessDate: text('business_date').notNull(),
+    at: integer('at').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' }),
+    cancelsId: integer('cancels_id').references((): AnySQLiteColumn => expenses.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    uniqueIndex('expenses_client_ref').on(t.clientRef),
+    uniqueIndex('expenses_cancels').on(t.cancelsId),
+    index('expenses_date_idx').on(t.businessDate),
+    check('expenses_sign', sql`${t.amount} <> 0 and (${t.amount} < 0) = (${t.cancelsId} is not null)`)
+  ]
+)
+
+/** Append-only. Cash in (+) or out (-) of the drawer, sales and refunds apart. */
+export const cashMovements = sqliteTable(
+  'cash_movements',
+  {
+    id: id(),
+    clientRef: text('client_ref'),
+    sessionId: integer('session_id').notNull().references(() => cashSessions.id, { onDelete: 'restrict' }),
+    amount: integer('amount_millimes').notNull(),
+    reason: text('reason').notNull(),
+    expenseId: integer('expense_id').references(() => expenses.id, { onDelete: 'restrict' }),
+    at: integer('at').notNull(),
+    businessDate: text('business_date').notNull(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'restrict' })
+  },
+  (t) => [
+    uniqueIndex('cash_movements_client_ref').on(t.clientRef),
+    index('cash_movements_session_idx').on(t.sessionId),
+    index('cash_movements_date_idx').on(t.businessDate),
+    check('cash_movements_not_zero', sql`${t.amount} <> 0`)
   ]
 )
 

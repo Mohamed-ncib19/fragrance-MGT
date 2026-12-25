@@ -3,9 +3,9 @@ import type { PermissionKey } from '../permissions'
 import type { Result } from '../result'
 import * as s from '../schemas'
 import type {
-  AppInfo, AppState, AuditPage, BottleSize, Catalog, CustomerDetail, CustomerSummary, LogoFile, LoyaltyMember,
-  LoyaltyRule, MovementPage, ProductSummary, Quote, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView,
-  StockItem, Supplier, UserSummary
+  AppInfo, AppState, AuditPage, BottleSize, CashSessionPage, CashState, Catalog, CustomerDetail, CustomerSummary, Dashboard,
+  ExpenseList, ExportedFile, FinanceSummary, JournalPage, LogoFile, LoyaltyMember, LoyaltyRule, MovementPage, ProductSummary, Quote,
+  Report, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView, StockItem, Supplier, UserSummary
 } from '../types'
 
 /**
@@ -113,6 +113,23 @@ export const contract = {
   'sales.list': op<SalePage>()('sales.view', s.saleQuerySchema),
   'sales.get': op<SaleDetail>()('sales.view', s.idSchema),
   'sales.refund': op<SaleDetail>()('sales.cancel', s.refundSchema),
+
+  'cash.state': op<CashState>()('cash.manage', nothing),
+  'cash.open': op<void>()('cash.manage', s.openCashSchema),
+  'cash.close': op<{ differenceMillimes: number | null }>()('cash.manage', s.closeCashSchema),
+  'cash.move': op<void>()('finance.manage', s.cashMoveSchema),
+  'cash.sessions': op<CashSessionPage>()('finance.view', s.cashQuerySchema),
+
+  'finance.summary': op<FinanceSummary>()('finance.view', s.periodSchema),
+  'finance.journal': op<JournalPage>()('finance.view', s.journalQuerySchema),
+  'expenses.list': op<ExpenseList>()('finance.view', s.periodSchema),
+  'expenses.create': op<void>()('finance.manage', s.expenseSchema),
+  'expenses.cancel': op<void>()('finance.manage', s.idSchema),
+
+  'dashboard.get': op<Dashboard>()('dashboard.view', s.periodSchema),
+  'reports.get': op<Report>()('reports.view', s.periodSchema),
+  'reports.export': op<ExportedFile | null>()('reports.view', s.exportSchema),
+  'reports.openLast': op<void>()('reports.view', nothing),
 
   'audit.list': op<AuditPage>()('audit.view', s.auditQuerySchema)
 } as const

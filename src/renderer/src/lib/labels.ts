@@ -1,7 +1,9 @@
 import { DATE_FORMATS, formatDate } from '@shared/dates'
 import { CURRENCIES, CURRENCY_CODES } from '@shared/money'
 import type { Unit } from '@shared/quantity'
-import type { MovementType, StockKind } from '@shared/types'
+import type { JournalKind, MovementType } from '@shared/types'
+
+export { KIND_LABELS } from '@shared/labels'
 
 const example = new Date(2026, 2, 8)
 
@@ -18,13 +20,14 @@ export const BACKUP_OPTIONS = [
   { value: 'off', label: 'Jamais' }
 ] as const
 
-export const KIND_LABELS: Record<StockKind, string> = {
-  perfume: 'Parfum', concentrate: 'Concentré', alcohol: 'Alcool', ingredient: 'Autre ingrédient', bottle: 'Flacon', packaging: 'Emballage'
-}
 export const UNIT_LABELS: Record<Unit, string> = { ml: 'Millilitres', g: 'Grammes', piece: 'Unités' }
 export const MOVEMENT_LABELS: Record<MovementType, string> = {
   initial: 'Stock de départ', purchase: 'Achat', preparation_in: 'Préparation', preparation_out: 'Ingrédient utilisé', sale: 'Vente',
   sale_return: 'Retour client', adjustment: 'Correction', loss: 'Perte', use: 'Utilisation'
+}
+
+export const JOURNAL_LABELS: Record<JournalKind, string> = {
+  sale: 'Vente', refund: 'Remboursement', expense: 'Dépense', purchase: 'Achat de stock', cash: 'Caisse', difference: 'Écart de caisse'
 }
 
 /** Audit actions as a person would say them. */
@@ -64,6 +67,14 @@ const ACTIONS: Record<string, string> = {
   'stock.adjusted': 'Stock corrigé',
   'stock.lost': 'Perte de stock',
   'stock.used': 'Utilisation de stock',
+  'cost.declared': 'Coût déclaré',
+  'expense.created': 'Dépense enregistrée',
+  'expense.cancelled': 'Dépense annulée',
+  'cash.opened': 'Caisse ouverte',
+  'cash.closed': 'Caisse fermée',
+  'cash.entered': 'Argent ajouté à la caisse',
+  'cash.withdrawn': 'Argent retiré de la caisse',
+  'report.exported': 'Rapport exporté',
   'supplier.created': 'Fournisseur ajouté',
   'supplier.updated': 'Fournisseur modifié',
   'customer.created': 'Client ajouté',
@@ -81,6 +92,10 @@ export const AUDIT_DOMAINS = [
   { value: 'all', label: 'Toutes les activités' },
   { value: 'auth', label: 'Connexions' },
   { value: 'sale', label: 'Ventes' },
+  { value: 'cash', label: 'Caisse' },
+  { value: 'expense', label: 'Dépenses' },
+  { value: 'cost', label: 'Coûts' },
+  { value: 'report', label: 'Rapports' },
   { value: 'product', label: 'Parfums' },
   { value: 'size', label: 'Volumes' },
   { value: 'stock', label: 'Stock' },

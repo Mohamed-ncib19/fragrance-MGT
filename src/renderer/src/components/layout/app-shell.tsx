@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
-  Boxes, Contact, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag, SprayCan, Users,
+  Banknote, Boxes, ChartColumn, Contact, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
+  SprayCan, Users, Wallet,
   type LucideIcon
 } from 'lucide-react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
@@ -15,7 +16,8 @@ interface NavItem {
   to: string
   label: string
   icon: LucideIcon
-  permission?: PermissionKey
+  /** Any one of these rights is enough. */
+  permission?: PermissionKey | PermissionKey[]
 }
 
 /** Only screens that exist. New modules add their line with their phase. */
@@ -29,7 +31,10 @@ const NAVIGATION: { label: string | null; items: NavItem[] }[] = [
       { to: '/parfums', label: 'Parfums', icon: SprayCan, permission: 'products.view' },
       { to: '/stock', label: 'Stock', icon: Boxes, permission: 'stock.view' },
       { to: '/clients', label: 'Clients', icon: Contact, permission: 'customers.view' },
-      { to: '/fidelite', label: 'Fidélité', icon: Gift, permission: 'customers.view' }
+      { to: '/fidelite', label: 'Fidélité', icon: Gift, permission: 'customers.view' },
+      { to: '/caisse', label: 'Caisse', icon: Banknote, permission: ['cash.manage', 'finance.view'] },
+      { to: '/finances', label: 'Finances', icon: Wallet, permission: 'finance.view' },
+      { to: '/rapports', label: 'Rapports', icon: ChartColumn, permission: 'reports.view' }
     ]
   },
   {
@@ -43,7 +48,8 @@ const NAVIGATION: { label: string | null; items: NavItem[] }[] = [
   }
 ]
 
-function SideLink({ to, label, icon: Icon }: NavItem) {
+/** `compact` shows the icon alone, its name on hover. */
+function SideLink({ to, label, icon: Icon, compact = false }: NavItem & { compact?: boolean }) {
   return (
     <NavLink
       to={to}
@@ -57,7 +63,7 @@ function SideLink({ to, label, icon: Icon }: NavItem) {
       }
     >
       <Icon className="size-4.5 shrink-0" />
-      <span className="truncate max-lg:sr-only">{label}</span>
+      <span className={compact ? 'sr-only' : 'truncate max-lg:sr-only'}>{label}</span>
     </NavLink>
   )
 }
@@ -78,7 +84,7 @@ export function AppShell() {
         className="flex w-60 shrink-0 flex-col bg-sidebar px-3 pt-5 pb-3 text-sidebar-foreground max-lg:w-17"
       >
         {/* The boutique's own logo when it has one, otherwise the Misk wordmark. */}
-        <div className="mb-5 grid justify-items-center" title={state?.boutique?.name}>
+        <div className="mb-4 grid justify-items-center" title={state?.boutique?.name}>
           {state?.boutique?.logo ? (
             <img src={state.boutique.logo} alt={state.boutique.name} className="max-h-24 max-w-full rounded-lg bg-card object-contain p-1.5" />
           ) : (
@@ -88,27 +94,32 @@ export function AppShell() {
             </>
           )}
         </div>
-        <div className="-mx-3 grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent]">
+        <div className="-mx-3 grid min-h-0 flex-1 content-start gap-3 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
           {NAVIGATION.map((group) => {
-            const items = group.items.filter((item) => !item.permission || user.can(item.permission))
+            const items = group.items.filter((item) => !item.permission || [item.permission].flat().some(user.can))
             if (items.length === 0) return null
             return (
               <div key={group.label ?? 'main'} className="grid gap-0.5">
                 {group.label && <p className="px-3 pb-1 text-xs opacity-65 max-lg:sr-only">{group.label}</p>}
-                {items.map((item) => <SideLink key={item.to} {...item} />)}
+                {items.map((item) => (
+                  <SideLink key={item.to} {...item} label={item.to === '/' && user.can('dashboard.view') ? 'Tableau de bord' : item.label} />
+                ))}
               </div>
             )
           })}
         </div>
-        <div className="grid gap-0.5 border-t border-sidebar-border pt-3">
-          <div className="px-3 pb-1.5 max-lg:sr-only">
-            <p className="truncate text-sm font-medium text-sidebar-accent-foreground">{user.fullName}</p>
-            <p className="truncate text-xs opacity-75">{user.isOwner ? 'Propriétaire' : user.roleName}</p>
+        <div className="grid gap-1 border-t border-sidebar-border pt-3">
+          <div className="flex items-center gap-1 max-lg:flex-col">
+            <div className="min-w-0 flex-1 pl-3 max-lg:sr-only">
+              <p className="truncate text-sm font-medium text-sidebar-accent-foreground" title={user.fullName}>{user.fullName}</p>
+              <p className="truncate text-xs opacity-75">{user.isOwner ? 'Propriétaire' : user.roleName}</p>
+            </div>
+            <SideLink to="/compte" label="Mon compte" icon={KeyRound} compact />
+            <SideLink to="/a-propos" label="À propos" icon={Info} compact />
           </div>
-          <SideLink to="/compte" label="Mon compte" icon={KeyRound} />
-          <SideLink to="/a-propos" label="À propos" icon={Info} />
           <button
             type="button"
+            title="Se déconnecter"
             onClick={() => logout.mutate()}
             className="flex h-9 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold"
           >

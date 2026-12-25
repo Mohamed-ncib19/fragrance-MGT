@@ -9,14 +9,14 @@ import { api, call, showFieldErrors } from '@/lib/api'
 import { appStateQuery, queryClient, settingsQuery } from '@/lib/session'
 import { ErrorState, ListSkeleton, PageHeader, Panel, SubmitButton } from '@/components/feedback'
 import { FormError } from '@/components/form'
-import { BoutiqueFields, PreferenceFields, SalesRuleFields, type AllSettingsForm, type SettingsForm } from '@/components/settings-fields'
+import { BoutiqueFields, PreferenceFields, SalesRuleFields, TaxFields, type AllSettingsForm, type SettingsForm } from '@/components/settings-fields'
 import { Button } from '@/components/ui/button'
 
 export function SettingsPage() {
   const settings = useQuery(settingsQuery)
   return (
     <>
-      <PageHeader title="Paramètres" description="Identité de la boutique, reçus, remises et remboursements." />
+      <PageHeader title="Paramètres" description="Identité de la boutique, reçus, TVA, remises et remboursements." />
       {settings.isPending && <Panel><ListSkeleton rows={8} /></Panel>}
       {settings.isError && <Panel><ErrorState error={settings.error} onRetry={() => void settings.refetch()} /></Panel>}
       {settings.data && <Form settings={settings.data} />}
@@ -55,6 +55,10 @@ function Form({ settings: { logo, ...values } }: { settings: SettingsView }) {
       <Panel className="grid gap-5 p-6">
         <h2 className="text-lg font-semibold">Reçus et préférences</h2>
         <PreferenceFields {...fields} />
+      </Panel>
+      <Panel className="grid gap-5 p-6">
+        <h2 className="text-lg font-semibold">TVA</h2>
+        <TaxFields register={form.register} control={form.control} errors={errors} />
       </Panel>
       <Panel className="grid gap-5 p-6">
         <h2 className="text-lg font-semibold">Remises et remboursements</h2>

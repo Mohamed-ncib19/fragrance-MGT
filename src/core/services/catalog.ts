@@ -6,16 +6,21 @@ import { AppError } from '@shared/result'
 import { nameKey } from '@shared/text'
 import type { BottleSize, ProductSummary } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
-import { attachments, bottleSizes, categories, products, productVariants, stockItems } from '../db/schema'
+import { attachments, bottleSizes, categories, products, productVariants, stockItems, variantCosts } from '../db/schema'
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
+import { declareCosts, type DeclaredCost } from './costs'
 import { stockLevels, stockStatus } from './ledger'
 import { readSettings } from './settings'
 
-/** Perfumes, bottle sizes and prices. Shared with the point of sale. */
-export function readProducts(q: Queryable, id?: number): ProductSummary[] {
+/** Perfumes, bottle sizes and prices. Costs only for those allowed to see them. */
+export function readProducts(q: Queryable, seesCosts: boolean, id?: number): ProductSummary[] {
   const levels = stockLevels(q)
+  // In order of declaration: the last one wins.
+  const costs = new Map(
+    seesCosts ? q.select().from(variantCosts).orderBy(variantCosts.id).all().map((c) => [c.variantId, c.costMillimes]) : []
+  )
   const sizes = new Map(q.select().from(bottleSizes).all().map((s) => [s.id, s]))
   const pricesOf = new Map<number, (typeof productVariants.$inferSelect)[]>()
   for (const v of q.select().from(productVariants).where(eq(productVariants.isActive, true)).all()) {
@@ -39,7 +44,7 @@ export function readProducts(q: Queryable, id?: number): ProductSummary[] {
           const byBottle = size.deductBottle && size.bottleItemId ? Math.floor((levels.get(size.bottleItemId) ?? 0) / 1000) : Infinity
           return [{
             variantId: v.id, sizeId: size.id, volumeMilli: size.volumeMilli, priceMillimes: v.priceMillimes,
-            available: Math.max(0, Math.min(byPerfume, byBottle))
+            costMillimes: costs.get(v.id) ?? null, available: Math.max(0, Math.min(byPerfume, byBottle))
           }]
         })
         .sort((a, b) => a.volumeMilli - b.volumeMilli)
@@ -55,8 +60,8 @@ export function readProducts(q: Queryable, id?: number): ProductSummary[] {
     })
 }
 
-const oneProduct = (q: Queryable, id: number): ProductSummary => {
-  const [product] = readProducts(q, id)
+const oneProduct = (q: Queryable, actor: Actor, id: number): ProductSummary => {
+  const [product] = readProducts(q, actor.permissions.has('finance.view'), id)
   if (!product) throw new AppError('NOT_FOUND', 'Parfum introuvable.')
   return product
 }
@@ -167,13 +172,13 @@ export function catalogService({ db, now }: ServiceContext) {
 
     listProducts(actor: Actor): ProductSummary[] {
       requirePermission(actor, 'products.view')
-      return readProducts(db.orm)
+      return readProducts(db.orm, actor.permissions.has('finance.view'))
     },
 
     saveProduct(actor: Actor, input: ParsedInputOf<'products.save'>): ProductSummary {
       requirePermission(actor, 'products.manage')
       return db.write((tx) => {
-        const before = input.id === undefined ? null : oneProduct(tx, input.id)
+        const before = input.id === undefined ? null : oneProduct(tx, actor, input.id)
         const except = before?.id ?? 0
         const key = nameKey(input.name)
         if (tx.select({ id: products.id }).from(products).where(and(eq(products.nameKey, key), ne(products.id, except))).get()) {
@@ -216,8 +221,8 @@ export function catalogService({ db, now }: ServiceContext) {
             .run()
         }
 
-        const known = new Set(tx.select({ id: bottleSizes.id }).from(bottleSizes).all().map((s) => s.id))
-        const wanted = new Map(input.prices.map((p) => [p.sizeId, p.priceMillimes]))
+        const known = new Map(tx.select().from(bottleSizes).all().map((s) => [s.id, s.volumeMilli]))
+        const wanted = new Map(input.prices.map((p) => [p.sizeId, p]))
         for (const sizeId of wanted.keys()) if (!known.has(sizeId)) throw new AppError('NOT_FOUND', "Un volume choisi n'existe plus.")
         // A size no longer priced leaves the shop but stays in past sales. Sizes
         // withdrawn for every perfume are not on the form: their price is kept.
@@ -229,16 +234,21 @@ export function catalogService({ db, now }: ServiceContext) {
               .run()
           }
         }
-        for (const [sizeId, priceMillimes] of wanted) {
-          tx.insert(productVariants)
+        const costs: DeclaredCost[] = []
+        for (const { sizeId, priceMillimes, costMillimes } of wanted.values()) {
+          const { id: variantId } = tx
+            .insert(productVariants)
             .values({ productId: id, sizeId, priceMillimes, isActive: true })
             .onConflictDoUpdate({
               target: [productVariants.productId, productVariants.sizeId], set: { priceMillimes, isActive: true }
             })
-            .run()
+            .returning({ id: productVariants.id })
+            .get()
+          if (costMillimes !== null) costs.push({ variantId, volumeMilli: known.get(sizeId)!, costMillimes })
         }
+        declareCosts(tx, actor, now(), { id, name: input.name }, costs, input.costsFrom)
 
-        const after = oneProduct(tx, id)
+        const after = oneProduct(tx, actor, id)
         recordAudit(tx, {
           at: now(), actor, action: before ? 'product.updated' : 'product.created',
           entity: { type: 'product', id, label: after.name },
@@ -251,14 +261,14 @@ export function catalogService({ db, now }: ServiceContext) {
     setProductActive(actor: Actor, input: ParsedInputOf<'products.setActive'>): ProductSummary {
       requirePermission(actor, 'products.manage')
       return db.write((tx) => {
-        const product = oneProduct(tx, input.id)
+        const product = oneProduct(tx, actor, input.id)
         if (product.isActive === input.isActive) return product
         tx.update(products).set({ isActive: input.isActive, updatedAt: now().getTime() }).where(eq(products.id, input.id)).run()
         recordAudit(tx, {
           at: now(), actor, action: input.isActive ? 'product.activated' : 'product.deactivated',
           entity: { type: 'product', id: product.id, label: product.name }
         })
-        return oneProduct(tx, input.id)
+        return oneProduct(tx, actor, input.id)
       })
     }
   }

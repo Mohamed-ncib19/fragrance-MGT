@@ -41,10 +41,13 @@ screens say so.
 Not verified yet: printing on a real receipt printer. The printed page was checked
 on screen only, in the 80 mm format.
 
-## Phase 4 — Financial intelligence — *needs answers Q7 to Q10*
-- [ ] Expenses, cash movements, daily summary
-- [ ] Dashboard on real data
-- [ ] Analytics, PDF and Excel exports
+## Phase 4 — Financial intelligence
+- [x] Costs declared by the owner, VAT, margin and net profit
+- [x] Expenses, cash drawer, operations behind every figure
+- [x] Dashboard on real data
+- [x] Reports on sales, perfumes, customers and stock
+- [x] PDF and Excel exports
+- [ ] Confirm the detail rules of `BUSINESS_RULES.md`, section 3, with the boutique
 
 ## Phase 5 — Import and portability — *needs sample files, Q11*
 - [ ] Readers (XLSX, CSV, text PDF), scanned-PDF detection
@@ -65,7 +68,7 @@ on screen only, in the 80 mm format.
 
 ## Known blockers
 
-- **Business questions** Q7 to Q11 in `BUSINESS_RULES.md`.
+- **Business question** Q11 in `BUSINESS_RULES.md`.
 
 ## Visual direction
 

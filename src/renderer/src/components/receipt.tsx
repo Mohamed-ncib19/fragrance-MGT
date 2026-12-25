@@ -27,7 +27,7 @@ export function Receipt({ sale }: { sale: SaleDetail }) {
       <header className="grid justify-items-center gap-0.5 text-center">
         {state?.boutique?.logo && <img src={state.boutique.logo} alt="" className="mb-1 max-h-16 object-contain" />}
         <p className="text-[1.35em] font-bold">{shop.name}</p>
-        {[shop.address, shop.phone, shop.taxId && `MF : ${shop.taxId}`].filter(Boolean).map((text) => <p key={text}>{text}</p>)}
+        {[shop.address, shop.phone, shop.showTaxId && shop.taxId ? `MF : ${shop.taxId}` : ''].filter(Boolean).map((text) => <p key={text}>{text}</p>)}
         {shop.receiptHeader && <p className="mt-1 whitespace-pre-line">{shop.receiptHeader}</p>}
       </header>
       <div className="border-y border-dashed border-black py-1.5">
@@ -49,6 +49,7 @@ export function Receipt({ sale }: { sale: SaleDetail }) {
         {sale.discount > 0 && row('Remise', `−${amount(sale.discount)}`)}
         {sale.rewards > 0 && row('Fidélité', `−${amount(sale.rewards)}`)}
         {row('Total', money(sale.totalMillimes), true)}
+        {sale.vat > 0 && row(`dont TVA ${sale.vatPercent}\u00a0%`, amount(sale.vat))}
         {sale.totalMillimes > 0 && row('Espèces', amount(sale.receivedMillimes))}
         {change > 0 && row('Monnaie rendue', amount(change))}
         {sale.refundedMillimes > 0 && row('Remboursé', `−${amount(sale.refundedMillimes)}`)}

@@ -54,5 +54,8 @@ nsis:
   shortcutName: Misk Fragrance
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  # The installer speaks French whatever the language of Windows.
+  installerLanguages: [fr_FR]
+  language: '1036'
   # Uninstalling must never delete the boutique's data.
   deleteAppDataOnUninstall: false

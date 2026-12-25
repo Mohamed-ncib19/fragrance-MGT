@@ -10,6 +10,9 @@ import { CartProvider } from '@/lib/cart'
 import { AboutPage } from '@/pages/about'
 import { AccountPage, FirstPasswordPage } from '@/pages/account'
 import { AuditPage } from '@/pages/audit'
+import { CashPage } from '@/pages/finance/cash'
+import { FinancePage } from '@/pages/finance/finance'
+import { ReportsPage } from '@/pages/finance/reports'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { RecoveryPage } from '@/pages/recovery'
@@ -26,8 +29,8 @@ import { StockPage } from '@/pages/shop/stock'
 import { UsersPage } from '@/pages/users'
 
 /** Convenience only: the real check happens in the main process. */
-function Guard({ permission, children }: { permission: PermissionKey; children: ReactNode }) {
-  return useUser().can(permission) ? children : <Navigate to="/" replace />
+function Guard({ permission, children }: { permission: PermissionKey | PermissionKey[]; children: ReactNode }) {
+  return [permission].flat().some(useUser().can) ? children : <Navigate to="/" replace />
 }
 
 /** Which part of the application is reachable: recovery, setup, login or inside. */
@@ -62,6 +65,9 @@ function Gate() {
               <Route path="clients" element={<Guard permission="customers.view"><CustomersPage /></Guard>} />
               <Route path="clients/:id" element={<Guard permission="customers.view"><CustomerPage /></Guard>} />
               <Route path="fidelite" element={<Guard permission="customers.view"><LoyaltyPage /></Guard>} />
+              <Route path="caisse" element={<Guard permission={['cash.manage', 'finance.view']}><CashPage /></Guard>} />
+              <Route path="finances" element={<Guard permission="finance.view"><FinancePage /></Guard>} />
+              <Route path="rapports" element={<Guard permission="reports.view"><ReportsPage /></Guard>} />
               <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
               <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
               <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />

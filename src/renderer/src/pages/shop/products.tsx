@@ -1,16 +1,19 @@
 import { useId, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { cn } from 'cn'
 import { MoreHorizontal, Plus, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import type { z } from 'zod'
+import { businessDate } from '@shared/dates'
+import { includedVat } from '@shared/pricing'
 import { bottleSizeSchema, productSchema } from '@shared/schemas'
 import { nameKey } from '@shared/text'
 import type { BottleSize, ProductSummary } from '@shared/types'
 import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
 import { imageUrl, useFormat, volume } from '@/lib/format'
-import { useUser } from '@/lib/session'
+import { settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, refreshShop, sizesQuery } from '@/lib/shop'
 import { AmountField, AmountInput } from '@/components/amount-field'
 import { EditSheet } from '@/components/edit-sheet'
@@ -27,7 +30,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea'
 
 export function ProductsPage() {
-  const canManage = useUser().can('products.manage')
+  const user = useUser()
+  const canManage = user.can('products.manage')
+  const seesCosts = user.can('finance.view')
   const { money } = useFormat()
   const products = useQuery(productsQuery)
   const [search, setSearch] = useState('')
@@ -85,7 +90,7 @@ export function ProductsPage() {
                   <TableCell>{product.category || '—'}</TableCell>
                   <TableCell>
                     {product.prices.length === 0 ? <span className="text-warning">Aucun prix</span> : (
-                      <ul>{product.prices.map((p) => <li key={p.variantId}><span className="text-muted-foreground">{volume(p.volumeMilli)}</span> {money(p.priceMillimes)}</li>)}</ul>
+                      <ul>{product.prices.map((p) => <li key={p.variantId}><span className="text-muted-foreground">{volume(p.volumeMilli)}</span> {money(p.priceMillimes)}{seesCosts && p.costMillimes === null && <span className="text-warning"> sans coût</span>}</li>)}</ul>
                     )}
                   </TableCell>
                   <TableCell className="text-right">{volume(product.stockMilli)}</TableCell>
@@ -115,7 +120,7 @@ export function ProductsPage() {
   )
 }
 
-const productForm = productSchema.omit({ prices: true })
+const productForm = productSchema.omit({ prices: true, costsFrom: true })
 type ProductForm = z.input<typeof productForm>
 
 function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all: ProductSummary[]; onClose: () => void }) {
@@ -132,6 +137,11 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
   const [prices, setPrices] = useState<Record<number, number | null>>(
     () => Object.fromEntries(product?.prices.map((p) => [p.sizeId, p.priceMillimes]) ?? [])
   )
+  const [costs, setCosts] = useState<Record<number, number | null>>(
+    () => Object.fromEntries(product?.prices.map((p) => [p.sizeId, p.costMillimes]) ?? [])
+  )
+  const today = businessDate(new Date())
+  const [costsFrom, setCostsFrom] = useState(today)
   const [priceErrors, setPriceErrors] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [imageId, setImageId] = useState(product?.imageId ?? null)
@@ -149,7 +159,10 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
       call(
         api.products.save({
           ...values,
-          prices: Object.entries(prices).flatMap(([sizeId, priceMillimes]) => (priceMillimes === null ? [] : [{ sizeId: Number(sizeId), priceMillimes }]))
+          prices: Object.entries(prices).flatMap(([sizeId, priceMillimes]) =>
+            priceMillimes === null ? [] : [{ sizeId: Number(sizeId), priceMillimes, costMillimes: declaresCosts ? (costs[Number(sizeId)] ?? null) : null }]
+          ),
+          ...(changesCost && { costsFrom })
         })
       ),
     onSuccess: (saved) => {
@@ -161,14 +174,34 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
   })
   const { errors } = form.formState
   const active = sizes.data?.filter((s) => s.isActive) ?? []
-  const wrong = (sizeId: number): boolean => Number.isNaN(prices[sizeId]) || prices[sizeId] === 0
+  const { can } = useUser()
+  const declaresCosts = can('finance.view') && can('finance.manage')
+  const { money } = useFormat()
+  const { data: shop } = useQuery(settingsQuery)
+  const declared = new Map(product?.prices.map((p) => [p.sizeId, p.costMillimes]))
+  // A first cost covers past sales too; only a change needs a date.
+  const changesCost = declaresCosts && active.some(({ id }) => declared.get(id) != null && costs[id] != null && costs[id] !== declared.get(id))
+  const wrong = (sizeId: number): string | undefined => {
+    const [price, cost] = [prices[sizeId] ?? null, costs[sizeId] ?? null]
+    if (Number.isNaN(price) || price === 0) return 'Prix invalide'
+    if (!declaresCosts) return undefined
+    if (Number.isNaN(cost)) return 'Coût invalide'
+    if (price === null && cost !== null) return 'Indiquez aussi le prix'
+    if (price !== null && cost === null && declared.get(sizeId) != null) return 'Indiquez le nouveau coût'
+    return undefined
+  }
+  const margin = (sizeId: number): number | null => {
+    const [price, cost] = [prices[sizeId], costs[sizeId]]
+    if (!price || cost == null || Number.isNaN(price) || Number.isNaN(cost)) return null
+    return price - includedVat(price, shop?.vatPercent ?? null, shop?.currency ?? 'TND') - cost
+  }
   return (
     <EditSheet
       title={product?.name ?? 'Nouveau parfum'} description={product ? `Code ${product.code}` : "Le stock s'enregistre ensuite, par une entrée ou une préparation."}
       error={error} pending={save.isPending} submitLabel={product ? 'Enregistrer' : 'Ajouter le parfum'} onClose={onClose}
       onSubmit={form.handleSubmit((values) => {
         setError(null)
-        const invalid = active.some((size) => wrong(size.id))
+        const invalid = active.some((size) => !!wrong(size.id)) || (changesCost && (!costsFrom || costsFrom > today))
         setPriceErrors(invalid)
         if (!invalid) save.mutate(values)
       })}
@@ -212,15 +245,50 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
           <p className="text-[0.8rem] text-muted-foreground">Laissez vide un volume qui n'est pas vendu.</p>
         </div>
         {active.length === 0 && sizes.data && <p className="text-muted-foreground">Créez d'abord un volume avec « Volumes des flacons ».</p>}
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          {active.map((size) => (
-            <Field key={size.id} label={volume(size.volumeMilli)} error={priceErrors && wrong(size.id) ? 'Prix invalide' : undefined}>
-              {(props) => (
-                <AmountInput {...props} kind="money" value={prices[size.id] ?? null} onChange={(value) => setPrices((p) => ({ ...p, [size.id]: value }))} />
-              )}
-            </Field>
-          ))}
+        <div className={cn('grid items-center gap-x-3 gap-y-2.5', declaresCosts ? 'grid-cols-[3.5rem_1fr_1fr_6.5rem]' : 'grid-cols-[3.5rem_12rem]')}>
+          {active.length > 0 && (
+            <div aria-hidden="true" className="col-span-full grid grid-cols-subgrid text-[0.8rem] text-muted-foreground">
+              <span /><span>Prix de vente</span>{declaresCosts && <><span>Coût</span><span className="text-right">Marge</span></>}
+            </div>
+          )}
+          {active.map((size) => {
+            const label = volume(size.volumeMilli)
+            const problem = priceErrors ? wrong(size.id) : undefined
+            const left = margin(size.id)
+            return (
+              <div key={size.id} className="col-span-full grid grid-cols-subgrid items-center gap-y-1">
+                <span className="font-medium">{label}</span>
+                <AmountInput
+                  kind="money" aria-label={`Prix ${label}`} aria-invalid={problem === 'Prix invalide' || problem === 'Indiquez aussi le prix'}
+                  value={prices[size.id] ?? null} onChange={(value) => setPrices((p) => ({ ...p, [size.id]: value }))}
+                />
+                {declaresCosts && (
+                  <>
+                    <AmountInput
+                      kind="money" aria-label={`Coût ${label}`} aria-invalid={problem === 'Coût invalide' || problem === 'Indiquez le nouveau coût'}
+                      value={costs[size.id] ?? null} onChange={(value) => setCosts((c) => ({ ...c, [size.id]: value }))}
+                    />
+                    <span className={cn('text-right text-sm', left !== null && left < 0 ? 'text-destructive' : 'text-muted-foreground')}>{left === null ? '—' : money(left)}</span>
+                  </>
+                )}
+                {problem && <p role="alert" className="col-span-full col-start-2 text-[0.8rem] text-destructive">{problem}</p>}
+              </div>
+            )
+          })}
         </div>
+        {declaresCosts && (
+          <p className="text-[0.8rem] text-muted-foreground">
+            Le coût est ce que ce flacon vous revient : parfum, flacon, emballage, ou ce que vous décidez d'y compter. La marge est ce qui reste du prix{shop?.vatPercent ? ', TVA et coût retirés' : ''}.
+          </p>
+        )}
+        {changesCost && (
+          <Field
+            label="Nouveaux coûts à partir du" className="max-w-56" hint="Les ventes d'avant gardent l'ancien coût."
+            error={priceErrors && (!costsFrom || costsFrom > today) ? 'Date invalide' : undefined}
+          >
+            {(props) => <Input {...props} type="date" max={today} value={costsFrom} onChange={(event) => setCostsFrom(event.target.value)} />}
+          </Field>
+        )}
       </fieldset>
       <div className="grid gap-5 border-t pt-5 sm:grid-cols-2">
         <AmountField control={form.control} name="thresholdMilli" kind="ml" label="Alerte de stock bas" optional hint="Prévenir quand il reste cette quantité ou moins." />

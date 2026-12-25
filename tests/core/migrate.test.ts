@@ -4,6 +4,7 @@ import Database from 'better-sqlite3'
 import { describe, expect, it } from 'vitest'
 import { connect } from '@core/db/connection'
 import { migrate, schemaVersion } from '@core/db/migrate'
+import { financeFigures } from '@core/services/figures'
 import { MIGRATIONS, OWNER, WINDOW, configuredApp, openApp, tempPaths, unwrap } from './helpers'
 
 /** Copy of the shipped migrations plus one more, as a future version would have. */
@@ -121,5 +122,37 @@ describe('database protections', () => {
     expect(after.sqlite.prepare('select count(*) as n from audit_logs').get()).toEqual({ n: 1 })
     expect(after.sqlite.prepare('select count(*) as n from bottle_sizes').get()).toEqual({ n: 3 })
     after.close()
+  })
+
+  it('keeps the sales of the version without finances, and counts them', async () => {
+    const paths = tempPaths()
+    fs.mkdirSync(paths.dataDir, { recursive: true })
+    const old = path.join(paths.root, 'migrations-before-finance')
+    fs.cpSync(MIGRATIONS, old, { recursive: true })
+    const journalFile = path.join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+    journal.entries = journal.entries.slice(0, 4)
+    fs.writeFileSync(journalFile, JSON.stringify(journal))
+
+    const db = connect(paths.database)
+    migrate(db.sqlite, { migrationsDir: old, backupsDir: paths.backups, now: new Date() })
+    db.sqlite.exec(`
+      insert into roles (id, name, name_key, description, is_system, grants_all, created_at, updated_at) values (1, 'Administrateur', 'administrateur', '', 1, 1, 0, 0);
+      insert into users (id, full_name, username, password_hash, role_id, is_owner, is_active, must_change_password, created_at, updated_at)
+        values (1, 'Amira Démo', 'amira', 'x', 1, 1, 1, 0, 0, 0);
+      insert into products (id, code, name, name_key, brand, description, loyalty_eligible, is_active, created_at, updated_at) values (1, 'P001', 'Musk', 'musk', '', '', 1, 1, 0, 0);
+      insert into product_variants (id, product_id, size_id, price_millimes, is_active) values (1, 1, 1, 45000, 1);
+      insert into sales (id, client_ref, number, user_id, at, business_date, subtotal_millimes, discount_millimes, rewards_millimes, total_millimes)
+        values (1, 'a', '2026-000001', 1, 1, '2026-12-24', 90000, 0, 0, 90000);
+      insert into sale_items (id, sale_id, variant_id, product_id, product_name, volume_milli, unit_price_millimes, quantity, gross_millimes, discount_millimes, net_millimes, is_reward)
+        values (1, 1, 1, 1, 'Musk', 30000, 45000, 2, 90000, 0, 90000, 0);
+      insert into payments (sale_id, method, direction, amount_millimes, received_millimes, at, business_date, user_id) values (1, 'cash', 'in', 90000, 90000, 1, '2026-12-24', 1);`)
+    migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
+    expect(fs.readdirSync(paths.backups)).toHaveLength(1)
+    const range = { from: '2026-12-01', to: '2026-12-31' }
+    expect(financeFigures(db.orm, range)).toMatchObject({ saleCount: 1, revenueMillimes: 90_000, vatMillimes: 0, uncostedBottles: 2, netProfitMillimes: null })
+    db.sqlite.exec("insert into variant_costs (variant_id, cost_millimes, effective_from, at, user_id) values (1, 12000, '1970-01-01', 1, 1)")
+    expect(financeFigures(db.orm, range)).toMatchObject({ costMillimes: 24_000, netProfitMillimes: 66_000 })
+    db.close()
   })
 })

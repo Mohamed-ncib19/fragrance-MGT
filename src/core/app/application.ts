@@ -8,11 +8,15 @@ import { loadActor, requirePermission, toSessionUser, type Actor } from '../serv
 import { attachmentService } from '../services/attachments'
 import { listAudit } from '../services/audit'
 import { authService } from '../services/auth'
+import { cashService } from '../services/cash'
 import { catalogService } from '../services/catalog'
 import type { ServiceContext } from '../services/context'
 import { customerService } from '../services/customers'
+import { exportService } from '../services/exports'
+import { financeService } from '../services/finance'
 import { loyaltyService } from '../services/loyalty'
 import type { ScryptCost } from '../services/password'
+import { reportService } from '../services/reports'
 import { salesService } from '../services/sales'
 import { settingsService } from '../services/settings'
 import { setupService } from '../services/setup'
@@ -26,6 +30,11 @@ export interface Desktop {
   /** Path the user picked in the system dialog, or null if they cancelled. */
   pickImage(): Promise<string | null>
   openFolder(path: string): Promise<void>
+  /** Path chosen for a new file, or null if they cancelled. */
+  pickSave(suggestedName: string, format: 'pdf' | 'xlsx'): Promise<string | null>
+  /** Prints a page of ours to PDF. Scripts in it never run. */
+  renderPdf(html: string, footer: string): Promise<Buffer>
+  openFile(path: string): Promise<void>
 }
 
 export interface ApplicationOptions {
@@ -37,7 +46,7 @@ export interface ApplicationOptions {
   passwordCost?: ScryptCost
 }
 
-function createServices(context: ServiceContext) {
+function createServices(context: ServiceContext, desktop: Desktop) {
   const files = attachmentService(context)
   return {
     files,
@@ -49,7 +58,11 @@ function createServices(context: ServiceContext) {
     stock: stockService(context),
     customers: customerService(context),
     loyalty: loyaltyService(context),
-    sales: salesService(context)
+    sales: salesService(context),
+    cash: cashService(context),
+    finance: financeService(context),
+    reports: reportService(context),
+    exports: exportService(context, desktop)
   }
 }
 
@@ -154,12 +167,12 @@ export class Application {
   }
 
   private open(): void {
-    const { paths, logger, passwordCost } = this.options
+    const { paths, logger, passwordCost, desktop } = this.options
     const { status, db } = start(paths, logger, this.now())
     this.status = status
     this.live = db && {
       db,
-      services: createServices({ db, paths, now: this.now, ...(passwordCost && { passwordCost }) })
+      services: createServices({ db, paths, now: this.now, ...(passwordCost && { passwordCost }) }, desktop)
     }
   }
 
@@ -310,6 +323,23 @@ export class Application {
       'sales.list': (query, call) => this.services.sales.list(signedIn(call), query),
       'sales.get': ({ id }, call) => this.services.sales.get(signedIn(call), id),
       'sales.refund': (input, call) => this.services.sales.refund(signedIn(call), input),
+
+      'cash.state': (_input, call) => this.services.cash.state(signedIn(call)),
+      'cash.open': (input, call) => this.services.cash.open(signedIn(call), input),
+      'cash.close': (input, call) => this.services.cash.close(signedIn(call), input),
+      'cash.move': (input, call) => this.services.cash.move(signedIn(call), input),
+      'cash.sessions': (query, call) => this.services.cash.sessions(signedIn(call), query),
+
+      'finance.summary': (query, call) => this.services.finance.summary(signedIn(call), query),
+      'finance.journal': (query, call) => this.services.finance.journal(signedIn(call), query),
+      'expenses.list': (query, call) => this.services.finance.listExpenses(signedIn(call), query),
+      'expenses.create': (input, call) => this.services.finance.addExpense(signedIn(call), input),
+      'expenses.cancel': ({ id }, call) => this.services.finance.cancelExpense(signedIn(call), id),
+
+      'dashboard.get': (query, call) => this.services.reports.dashboard(signedIn(call), query),
+      'reports.get': (query, call) => this.services.reports.report(signedIn(call), query),
+      'reports.export': (query, call) => this.services.exports.report(signedIn(call), query),
+      'reports.openLast': (_input, call) => this.services.exports.openLast(signedIn(call)),
 
       'audit.list': (query, call) => {
         if (!this.live) throw new AppError('INVALID_STATE', "La base de données n'est pas ouverte.")

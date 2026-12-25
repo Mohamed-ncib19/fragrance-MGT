@@ -67,6 +67,7 @@ src/
   core/       business logic; never imports Electron, so tests run it directly
     db/         schema, connection, migration runner
     services/   one file per domain
+    documents/  report layout, written as Excel or as the page printed to PDF
     import/     readers → extractors → mappers → rules → validation → execution
     backup/     backup format, verification, restore
   main/       Electron only: window, IPC binding, updater

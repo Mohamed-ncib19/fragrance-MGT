@@ -1,58 +1,7 @@
 import path from 'node:path'
-import type { ElectronApplication, Page } from '@playwright/test'
-import { expect, login, shot, test } from './launch'
+import type { ElectronApplication } from '@playwright/test'
+import { expect, go, login, menu, nbsp, shot, stockShop, stubPrint, test, watchErrors } from './launch'
 
-const watchErrors = (page: Page): string[] => {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
-  return errors
-}
-const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
-const go = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true }).click()
-const nbsp = (text: string): string => text.replaceAll('_', '\u00a0')
-
-/** Demonstration catalogue, through the same bridge as the screens. */
-async function stockShop(page: Page, names: string[], ml = 1000): Promise<void> {
-  await expect(menu(page)).toBeVisible()
-  const failure = await page.evaluate(
-    async ({ names, ml }) => {
-      const get = <T>(result: { ok: true; data: T } | { ok: false; error: { message: string } }): T => {
-        if (!result.ok) throw new Error(result.error.message)
-        return result.data
-      }
-      try {
-        const sizes = get(await window.misk.sizes.list())
-        const size = (volume: number): number => sizes.find((s) => s.volumeMilli === volume * 1000)!.id
-        for (const [i, name] of names.entries()) {
-          get(await window.misk.products.save({
-            name, code: '', brand: 'Misk', category: i % 2 ? 'Floral' : 'Oriental', description: '', imageId: null, loyaltyEligible: true,
-            thresholdMilli: 200_000, prices: [{ sizeId: size(30), priceMillimes: 45_000 + i * 5000 }, { sizeId: size(50), priceMillimes: 70_000 + i * 5000 }]
-          }))
-        }
-        const items = get(await window.misk.stock.items())
-        const now = new Date()
-        const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
-        get(await window.misk.stock.receive({
-          clientRef: crypto.randomUUID(), type: 'initial', supplierId: null, reference: '', date,
-          lines: items.filter((i) => names.includes(i.name)).map((i) => ({ itemId: i.id, quantityMilli: ml * 1000, costMillimes: null }))
-        }))
-        return null
-      } catch (error) {
-        return String(error)
-      }
-    },
-    { names, ml }
-  )
-  expect(failure).toBeNull()
-  await page.reload()
-}
-
-const stubPrint = (page: Page) => page.evaluate(() => {
-  const target = window as unknown as { printed: string[]; print: () => void }
-  target.printed = []
-  target.print = () => void target.printed.push(document.querySelector('.print-root')?.textContent ?? '')
-})
 const chooseImage = (app: ElectronApplication, file: string) => app.evaluate(({ dialog }, chosen) => {
   dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [chosen] })
 }, file)
@@ -77,11 +26,11 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
     await page.getByLabel('Nom du parfum').fill('Musk Velvet')
     await page.getByLabel('Marque').fill('Misk')
-    await page.getByLabel(nbsp('30_ml')).fill('45')
-    await page.getByLabel(nbsp('50_ml')).fill('abc')
+    await page.getByLabel(nbsp('Prix 30_ml')).fill('45')
+    await page.getByLabel(nbsp('Prix 50_ml')).fill('abc')
     await page.getByRole('dialog').getByRole('button', { name: 'Ajouter le parfum' }).click()
     await expect(page.getByText('Prix invalide')).toBeVisible()
-    await page.getByLabel(nbsp('50_ml')).fill('70,5')
+    await page.getByLabel(nbsp('Prix 50_ml')).fill('70,5')
     await shot(page, '22-product-form')
     await page.getByRole('dialog').getByRole('button', { name: 'Ajouter le parfum' }).click()
     const row = page.getByRole('row', { name: /Musk Velvet/ })

@@ -40,11 +40,12 @@ export const PERMISSION_GROUPS = [
     ]
   },
   {
-    label: 'Finances et rapports',
+    label: 'Caisse, finances et rapports',
     permissions: [
-      { key: 'finance.view', label: "Voir le chiffre d'affaires, les coûts et les bénéfices", sensitive: true },
-      { key: 'finance.manage', label: 'Enregistrer des dépenses et des mouvements de caisse', sensitive: true },
-      { key: 'reports.view', label: 'Voir et exporter les rapports', sensitive: true }
+      { key: 'cash.manage', label: 'Ouvrir la caisse le matin et la compter le soir' },
+      { key: 'finance.view', label: 'Voir les coûts, les dépenses, les bénéfices et les écarts de caisse', sensitive: true },
+      { key: 'finance.manage', label: "Déclarer les coûts, les dépenses et les entrées ou sorties d'argent", sensitive: true },
+      { key: 'reports.view', label: "Voir et exporter les rapports, avec le chiffre d'affaires", sensitive: true }
     ]
   },
   {
@@ -92,14 +93,14 @@ export const DEFAULT_ROLES: {
     permissions: [
       'dashboard.view', 'sales.view', 'sales.create', 'sales.discount', 'sales.cancel', 'products.view',
       'products.manage', 'stock.view', 'stock.create', 'stock.adjust', 'customers.view',
-      'customers.manage', 'loyalty.manage', 'finance.view', 'finance.manage', 'reports.view'
+      'customers.manage', 'loyalty.manage', 'cash.manage', 'finance.view', 'finance.manage', 'reports.view'
     ]
   },
   {
     name: 'Vendeur',
-    description: 'Encaisse les ventes et suit les clients. Ne voit pas les finances.',
+    description: 'Encaisse les ventes, tient la caisse et suit les clients. Ne voit pas les finances.',
     grantsAll: false,
-    permissions: ['sales.view', 'sales.create', 'products.view', 'customers.view', 'customers.manage']
+    permissions: ['sales.view', 'sales.create', 'products.view', 'customers.view', 'customers.manage', 'cash.manage']
   },
   {
     name: 'Gestionnaire de stock',

@@ -9,7 +9,7 @@ import type { Channel, InputOf, OutputOf } from '@shared/ipc/contract'
 import type { PermissionKey } from '@shared/permissions'
 import type { Discount } from '@shared/pricing'
 import type { AppErrorShape, Result } from '@shared/result'
-import type { SalesRules, SetupInput } from '@shared/schemas'
+import type { Settings, SetupInput } from '@shared/schemas'
 import type { LoyaltyRule, ProductSummary } from '@shared/types'
 
 export const MIGRATIONS = path.resolve('drizzle')
@@ -31,7 +31,7 @@ export interface TestApp {
   app: Application
   paths: AppPaths
   clock: { now: Date; advance(ms: number): void }
-  desktop: { image: string | null; opened: string[] }
+  desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string }
 }
 
 export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 24, 10, 0)): TestApp {
@@ -41,10 +41,16 @@ export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 2
       this.now = new Date(this.now.getTime() + ms)
     }
   }
-  const state = { image: null as string | null, opened: [] as string[] }
+  const state = { image: null as string | null, opened: [] as string[], saveTo: null as string | null, html: '' }
   const desktop: Desktop = {
     pickImage: async () => state.image,
-    openFolder: async (folder) => void state.opened.push(folder)
+    openFolder: async (folder) => void state.opened.push(folder),
+    openFile: async (file) => void state.opened.push(file),
+    pickSave: async () => state.saveTo,
+    renderPdf: async (html) => {
+      state.html = html
+      return Buffer.from('%PDF-test')
+    }
   }
   const app = new Application({
     paths, desktop, version: '0.0.0-test', logger: silentLogger, now: () => clock.now,
@@ -166,7 +172,7 @@ export async function shop(names = ['Musk Velvet', 'Floral Dream', 'Amber Touch'
   }
   const customer = async (fullName = 'Cliente Démo', phone = '') =>
     (await run('customers.save', { fullName, phone, email: '', notes: '' })).id
-  const setRules = async (rules: Partial<SalesRules>) => {
+  const setRules = async (rules: Partial<Settings>) => {
     const { logo: _logo, ...settings } = await run('settings.get', undefined)
     await run('settings.update', { ...settings, ...rules })
   }

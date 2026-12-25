@@ -19,9 +19,16 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
 - **Tailwind CSS 4**, **shadcn/ui** on **Radix UI**, **Lucide** icons.
 - **cn** (by the shadcn author): merges Tailwind classes. Bundled at build time.
 - **React Hook Form 7** for forms, **Sonner** for notifications.
-- **Recharts 3** — added in Phase 4 with the first real chart.
+- **Recharts 3** for charts.
 - Fonts bundled for offline use: **Gilda Display** (wordmark), **Hanken Grotesk**
   (everything else, with tabular figures).
+
+## Documents
+
+- **ExcelJS 4.4** writes Excel reports, with real numbers and dates. It is bundled
+  into the main process. Phase 5 will also read files with it.
+- PDF reports use Electron's own `printToPDF`, from a hidden window without
+  scripts. No extra library.
 
 ## Tooling
 
@@ -33,7 +40,7 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
 
 ## Planned for later phases
 
-- **ExcelJS 4.4** — XLSX reading and Excel export. It does not read legacy
+- **ExcelJS** for XLSX reading. It does not read legacy
   `.xls`. The common alternative, SheetJS `xlsx`, is stuck at 0.18.5 on npm
   with known vulnerabilities; the maintained build is distributed from the
   vendor's own site. Decision to take in Phase 5, once we know whether the
@@ -41,7 +48,6 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
 - **pdfjs-dist 6** — PDF text with positions, needed to rebuild tables. A page
   with images and no text is reported as scanned.
 - **Papa Parse 5** — CSV, including `;` separators from French Excel.
-- PDF reports will use Electron's own `printToPDF`, with no extra library.
 
 ## Deliberately not used
 

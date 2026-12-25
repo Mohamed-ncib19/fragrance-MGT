@@ -15,8 +15,9 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
 - **Enumerations**: text with a `CHECK` constraint.
 - **Foreign keys** are enforced. Referenced business records use `RESTRICT`:
   they are archived, not deleted.
-- **Snapshots**: sale lines keep the product name, price and cost as they were at
-  the time, so editing a product never rewrites history.
+- **Snapshots**: sale lines keep the product name, price and VAT as they were at
+  the time, so editing a product never rewrites history. Costs are dated instead
+  (`variant_costs`), so that a cost declared late still covers earlier sales.
 
 ## 2. Protection built into the database
 
@@ -24,8 +25,10 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
   cut.
 - Triggers refuse `UPDATE` and `DELETE` on `audit_logs`, `stock_movements`,
   `purchases`, `preparations`, `sales`, `sale_items`, `sale_refunds`,
-  `sale_refund_lines` and `payments`. A bug in the application cannot rewrite
+  `sale_refund_lines`, `payments`, `variant_costs`, `expenses` and
+  `cash_movements`. A bug in the application cannot rewrite
   history silently.
+- A cash session can only be closed, once. Nothing enters a closed one.
 - Triggers also refuse a stock below zero, more bottles returned than sold, and a
   loyalty stamp used twice.
 - `business_settings` and `setup_state` are limited to one row by a constraint.
@@ -86,16 +89,29 @@ purchases and preparations: a double click records once.
 Inside a subquery, write outer columns in full (`sale_items.id`). Without a join,
 Drizzle writes a bare `id`, which SQLite resolves to the inner table.
 
-## 4. Designed, created with their phase
-
-These are the working design. Points marked ◆ depend on an open question in
-`BUSINESS_RULES.md` and may change before the migration is written.
-
 ### Phase 4 — Finance
 
-- **expense_categories**, **expenses**
-- **cash_sessions** ◆ — opening float, expected, counted, difference.
-- **cash_movements** — append-only. Every entry or exit of cash and its source.
+- **variant_costs** — append-only. What a perfume in one size costs, from a date.
+  A sale line uses the last declared row whose date is not after the sale; the
+  first one is dated 1970 so that it covers everything before it.
+- **expense_categories**, **expenses** — append-only. A cancelled expense is an
+  opposite amount on the same day (`cancels_id`).
+- **cash_sessions** — opening amount and what it should have been, expected,
+  counted, left. At most one open.
+- **cash_movements** — append-only. Money put in or taken out of an open session,
+  with the expense it paid, if any. Sales and refunds are not copied here: they
+  are in `payments`, with their `session_id`.
+- VAT rate on `sales`, and VAT amounts on sales, lines and refunds. The lines of a
+  sale add up to its total exactly.
+
+No total is stored. `src/core/services/figures.ts` holds the one definition of
+revenue, cost and profit, used by the dashboard, finances, reports and exports.
+Five years at 40 sales a day (73,000 sales) take 41 MB; the monthly dashboard then
+takes about 30 ms and a yearly report 240 ms on the development computer.
+
+## 4. Designed, created with their phase
+
+These are the working design and may change before the migration is written.
 
 ### Phase 5 — Import and backup
 
