@@ -16,6 +16,11 @@ boutique has answered.
   automatically: a preparation records the quantities really used.
 - A reward cannot be redeemed twice.
 - Nothing confirmed is ever deleted. Mistakes are corrected by an opposite entry.
+- A perfume, a bottle size, a supply or a supplier can be deleted (asked by the owner,
+  26 December 2026). It leaves every list and its name can be used again, but its row
+  stays for the sales, movements and purchases that mention it. The quantity left goes
+  out by an `adjustment` movement, which needs `stock.adjust`; it is not a loss. A bottle
+  of a deleted perfume can still be refunded, but not put back in stock.
 
 ## 2. Confirmed by the boutique (24 December 2026, Q1 to Q6)
 

@@ -77,6 +77,7 @@ restored one. A real power cut was not tried.
 ### Easier to use — requested after the first trial, 0.2.0
 - [x] Menu grouped by subject, settings behind one entry
 - [x] Guide at the first sign-in, skippable, seen again from *Aide*, explanation of each screen
+- [x] 0.3.0: perfumes and stock on one screen, one window to change a quantity, deletion
 - [x] First perfume, price and stock in one form; next step on the home page; actions visible on each line
 
 ## Phase 7 — Final QA

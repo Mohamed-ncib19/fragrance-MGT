@@ -28,7 +28,7 @@ test('the first sign-in opens a guide that shows the real screens', async ({ bou
   await guide(page).getByRole('button', { name: 'Commencer' }).click()
 
   const steps = [
-    ['menu', 'Tout part de ce menu'], ['add-perfume', 'Commencez par vos parfums'], ['stock-actions', 'Quand le stock change'],
+    ['menu', 'Tout part de ce menu'], ['add-perfume', 'Commencez par vos parfums'],
     ['catalogue', 'Pour vendre, cliquez sur un volume'], ['cart', 'Puis encaissez'], ['cash', 'La caisse, matin et soir'],
     ['finance-result', 'Ce que vous gagnez'], ['settings', 'Les réglages, une fois pour toutes'], ['next-step', 'À vous de jouer']
   ] as const
@@ -80,7 +80,7 @@ test('the guide can be skipped, seen again, and explains the screen in front', a
   await expect(guide(page)).toHaveCount(0)
 
   await stockShop(page, ['Musk Velvet', 'Floral Dream'])
-  await go(page, 'Stock')
+  await go(page, 'Parfums et stock')
   const help = menu(page).getByRole('button', { name: 'Aide' })
   await help.click()
   await shot(page, '62-help')
@@ -88,13 +88,13 @@ test('the guide can be skipped, seen again, and explains the screen in front', a
   await expect(guide(page)).toContainText('1 sur 3')
   await next(page)
   await next(page)
-  await lit(page, 'stock-row')
+  await lit(page, 'perfume-row')
   await shot(page, '63-guide-screen')
   await page.keyboard.press('Escape')
   await expect(guide(page)).toHaveCount(0)
   // Escape gives the screen back, still usable.
-  await page.getByRole('button', { name: 'Compter Musk Velvet' }).click()
-  await expect(page.getByLabel('Quantité comptée')).toBeVisible()
+  await page.getByRole('button', { name: 'Changer le stock de Musk Velvet' }).click()
+  await expect(page.getByLabel('Combien en ajouter ?')).toBeVisible()
   await page.getByRole('button', { name: 'Annuler' }).click()
 
   // The whole visit again, on the smallest window: every message stays readable.
@@ -105,7 +105,7 @@ test('the guide can be skipped, seen again, and explains the screen in front', a
   await help.click()
   await page.getByRole('menuitem', { name: "Visite de l'application" }).click()
   await guide(page).getByRole('button', { name: 'Commencer' }).click()
-  for (const target of ['menu', 'add-perfume', 'stock-actions', 'catalogue', 'cart', 'cash', 'finance-result', 'settings']) {
+  for (const target of ['menu', 'add-perfume', 'catalogue', 'cart', 'cash', 'finance-result', 'settings']) {
     await lit(page, target)
     if (target === 'cart') await shot(page, '64-guide-small')
     await next(page)

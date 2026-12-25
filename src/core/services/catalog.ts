@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import { and, eq, ne, sql } from 'drizzle-orm'
-import { businessDate } from '@shared/dates'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { formatMoney } from '@shared/money'
 import { formatQuantity } from '@shared/quantity'
@@ -13,7 +11,7 @@ import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
 import { declareCosts, type DeclaredCost } from './costs'
-import { recordArrival, stockLevels, stockStatus } from './ledger'
+import { emptyStock, recordStartingStock, stockLevels, stockStatus } from './ledger'
 import { readSettings } from './settings'
 
 /** Perfumes, bottle sizes and prices. Costs only for those allowed to see them. */
@@ -33,7 +31,7 @@ export function readProducts(q: Queryable, seesCosts: boolean, id?: number): Pro
     .from(products)
     .innerJoin(stockItems, eq(stockItems.productId, products.id))
     .leftJoin(categories, eq(categories.id, products.categoryId))
-    .where(id === undefined ? undefined : eq(products.id, id))
+    .where(and(isNull(products.deletedAt), id === undefined ? undefined : eq(products.id, id)))
     .orderBy(sql`${products.isActive} desc`, products.nameKey)
     .all()
     .map(({ product, category, item }) => {
@@ -73,7 +71,7 @@ export function catalogService({ db, now }: ServiceContext) {
     q
       .select()
       .from(bottleSizes)
-      .where(id === undefined ? undefined : eq(bottleSizes.id, id))
+      .where(and(isNull(bottleSizes.deletedAt), id === undefined ? undefined : eq(bottleSizes.id, id)))
       .orderBy(bottleSizes.volumeMilli)
       .all()
       .map(({ id: sizeId, volumeMilli, deductBottle, isActive }) => ({
@@ -87,7 +85,7 @@ export function catalogService({ db, now }: ServiceContext) {
     const known = tx
       .select({ id: stockItems.id })
       .from(stockItems)
-      .where(and(eq(stockItems.kind, 'bottle'), eq(stockItems.nameKey, nameKey(name))))
+      .where(and(eq(stockItems.kind, 'bottle'), eq(stockItems.nameKey, nameKey(name)), isNull(stockItems.deletedAt)))
       .get()
     if (known) {
       tx.update(stockItems).set({ isActive: true }).where(eq(stockItems.id, known.id)).run()
@@ -130,7 +128,7 @@ export function catalogService({ db, now }: ServiceContext) {
         const twin = tx
           .select({ id: bottleSizes.id })
           .from(bottleSizes)
-          .where(and(eq(bottleSizes.volumeMilli, input.volumeMilli), ne(bottleSizes.id, input.id ?? 0)))
+          .where(and(eq(bottleSizes.volumeMilli, input.volumeMilli), ne(bottleSizes.id, input.id ?? 0), isNull(bottleSizes.deletedAt)))
           .get()
         if (twin) throw new AppError('CONFLICT', 'Ce volume existe déjà.', { volumeMilli: 'Déjà utilisé' })
 
@@ -164,8 +162,9 @@ export function catalogService({ db, now }: ServiceContext) {
       db.write((tx) => {
         const [size] = readSizes(tx, id)
         if (!size) throw new AppError('NOT_FOUND', "Ce volume n'existe plus.")
-        if (size.isUsed) throw new AppError('INVALID_STATE', 'Ce volume est utilisé par des parfums. Retirez-le de la vente à la place.')
-        tx.delete(bottleSizes).where(eq(bottleSizes.id, id)).run()
+        // Its prices go with it. Past sales keep their own volume and price.
+        tx.update(productVariants).set({ isActive: false }).where(eq(productVariants.sizeId, id)).run()
+        tx.update(bottleSizes).set({ isActive: false, deductBottle: false, deletedAt: now().getTime() }).where(eq(bottleSizes.id, id)).run()
         recordAudit(tx, {
           at: now(), actor, action: 'size.removed', entity: { type: 'size', id, label: formatQuantity(size.volumeMilli, 'ml') }
         })
@@ -188,14 +187,14 @@ export function catalogService({ db, now }: ServiceContext) {
         const before = input.id === undefined ? null : oneProduct(tx, actor, input.id)
         const except = before?.id ?? 0
         const key = nameKey(input.name)
-        if (tx.select({ id: products.id }).from(products).where(and(eq(products.nameKey, key), ne(products.id, except))).get()) {
+        if (tx.select({ id: products.id }).from(products).where(and(eq(products.nameKey, key), ne(products.id, except), isNull(products.deletedAt))).get()) {
           throw new AppError('CONFLICT', 'Un parfum porte déjà ce nom.', { name: 'Déjà utilisé' })
         }
         if (input.imageId !== null && !tx.select({ id: attachments.id }).from(attachments).where(eq(attachments.id, input.imageId)).get()) {
           throw new AppError('VALIDATION', "L'image est introuvable. Choisissez-la de nouveau.")
         }
         const codeTaken = (code: string): boolean =>
-          !!tx.select({ id: products.id }).from(products).where(and(eq(products.code, code), ne(products.id, except))).get()
+          !!tx.select({ id: products.id }).from(products).where(and(eq(products.code, code), ne(products.id, except), isNull(products.deletedAt))).get()
         let code = input.code || before?.code || ''
         if (!code) {
           let n = (tx.select({ n: sql<number>`coalesce(max(${products.id}), 0)` }).from(products).get()?.n ?? 0) + 1
@@ -228,21 +227,10 @@ export function catalogService({ db, now }: ServiceContext) {
             })
             .returning({ id: stockItems.id })
             .get()
-          if (startsWith !== null) {
-            const today = businessDate(now())
-            const reason = 'Stock de départ'
-            const document = recordArrival(tx, { at, businessDate: today, userId: actor.id }, {
-              clientRef: randomUUID(), type: 'initial', supplierId: null, reference: '', reason,
-              lines: [{ itemId: item.id, quantityMilli: startsWith, costMillimes: null }]
-            })
-            recordAudit(tx, {
-              at: now(), actor, action: 'stock.received', entity: { type: 'purchase', id: document, label: reason },
-              after: { articles: `${input.name} : ${formatQuantity(startsWith, 'ml')}`, date: today }
-            })
-          }
+          if (startsWith !== null) recordStartingStock(tx, actor, now(), { id: item.id, name: input.name, unit: 'ml' }, startsWith)
         }
 
-        const known = new Map(tx.select().from(bottleSizes).all().map((s) => [s.id, s.volumeMilli]))
+        const known = new Map(tx.select().from(bottleSizes).where(isNull(bottleSizes.deletedAt)).all().map((s) => [s.id, s.volumeMilli]))
         const wanted = new Map(input.prices.map((p) => [p.sizeId, p]))
         for (const sizeId of wanted.keys()) if (!known.has(sizeId)) throw new AppError('NOT_FOUND', "Un volume choisi n'existe plus.")
         // A size no longer priced leaves the shop but stays in past sales. Sizes
@@ -290,6 +278,23 @@ export function catalogService({ db, now }: ServiceContext) {
           entity: { type: 'product', id: product.id, label: product.name }
         })
         return oneProduct(tx, actor, input.id)
+      })
+    },
+
+    /** Gone from every list. Its past sales, receipts and figures stay as they are. */
+    removeProduct(actor: Actor, id: number): void {
+      requirePermission(actor, 'products.manage')
+      db.write((tx) => {
+        const product = oneProduct(tx, actor, id)
+        const item = tx.select().from(stockItems).where(eq(stockItems.productId, id)).get()!
+        const emptied = emptyStock(tx, actor, now(), item, 'Parfum supprimé')
+        const gone = { isActive: false, updatedAt: now().getTime(), deletedAt: now().getTime() }
+        tx.update(products).set(gone).where(eq(products.id, id)).run()
+        tx.update(stockItems).set(gone).where(eq(stockItems.id, item.id)).run()
+        recordAudit(tx, {
+          at: now(), actor, action: 'product.removed', entity: { type: 'product', id, label: product.name },
+          before: { ...trace(tx, product), ...emptied }
+        })
       })
     }
   }

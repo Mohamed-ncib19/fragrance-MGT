@@ -31,12 +31,8 @@ export function tour({ fullName, can }: Person): GuideStep[] {
     can('products.manage') && {
       at: '/parfums', target: ['add-perfume'], title: 'Commencez par vos parfums',
       text: can('stock.create')
-        ? 'Le nom, le prix de chaque volume et la quantité que vous avez : un seul formulaire, et le parfum peut être vendu.'
+        ? "Un nom, un prix, la quantité que vous avez : il peut être vendu. Plus tard, « Changer le stock », sur sa ligne, quand vous en recevez."
         : 'Le nom et le prix de chaque volume. Le parfum peut être vendu dès que son stock est enregistré.'
-    },
-    can('stock.view') && can('stock.create') && {
-      at: '/stock', target: ['stock-actions'], title: 'Quand le stock change',
-      text: "Une livraison arrive : « Ajouter du stock ». Vous mélangez vous-même : « Préparer un parfum ». Les ventes, elles, retirent le stock toutes seules."
     },
     can('sales.create') && {
       at: '/vente', target: ['catalogue'], title: 'Pour vendre, cliquez sur un volume',
@@ -95,12 +91,12 @@ const SCREENS: Record<string, GuideStep[]> = {
   '/parfums': [
     { target: ['add-perfume'], title: 'Ajouter un parfum', text: 'Son nom, ses prix et la quantité que vous avez. Le reste est facultatif.' },
     { target: ['sizes'], title: 'Vos volumes', text: 'Les tailles de flacon que vous vendez : 30, 50, 80 ml ou d\'autres. Elles sont proposées pour tous les parfums.' },
-    { target: ['perfume-row'], title: 'Agir sur un parfum', text: '« Ajouter du stock » quand vous en recevez, « Modifier » pour ses prix. Le menu à trois points le retire de la vente.' }
+    { target: ['perfume-row'], title: 'Agir sur un parfum', text: '« Changer le stock » pour en ajouter, en retirer ou corriger la quantité. « Modifier » pour son nom et ses prix. La corbeille le supprime.' }
   ],
   '/stock': [
-    { target: ['stock-actions'], title: 'Ce qui entre', text: '« Ajouter du stock » pour une livraison. « Préparer un parfum » quand vous mélangez : les ingrédients sortent, le parfum entre.' },
-    { target: ['stock-kinds'], title: 'Quatre sortes d\'articles', text: 'Les parfums, vos ingrédients, vos flacons vides et vos emballages. Un chiffre signale ce qui manque.' },
-    { target: ['stock-row'], title: 'Corriger une quantité', text: '« Compter » enregistre l\'écart avec ce que vous avez vraiment. Une casse ou un testeur se note dans le menu à trois points.' }
+    { target: ['add-supply'], title: 'Facultatif', text: 'Vos concentrés, votre alcool, vos flacons vides, vos boîtes : seulement si vous voulez aussi les compter.' },
+    { target: ['prepare'], title: 'Quand vous mélangez', text: 'Notez ce que vous avez utilisé et obtenu : les ingrédients sortent du stock, le parfum y entre.' },
+    { target: ['stock-row'], title: 'Agir sur un article', text: '« Changer le stock » pour en ajouter, en retirer ou corriger la quantité. La corbeille le supprime.' }
   ],
   '/clients': [
     { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un nom pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }

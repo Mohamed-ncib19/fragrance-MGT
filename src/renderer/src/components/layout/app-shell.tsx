@@ -141,7 +141,9 @@ export function AppShell() {
           </button>
         </div>
       </nav>
-      <main className="min-w-0 flex-1 overflow-y-auto">
+      {/* "relative" keeps the hidden inputs of lists and switches in here: without it
+          they are placed from the window, which then scrolls the menu away. */}
+      <main className="relative min-w-0 flex-1 overflow-y-auto">
         <ScreenBoundary key={pathname}><Outlet /></ScreenBoundary>
       </main>
       {guide && <Guide steps={guide} onClose={closeGuide} />}

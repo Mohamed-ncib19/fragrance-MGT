@@ -1,11 +1,11 @@
-# Version 0.2.0
+# Version 0.3.0
 
-L'application est plus simple à prendre en main.
+Vos parfums et votre stock se gèrent maintenant au même endroit.
 
-- **Une visite guidée** à la première connexion : elle montre les vrais boutons, un par un. Vous pouvez la passer, et la revoir dans « Aide ».
-- **Un menu rangé par sujet**, avec un seul bouton pour vendre. Tout ce qui se règle une fois est réuni dans « Réglages ».
-- **Un accueil qui indique la prochaine étape** jusqu'à votre première vente.
-- **Un parfum ajouté en une fois** : son nom, ses prix et la quantité que vous avez.
-- « Ajouter du stock », « Modifier » et « Compter » sont directement sur chaque ligne.
+- **« Parfums et stock »** réunit les prix et les quantités. Un seul bouton, « Changer le stock », pour ajouter, retirer ou corriger, avec le résultat affiché avant d'enregistrer.
+- **Vous pouvez supprimer** un parfum, un volume, une fourniture ou un fournisseur. Vos ventes passées, vos reçus et vos chiffres ne changent pas.
+- **« Fournitures »** garde à part vos concentrés, vos flacons vides et vos boîtes. Cet écran peut rester vide.
+- **Un formulaire plus court** pour les parfums. Un volume manquant s'ajoute sans en sortir.
+- Corrigé : dans l'accueil et les réglages, la page défilait jusqu'à une zone vide et faisait disparaître le menu.
 
-Vos données sont conservées. La visite s'affichera une fois pour chaque personne.
+Vos données sont conservées.

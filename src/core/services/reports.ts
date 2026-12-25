@@ -54,18 +54,23 @@ function stockUsage(q: Queryable, period: Period): StockUsage[] {
   )
   const levels = stockLevels(q)
   const days = daysIn(period)
+  const consumed = (id: number): number => {
+    const row = used.get(id)
+    return row ? row.sold + row.used + row.lost : 0
+  }
   return q
     .select()
     .from(stockItems)
     .orderBy(stockItems.nameKey)
     .all()
-    .filter((item) => item.isActive || used.has(item.id))
+    // What was deleted since still counts for the period where it was used.
+    .filter((item) => (item.deletedAt === null ? item.isActive || used.has(item.id) : consumed(item.id) > 0))
     .map(({ id, name, kind, unit, thresholdMilli }): StockUsage => {
-      const { sold = 0, used: consumed = 0, lost = 0 } = used.get(id) ?? {}
+      const { sold = 0, used: spent = 0, lost = 0 } = used.get(id) ?? {}
       const onHandMilli = levels.get(id) ?? 0
-      const total = sold + consumed + lost
+      const total = consumed(id)
       return {
-        itemId: id, name, kind, unit, soldMilli: sold, usedMilli: consumed, lostMilli: lost, onHandMilli,
+        itemId: id, name, kind, unit, soldMilli: sold, usedMilli: spent, lostMilli: lost, onHandMilli,
         status: stockStatus(onHandMilli, thresholdMilli), daysLeft: total > 0 ? Math.floor((onHandMilli * days) / total) : null
       }
     })
@@ -116,9 +121,9 @@ export function reportService({ db, now }: ServiceContext) {
             .orderBy(stockItems.nameKey)
             .all()
             .filter((item) => item.isActive)
-            .map(({ id, name, unit: itemUnit, thresholdMilli }) => {
+            .map(({ id, name, kind, unit: itemUnit, thresholdMilli }) => {
               const quantityMilli = levels.get(id) ?? 0
-              return { id, name, unit: itemUnit, quantityMilli, status: stockStatus(quantityMilli, thresholdMilli) }
+              return { id, name, kind, unit: itemUnit, quantityMilli, status: stockStatus(quantityMilli, thresholdMilli) }
             })
             .filter((item) => item.status !== 'ok')
             .sort((a, b) => Number(b.status === 'out') - Number(a.status === 'out'))

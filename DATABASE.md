@@ -14,7 +14,9 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
   group by business date, never by a UTC conversion.
 - **Enumerations**: text with a `CHECK` constraint.
 - **Foreign keys** are enforced. Referenced business records use `RESTRICT`:
-  they are archived, not deleted.
+  they are archived, not deleted. In `products`, `stock_items`, `bottle_sizes` and
+  `suppliers`, `deleted_at` marks what the user deleted: shown nowhere, kept for the
+  records that point at it. Their unique names and codes only apply to the others.
 - **Snapshots**: sale lines keep the product name, price and VAT as they were at
   the time, so editing a product never rewrites history. Costs are dated instead
   (`variant_costs`), so that a cost declared late still covers earlier sales.
@@ -29,6 +31,7 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
   `cash_movements`. A bug in the application cannot rewrite
   history silently.
 - A cash session can only be closed, once. Nothing enters a closed one.
+- A trigger refuses any movement on a deleted article.
 - Triggers also refuse a stock below zero, more bottles returned than sold, and a
   loyalty stamp used twice.
 - `business_settings` and `setup_state` are limited to one row by a constraint.

@@ -435,11 +435,13 @@ export class Application {
       'products.list': (_input, call) => this.services.catalog.listProducts(signedIn(call)),
       'products.save': (input, call) => this.services.catalog.saveProduct(signedIn(call), input),
       'products.setActive': (input, call) => this.services.catalog.setProductActive(signedIn(call), input),
+      'products.remove': ({ id }, call) => this.services.catalog.removeProduct(signedIn(call), id),
       'products.pickImage': pickLogo,
 
       'stock.items': (_input, call) => this.services.stock.listItems(signedIn(call)),
       'stock.saveItem': (input, call) => this.services.stock.saveItem(signedIn(call), input),
       'stock.setItemActive': (input, call) => this.services.stock.setItemActive(signedIn(call), input),
+      'stock.removeItem': ({ id }, call) => this.services.stock.removeItem(signedIn(call), id),
       'stock.receive': (input, call) => this.services.stock.receive(signedIn(call), input),
       'stock.prepare': (input, call) => this.services.stock.prepare(signedIn(call), input),
       'stock.adjust': (input, call) => this.services.stock.adjust(signedIn(call), input),
@@ -447,6 +449,7 @@ export class Application {
       'stock.movements': (query, call) => this.services.stock.movements(signedIn(call), query),
       'suppliers.list': (_input, call) => this.services.stock.listSuppliers(signedIn(call)),
       'suppliers.save': (input, call) => this.services.stock.saveSupplier(signedIn(call), input),
+      'suppliers.remove': ({ id }, call) => this.services.stock.removeSupplier(signedIn(call), id),
 
       'customers.list': (_input, call) => this.services.customers.list(signedIn(call)),
       'customers.get': ({ id }, call) => this.services.customers.get(signedIn(call), id),

@@ -313,6 +313,8 @@ export interface SaleItem extends PricedLine {
   quantity: number
   returned: number
   isReward: boolean
+  /** False once the perfume is deleted: what comes back is then a loss. */
+  canRestock: boolean
   /** Bottles of this line that already served to obtain a free one. */
   usedForReward: number
 }
@@ -550,7 +552,7 @@ export interface Dashboard {
   trend: TrendPoint[] | null
   top: Pick<ProductFigures, 'productId' | 'name' | 'imageId' | 'bottles'>[]
   customers: { total: number; added: number } | null
-  stock: { watched: number; items: Pick<StockItem, 'id' | 'name' | 'unit' | 'quantityMilli' | 'status'>[] } | null
+  stock: { watched: number; items: Pick<StockItem, 'id' | 'name' | 'kind' | 'unit' | 'quantityMilli' | 'status'>[] } | null
   recent: SaleSummary[] | null
   /** Null when everything has a cost, or without the right to know. */
   uncostedPerfumes: number | null

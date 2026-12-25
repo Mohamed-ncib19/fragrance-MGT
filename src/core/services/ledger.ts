@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
+import { businessDate } from '@shared/dates'
 import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
 import type { StockStatus } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
 import { purchases, stockItems, stockMovements } from '../db/schema'
+import type { Actor } from './actor'
+import { recordAudit } from './audit'
 
 /** Quantity on hand of every item, always recomputed from the movements. */
 export function stockLevels(q: Queryable): Map<number, number> {
@@ -55,6 +59,35 @@ export function recordArrival(tx: Tx, at: { at: number; businessDate: string; us
   const { id } = tx.insert(purchases).values({ clientRef, supplierId, reference, ...at }).returning({ id: purchases.id }).get()
   for (const line of lines) move(tx, { ...line, ...at, type, reason, purchaseId: id })
   return id
+}
+
+interface Counted { id: number; name: string; unit: 'ml' | 'g' | 'piece' }
+
+/** What the shop already had when the article was created. */
+export function recordStartingStock(tx: Tx, actor: Actor, now: Date, item: Counted, quantityMilli: number): void {
+  const [day, reason] = [businessDate(now), 'Stock de départ']
+  const id = recordArrival(tx, { at: now.getTime(), businessDate: day, userId: actor.id }, {
+    clientRef: randomUUID(), type: 'initial', supplierId: null, reference: '', reason, lines: [{ itemId: item.id, quantityMilli, costMillimes: null }]
+  })
+  recordAudit(tx, {
+    at: now, actor, action: 'stock.received', entity: { type: 'purchase', id, label: reason },
+    after: { articles: `${item.name} : ${formatQuantity(quantityMilli, item.unit)}`, date: day }
+  })
+}
+
+/**
+ * Before deleting an article: what is left goes out by a movement, so that no
+ * hidden quantity remains. Returns it in words, for the log.
+ */
+export function emptyStock(tx: Tx, actor: Actor, now: Date, item: Counted, reason: string): { stock_retire?: string } {
+  const left = onHand(tx, item.id)
+  if (left === 0) return {}
+  const text = formatQuantity(left, item.unit)
+  if (!actor.permissions.has('stock.adjust')) {
+    throw new AppError('FORBIDDEN', `Il reste ${text} en stock : seule une personne autorisée à corriger le stock peut supprimer ${item.name}.`)
+  }
+  move(tx, { itemId: item.id, quantityMilli: -left, type: 'adjustment', reason, at: now.getTime(), businessDate: businessDate(now), userId: actor.id })
+  return { stock_retire: text }
 }
 
 export const stockStatus = (quantity: number, threshold: number | null): StockStatus =>

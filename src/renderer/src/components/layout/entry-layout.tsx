@@ -7,7 +7,7 @@ export function EntryLayout({ side, children }: { side: ReactNode; children: Rea
   return (
     <div className="grid h-full grid-cols-[minmax(17rem,24rem)_1fr]">
       <aside className="flex flex-col overflow-y-auto bg-sidebar p-10 text-sidebar-foreground">{side}</aside>
-      <main className="overflow-y-auto">
+      <main className="relative overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center px-10 py-12">{children}</div>
       </main>
     </div>
@@ -19,7 +19,7 @@ export function LoginLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid h-full grid-cols-[2fr_3fr]">
       <div className="overflow-hidden"><BottleArt /></div>
-      <main className="overflow-y-auto">
+      <main className="relative overflow-y-auto">
         <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-8 px-8 py-10">{children}</div>
       </main>
     </div>

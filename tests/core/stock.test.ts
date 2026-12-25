@@ -12,9 +12,8 @@ describe('perfumes and bottle sizes', () => {
     expect(await run('sizes.list', undefined)).toHaveLength(3)
   })
 
-  it('refuses to remove or resize a size already sold', async () => {
+  it('refuses to resize a size already priced', async () => {
     const { refused, size } = await shop(['Musk Velvet'])
-    expect((await refused('sizes.remove', { id: size(30) })).code).toBe('INVALID_STATE')
     expect((await refused('sizes.save', { id: size(30), volumeMilli: 35 * ML, deductBottle: false, isActive: true })).code).toBe('INVALID_STATE')
   })
 

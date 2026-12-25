@@ -57,6 +57,13 @@
       "when": 1798239166178,
       "tag": "0007_guide",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798241848452,
+      "tag": "0008_deletions",
+      "breakpoints": true
     }
   ]
 }

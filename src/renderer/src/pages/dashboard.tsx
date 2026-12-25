@@ -3,6 +3,7 @@ import { AlertTriangle, CalendarDays, ShoppingBag, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatQuantity } from '@shared/quantity'
 import { plural, useFormat } from '@/lib/format'
+import { stockScreen } from '@/lib/navigation'
 import { useUser } from '@/lib/session'
 import { dashboardQuery } from '@/lib/shop'
 import { TrendChart } from '@/components/charts'
@@ -42,7 +43,7 @@ export function Dashboard({ period: { query, label } }: { period: ReturnType<typ
         {stock && (
           <Stat
             icon={AlertTriangle} label="Stock à surveiller" value={stock.watched === 0 ? 'Rien à signaler' : plural(stock.watched, 'article')}
-            note={stock.watched > 0 && user.can('stock.view') ? <Link to="/stock" className="underline underline-offset-4">Voir le stock</Link> : undefined}
+            note={stock.watched > 0 && user.can('stock.view') ? <Link to={stock.items.some((i) => i.kind === 'perfume') ? stockScreen(user.can) : '/stock'} className="underline underline-offset-4">Voir le stock</Link> : undefined}
           />
         )}
       </div>

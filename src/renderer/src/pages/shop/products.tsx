@@ -2,71 +2,91 @@ import { useId, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { MoreHorizontal, PackagePlus, Plus, Trash2 } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { businessDate } from '@shared/dates'
 import { includedVat } from '@shared/pricing'
 import { bottleSizeSchema, productSchema } from '@shared/schemas'
 import { nameKey } from '@shared/text'
-import type { BottleSize, ProductSummary } from '@shared/types'
+import type { BottleSize, ProductSummary, StockItem } from '@shared/types'
 import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
-import { imageUrl, useFormat, volume } from '@/lib/format'
+import { imageUrl, plural, useFormat, volume } from '@/lib/format'
 import { settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, refreshShop, sizesQuery, stockQuery } from '@/lib/shop'
 import { AmountField, AmountInput } from '@/components/amount-field'
+import { DeleteButton, DeleteDialog } from '@/components/delete-dialog'
 import { EditSheet } from '@/components/edit-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge, SubmitButton } from '@/components/feedback'
 import { Field, FormError } from '@/components/form'
 import { MoreFields } from '@/components/more-fields'
 import { PerfumeImage, SearchInput, StockBadge } from '@/components/shop'
+import { StockDialog } from '@/components/stock-dialog'
 import { ToggleField } from '@/components/toggle-field'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { ReceiveSheet } from './stock-forms'
+import { PrepareSheet } from './stock-forms'
+
+type Open =
+  | { kind: 'edit'; product?: ProductSummary; costs?: boolean } | { kind: 'sizes' }
+  | { kind: 'stock' | 'prepare' | 'delete'; product: ProductSummary }
 
 export function ProductsPage() {
   const user = useUser()
   const canManage = user.can('products.manage')
-  const seesCosts = user.can('finance.view')
+  const seesCosts = user.can('finance.view') && user.can('finance.manage')
+  const seesStock = user.can('stock.view')
+  const canMove = seesStock && (user.can('stock.create') || user.can('stock.adjust'))
   const { money } = useFormat()
   const products = useQuery(productsQuery)
+  const stock = useQuery({ ...stockQuery, enabled: seesStock })
   const [search, setSearch] = useState('')
-  // The home page and the point of sale open the form directly.
+  // The home page and the point of sale open the right form directly.
   const [params, setParams] = useSearchParams()
-  const [editing, setEditing] = useState<ProductSummary | 'new' | null>(canManage && params.has('nouveau') ? 'new' : null)
-  const canReceive = user.can('stock.view') && user.can('stock.create')
-  const stock = useQuery({ ...stockQuery, enabled: canReceive })
-  const [receiving, setReceiving] = useState<number | null>(null)
-  const [sizes, setSizes] = useState(false)
-  const setActive = useMutation({
-    mutationFn: (product: ProductSummary) => call(api.products.setActive({ id: product.id, isActive: !product.isActive })),
-    onSuccess: (saved) => {
+  const [open, setOpen] = useState<Open | null>(canManage && params.has('nouveau') ? { kind: 'edit' } : null)
+  const close = (): void => {
+    setOpen(null)
+    if (params.size > 0) setParams({}, { replace: true })
+  }
+  const done = (message: string) => ({
+    onSuccess: () => {
       refreshShop()
-      toast.success(saved.isActive ? `${saved.name} est de nouveau en vente` : `${saved.name} est retiré de la vente`)
+      toast.success(message)
     },
-    onError: (error) => toast.error(errorMessage(error))
+    onError: (error: unknown) => void toast.error(errorMessage(error))
   })
+  const setActive = useMutation({ mutationFn: ({ id, isActive }: ProductSummary) => call(api.products.setActive({ id, isActive: !isActive })) })
+  const remove = useMutation({ mutationFn: ({ id }: ProductSummary) => call(api.products.remove({ id })) })
   const shown = products.data?.filter((p) => nameKey(`${p.name} ${p.code} ${p.brand} ${p.category}`).includes(nameKey(search)))
-  const add = canManage && <Button onClick={() => setEditing('new')}><Plus />Ajouter un parfum</Button>
-  const itemOf = (product: ProductSummary) => stock.data?.find((item) => item.productId === product.id)
+  const add = canManage && <Button onClick={() => setOpen({ kind: 'edit' })}><Plus />Ajouter un parfum</Button>
+  const itemOf = (product: ProductSummary): StockItem | undefined => stock.data?.find((item) => item.productId === product.id)
+  // Nothing to blend with, nothing to offer.
+  const canPrepare = user.can('stock.create') && !!stock.data?.some((i) => i.isActive && ['concentrate', 'alcohol', 'ingredient'].includes(i.kind))
+  // Only the perfume is known when coming from the home page: its stock may still be on its way.
+  const asked = Number(params.get('stock'))
+  const moving = open?.kind === 'stock' ? open.product : open === null && canMove ? products.data?.find((p) => p.id === asked) : undefined
+  const movingItem = moving && itemOf(moving)
   return (
     <>
       <PageHeader
-        title="Parfums" description="Ce que vous vendez : le prix de chaque volume et la quantité qui reste."
-        actions={canManage && (
+        title="Parfums et stock" description="Vos prix, et ce qu'il vous reste de chaque parfum."
+        actions={
           <>
-            <Button data-guide="sizes" variant="outline" onClick={() => setSizes(true)}>Volumes des flacons</Button>
-            <span data-guide="add-perfume">{add}</span>
+            {seesStock && <Button variant="ghost" asChild><Link to="/stock/mouvements">Historique</Link></Button>}
+            {canManage && (
+              <>
+                <Button data-guide="sizes" variant="outline" onClick={() => setOpen({ kind: 'sizes' })}>Volumes des flacons</Button>
+                <span data-guide="add-perfume">{add}</span>
+              </>
+            )}
           </>
-        )}
+        }
       />
       <Panel>
         <div className="border-b p-4">
@@ -83,45 +103,42 @@ export function ProductsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Parfum</TableHead>
-                <TableHead>Prix par volume</TableHead>
-                <TableHead>Stock</TableHead>
+                <TableHead>Prix</TableHead>
+                <TableHead>En stock</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shown.map((product) => (
                 <TableRow key={product.id}>
-                  <TableCell className="py-2.5 pl-5">
+                  <TableCell className="py-3 pl-5">
                     <div className="flex items-center gap-3">
-                      <PerfumeImage imageId={product.imageId} />
-                      <div><p className="font-medium">{product.name}</p><p className="text-muted-foreground">{[product.code, product.brand, product.category].filter(Boolean).join(', ')}</p></div>
+                      <PerfumeImage imageId={product.imageId} className={cn(!product.isActive && 'opacity-50')} />
+                      <div>
+                        <p className="text-base font-medium">{product.name}</p>
+                        <p className="text-muted-foreground">{[product.code, product.brand, product.category].filter(Boolean).join(', ')}</p>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    {product.prices.length === 0 ? <span className="text-warning">Aucun prix</span> : (
-                      <ul>{product.prices.map((p) => <li key={p.variantId}><span className="text-muted-foreground">{volume(p.volumeMilli)}</span> {money(p.priceMillimes)}{seesCosts && p.costMillimes === null && <span className="text-muted-foreground"> sans coût</span>}</li>)}</ul>
+                    {product.prices.length === 0
+                      ? <span className="text-warning">Aucun prix</span>
+                      : <ul>{product.prices.map((p) => <li key={p.variantId}><span className="inline-block min-w-14 text-muted-foreground">{volume(p.volumeMilli)}</span>{money(p.priceMillimes)}</li>)}</ul>}
+                    {canManage && seesCosts && product.isActive && product.prices.some((p) => p.costMillimes === null) && (
+                      <button type="button" className="text-[0.8rem] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Indiquer le coût de ${product.name}`} onClick={() => setOpen({ kind: 'edit', product, costs: true })}>Indiquer le coût</button>
                     )}
                   </TableCell>
                   <TableCell>
-                    <span className="inline-block min-w-20">{volume(product.stockMilli)}</span>
-                    {product.isActive ? <StockBadge status={product.status} /> : <StatusBadge tone="neutral">Retiré de la vente</StatusBadge>}
+                    <p className="text-base font-medium">{volume(product.stockMilli)}</p>
+                    {!product.isActive ? <StatusBadge tone="neutral">Retiré de la vente</StatusBadge> : product.status !== 'ok' && <StockBadge status={product.status} />}
                   </TableCell>
                   <TableCell className="pr-4">
                     <div data-guide="perfume-row" className="ml-auto flex w-fit items-center gap-1.5">
-                      {canReceive && product.isActive && itemOf(product) && (
-                        <Button variant="outline" size="sm" aria-label={`Ajouter du stock, ${product.name}`} onClick={() => setReceiving(itemOf(product)!.id)}><PackagePlus />Ajouter du stock</Button>
-                      )}
-                      {canManage && <Button variant="outline" size="sm" aria-label={`Modifier ${product.name}`} onClick={() => setEditing(product)}>Modifier</Button>}
-                      {canManage && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" aria-label={`Actions pour ${product.name}`}><MoreHorizontal /></Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-52">
-                            <DropdownMenuItem onSelect={() => setActive.mutate(product)}>{product.isActive ? 'Retirer de la vente' : 'Remettre en vente'}</DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
+                      {canManage && !product.isActive
+                        ? <Button variant="outline" size="sm" aria-label={`Remettre en vente ${product.name}`} disabled={setActive.isPending} onClick={() => setActive.mutate(product, done(`${product.name} est de nouveau en vente`))}>Remettre en vente</Button>
+                        : canMove && <Button variant="outline" size="sm" aria-label={`Changer le stock de ${product.name}`} onClick={() => setOpen({ kind: 'stock', product })}>Changer le stock</Button>}
+                      {canManage && <Button variant="outline" size="sm" aria-label={`Modifier ${product.name}`} onClick={() => setOpen({ kind: 'edit', product })}>Modifier</Button>}
+                      {canManage && <DeleteButton name={product.name} disabled={remove.isPending} onClick={() => setOpen({ kind: 'delete', product })} />}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -130,12 +147,28 @@ export function ProductsPage() {
           </Table>
         )}
       </Panel>
-      {editing && <ProductSheet {...(editing !== 'new' && { product: editing })} all={products.data ?? []} onClose={() => {
-        setEditing(null)
-        if (params.size > 0) setParams({}, { replace: true })
-      }} />}
-      {receiving !== null && <ReceiveSheet items={stock.data ?? []} itemId={receiving} onClose={() => setReceiving(null)} />}
-      {sizes && <SizesSheet onClose={() => setSizes(false)} />}
+      {open?.kind === 'edit' && <ProductSheet {...(open.product && { product: open.product })} startOnCosts={!!open.costs} all={products.data ?? []} onClose={close} />}
+      {movingItem && (
+        <StockDialog
+          key={movingItem.id} item={movingItem} onClose={close}
+          onPrepare={canPrepare ? () => setOpen({ kind: 'prepare', product: moving }) : undefined}
+        />
+      )}
+      {open?.kind === 'prepare' && <PrepareSheet items={stock.data ?? []} productId={open.product.id} onClose={close} />}
+      {open?.kind === 'sizes' && <SizesSheet products={products.data ?? []} onClose={close} />}
+      {open?.kind === 'delete' && (
+        <DeleteDialog
+          name={open.product.name} onClose={close}
+          instead={open.product.isActive ? {
+            label: 'Ne plus le vendre, sans supprimer', onSelect: () => setActive.mutate(open.product, done(`${open.product.name} est retiré de la vente`))
+          } : undefined}
+          onDelete={() => remove.mutate(open.product, done(`${open.product.name} supprimé`))}
+        >
+          <p>Il disparaît de la caisse et de vos listes. Cette suppression est définitive.</p>
+          {open.product.stockMilli > 0 && <p>Les {volume(open.product.stockMilli)} qui restent sortent du stock.</p>}
+          <p>Vos ventes passées, vos reçus et vos chiffres ne changent pas.</p>
+        </DeleteDialog>
+      )}
     </>
   )
 }
@@ -143,7 +176,12 @@ export function ProductsPage() {
 const productForm = productSchema.omit({ prices: true, costsFrom: true })
 type ProductForm = z.input<typeof productForm>
 
-function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all: ProductSummary[]; onClose: () => void }) {
+function ProductSheet({ product, startOnCosts, all, onClose }: {
+  product?: ProductSummary
+  startOnCosts: boolean
+  all: ProductSummary[]
+  onClose: () => void
+}) {
   const listId = useId()
   const sizes = useQuery(sizesQuery)
   const form = useForm<ProductForm, unknown, z.output<typeof productForm>>({
@@ -210,6 +248,12 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
     if (price !== null && cost === null && declared.get(sizeId) != null) return 'Indiquez le nouveau coût'
     return undefined
   }
+  const wrongDate = priceErrors && changesCost && (!costsFrom || costsFrom > today)
+  /** Shown beside the field to correct, once saving was tried. */
+  const problemOf = (sizeId: number, field: 'price' | 'cost'): string | undefined => {
+    const problem = priceErrors ? wrong(sizeId) : undefined
+    return problem && /coût$|^Coût/.test(problem) === (field === 'cost') ? problem : undefined
+  }
   const margin = (sizeId: number): number | null => {
     const [price, cost] = [prices[sizeId], costs[sizeId]]
     if (!price || cost == null || Number.isNaN(price) || Number.isNaN(cost)) return null
@@ -217,7 +261,7 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
   }
   return (
     <EditSheet
-      title={product?.name ?? 'Nouveau parfum'} description={product ? `Code ${product.code}` : 'Un nom et un prix suffisent. Le reste peut attendre.'}
+      title={product?.name ?? 'Nouveau parfum'} description={product ? `Code ${product.code}` : 'Un nom et un prix suffisent.'}
       error={error} pending={save.isPending} submitLabel={product ? 'Enregistrer' : 'Ajouter le parfum'} onClose={onClose}
       onSubmit={form.handleSubmit((values) => {
         setError(null)
@@ -229,68 +273,78 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
       <Field label="Nom du parfum" error={errors.name?.message}>
         {(props) => <Input {...props} autoComplete="off" {...form.register('name')} />}
       </Field>
-      <fieldset className="grid gap-3 border-t pt-5">
-        <legend className="sr-only">Prix par volume</legend>
+      <fieldset className="grid gap-3">
+        <legend className="sr-only">Prix de vente</legend>
         <div aria-hidden="true">
-          <p className="font-medium">Prix par volume</p>
-          <p className="text-[0.8rem] text-muted-foreground">Laissez vide un volume qui n'est pas vendu.</p>
+          <p className="font-medium">Prix de vente</p>
+          <p className="text-[0.8rem] text-muted-foreground">Laissez vide un volume que vous ne vendez pas.</p>
         </div>
-        {active.length === 0 && sizes.data && <p className="text-muted-foreground">Créez d'abord un volume avec « Volumes des flacons ».</p>}
-        <div className={cn('grid items-center gap-x-3 gap-y-2.5', declaresCosts ? 'grid-cols-[3.5rem_1fr_1fr_6.5rem]' : 'grid-cols-[3.5rem_12rem]')}>
-          {active.length > 0 && (
-            <div aria-hidden="true" className="col-span-full grid grid-cols-subgrid text-[0.8rem] text-muted-foreground">
-              <span /><span>Prix de vente</span>{declaresCosts && <><span>Coût</span><span className="text-right">Marge</span></>}
-            </div>
-          )}
+        <div className="grid grid-cols-3 items-start gap-x-3 gap-y-4">
           {active.map((size) => {
             const label = volume(size.volumeMilli)
-            const problem = priceErrors ? wrong(size.id) : undefined
-            const left = margin(size.id)
+            const problem = problemOf(size.id, 'price')
             return (
-              <div key={size.id} className="col-span-full grid grid-cols-subgrid items-center gap-y-1">
-                <span className="font-medium">{label}</span>
+              <div key={size.id} className="grid gap-1.5">
+                <span aria-hidden="true" className="text-muted-foreground">{label}</span>
                 <AmountInput
-                  kind="money" aria-label={`Prix ${label}`} aria-invalid={problem === 'Prix invalide' || problem === 'Indiquez aussi le prix'}
+                  kind="money" aria-label={`Prix ${label}`} aria-invalid={!!problem}
                   value={prices[size.id] ?? null} onChange={(value) => setPrices((p) => ({ ...p, [size.id]: value }))}
                 />
-                {declaresCosts && (
-                  <>
-                    <AmountInput
-                      kind="money" aria-label={`Coût ${label}`} aria-invalid={problem === 'Coût invalide' || problem === 'Indiquez le nouveau coût'}
-                      value={costs[size.id] ?? null} onChange={(value) => setCosts((c) => ({ ...c, [size.id]: value }))}
-                    />
-                    <span className={cn('text-right text-sm', left !== null && left < 0 ? 'text-destructive' : 'text-muted-foreground')}>{left === null ? '—' : money(left)}</span>
-                  </>
-                )}
-                {problem && <p role="alert" className="col-span-full col-start-2 text-[0.8rem] text-destructive">{problem}</p>}
+                {problem && <p role="alert" className="text-[0.8rem] text-destructive">{problem}</p>}
               </div>
             )
           })}
         </div>
-        {declaresCosts && (
-          <p className="text-[0.8rem] text-muted-foreground">
-            Le coût est ce que ce flacon vous revient : parfum, flacon, emballage, ou ce que vous décidez d'y compter. La marge est ce qui reste du prix{shop?.vatPercent ? ', TVA et coût retirés' : ''}.
-          </p>
-        )}
-        {changesCost && (
-          <Field
-            label="Nouveaux coûts à partir du" className="max-w-56" hint="Les ventes d'avant gardent l'ancien coût."
-            error={priceErrors && (!costsFrom || costsFrom > today) ? 'Date invalide' : undefined}
-          >
-            {(props) => <Input {...props} type="date" max={today} value={costsFrom} onChange={(event) => setCostsFrom(event.target.value)} />}
-          </Field>
-        )}
+        <AddSize onError={setError} />
       </fieldset>
       {!product && can('stock.create') && (
-        <div className="border-t pt-5">
-          <AmountField
-            control={form.control} name="initialStockMilli" kind="ml" label="Quantité en stock" optional className="max-w-64"
-            hint="Ce que vous avez aujourd'hui. Vide si le parfum arrive plus tard."
-          />
-        </div>
+        <AmountField
+          control={form.control} name="initialStockMilli" kind="ml" label="Quantité en stock" optional
+          hint="Ce que vous avez aujourd'hui, en millilitres."
+        />
+      )}
+      {declaresCosts && (
+        <MoreFields
+          label="Ce que chaque flacon vous coûte" hint="Pour calculer votre bénéfice." startOpen={startOnCosts}
+          hasError={active.some((size) => !!problemOf(size.id, 'cost')) || wrongDate}
+        >
+          <div className="grid grid-cols-[3.5rem_1fr_7rem] items-center gap-x-3 gap-y-2.5">
+            {active.filter(({ id }) => prices[id] != null || costs[id] != null).map((size) => {
+              const label = volume(size.volumeMilli)
+              const problem = problemOf(size.id, 'cost')
+              const left = margin(size.id)
+              return (
+                <div key={size.id} className="col-span-full grid grid-cols-subgrid items-center gap-y-1">
+                  <span>{label}</span>
+                  <AmountInput
+                    kind="money" aria-label={`Coût ${label}`} aria-invalid={!!problem}
+                    value={costs[size.id] ?? null} onChange={(value) => setCosts((c) => ({ ...c, [size.id]: value }))}
+                  />
+                  <span className={cn('text-right text-sm', left !== null && left < 0 ? 'text-destructive' : 'text-muted-foreground')}>
+                    {left === null ? '' : <>reste <span className="font-medium">{money(left)}</span></>}
+                  </span>
+                  {problem && <p role="alert" className="col-span-full col-start-2 text-[0.8rem] text-destructive">{problem}</p>}
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-[0.8rem] text-muted-foreground">
+            {active.some(({ id }) => prices[id] != null)
+              ? `Parfum, flacon, emballage : ce que vous décidez d'y compter. « Reste » est ce que vous gagnez par flacon${shop?.vatPercent ? ', TVA et coût retirés' : ''}.`
+              : "Indiquez d'abord un prix de vente."}
+          </p>
+          {changesCost && (
+            <Field
+              label="Nouveaux coûts à partir du" className="max-w-56" hint="Les ventes d'avant gardent l'ancien coût."
+              error={wrongDate ? 'Date invalide' : undefined}
+            >
+              {(props) => <Input {...props} type="date" max={today} value={costsFrom} onChange={(event) => setCostsFrom(event.target.value)} />}
+            </Field>
+          )}
+        </MoreFields>
       )}
       <MoreFields
-        label="Photo, marque, catégorie et alerte" hint="Facultatif, à compléter quand vous voulez." startOpen={!!product}
+        label="Photo, marque, catégorie et alerte" hint="Facultatif, à compléter quand vous voulez."
         hasError={!!(errors.brand ?? errors.category ?? errors.code ?? errors.description ?? errors.thresholdMilli)}
       >
         <div className="flex items-center gap-4">
@@ -337,14 +391,53 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
   )
 }
 
+/** A size that is missing, added without leaving the form. */
+function AddSize({ onError }: { onError: (message: string | null) => void }) {
+  const [volumeMilli, setVolume] = useState<number | null>(null)
+  const [isOpen, setOpen] = useState(false)
+  const save = useMutation({
+    mutationFn: () => call(api.sizes.save({ volumeMilli: volumeMilli!, deductBottle: false, isActive: true })),
+    onSuccess: () => {
+      onError(null)
+      setOpen(false)
+      setVolume(null)
+      refreshShop()
+    },
+    onError: (failure) => onError(errorMessage(failure))
+  })
+  if (!isOpen) return <Button type="button" variant="ghost" size="sm" className="-ml-2 justify-self-start" onClick={() => setOpen(true)}><Plus />Autre volume</Button>
+  const add = (): void => {
+    if (volumeMilli) save.mutate()
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-32">
+        <AmountInput
+          kind="ml" aria-label="Nouveau volume" autoFocus value={volumeMilli} onChange={setVolume}
+          onKeyDown={(event) => {
+            // Enter adds the size, it does not save the perfume.
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            add()
+          }}
+        />
+      </div>
+      <Button type="button" variant="outline" disabled={!volumeMilli || save.isPending} onClick={add}>Ajouter ce volume</Button>
+      <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Annuler</Button>
+    </div>
+  )
+}
+
 type SizeForm = z.input<typeof bottleSizeSchema>
 
-function SizesSheet({ onClose }: { onClose: () => void }) {
+function SizesSheet({ products, onClose }: { products: ProductSummary[]; onClose: () => void }) {
+  const [removing, setRemoving] = useState<BottleSize | null>(null)
   const sizes = useQuery(sizesQuery)
   const [error, setError] = useState<string | null>(null)
   const settled = { onSuccess: () => { setError(null); refreshShop() }, onError: (failure: unknown) => setError(errorMessage(failure)) }
   const save = useMutation({ mutationFn: (size: SizeForm) => call(api.sizes.save(size)), ...settled })
   const remove = useMutation({ mutationFn: (size: BottleSize) => call(api.sizes.remove({ id: size.id })), ...settled })
+  const priced = products.filter((p) => p.prices.some((price) => price.sizeId === removing?.id)).length
   const form = useForm<SizeForm>({
     resolver: zodResolver(bottleSizeSchema), defaultValues: { volumeMilli: null as unknown as number, deductBottle: false, isActive: true }
   })
@@ -355,7 +448,7 @@ function SizesSheet({ onClose }: { onClose: () => void }) {
           <SheetTitle className="text-xl font-semibold tracking-tight">Volumes des flacons</SheetTitle>
           <SheetDescription>Les tailles proposées à la vente. Les changements sont enregistrés aussitôt.</SheetDescription>
         </SheetHeader>
-        <div className="grid flex-1 content-start gap-5 overflow-y-auto p-6">
+        <div className="relative grid flex-1 content-start gap-5 overflow-y-auto p-6">
           <FormError message={error} />
           {sizes.isPending && <ListSkeleton rows={3} />}
           <ul className="divide-y rounded-lg border">
@@ -371,9 +464,7 @@ function SizesSheet({ onClose }: { onClose: () => void }) {
                       <Switch checked={isActive} disabled={save.isPending} onCheckedChange={(value) => update({ isActive: value })} aria-label={`Proposer ${label} à la vente`} />
                       {isActive ? 'En vente' : 'Retiré'}
                     </label>
-                    {!size.isUsed && (
-                      <Button variant="ghost" size="icon-sm" className="text-destructive" disabled={remove.isPending} aria-label={`Supprimer ${label}`} onClick={() => remove.mutate(size)}><Trash2 /></Button>
-                    )}
+                    <DeleteButton name={label} disabled={remove.isPending} onClick={() => setRemoving(size)} />
                   </div>
                   <label className="flex items-start gap-3">
                     <Switch className="mt-0.5" checked={deductBottle} disabled={save.isPending} onCheckedChange={(value) => update({ deductBottle: value })} aria-label={`Retirer un flacon vide de ${label} à chaque vente`} />
@@ -396,6 +487,11 @@ function SizesSheet({ onClose }: { onClose: () => void }) {
             <SubmitButton pending={save.isPending} variant="outline" className="mt-5.5">Ajouter</SubmitButton>
           </form>
         </div>
+        {removing && (
+          <DeleteDialog name={volume(removing.volumeMilli)} onClose={() => setRemoving(null)} onDelete={() => remove.mutate(removing)}>
+            <p>{priced === 0 ? 'Aucun parfum ne le vend.' : `Son prix disparaît de ${plural(priced, 'parfum')}.`} Vos ventes passées ne changent pas.</p>
+          </DeleteDialog>
+        )}
       </SheetContent>
     </Sheet>
   )

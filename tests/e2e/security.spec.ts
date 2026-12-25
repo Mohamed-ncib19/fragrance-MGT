@@ -82,7 +82,7 @@ test('a seller cannot reach administration, by the menu or by the bridge', async
   await expect(page.getByRole('heading', { name: 'Bonjour Sami' })).toBeVisible()
   await shot(page, '21-seller-home')
   const menu = page.getByRole('navigation', { name: 'Navigation principale' })
-  await expect(menu.getByRole('link')).toHaveText(['Nouvelle vente', 'Accueil', 'Ventes passées', 'Caisse', 'Parfums', 'Clients', 'Fidélité', /^Mon compte,/])
+  await expect(menu.getByRole('link')).toHaveText(['Nouvelle vente', 'Accueil', 'Ventes passées', 'Caisse', 'Parfums et stock', 'Clients', 'Fidélité', /^Mon compte,/])
 
   await page.evaluate(() => {
     location.hash = '#/utilisateurs'

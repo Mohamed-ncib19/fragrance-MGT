@@ -165,6 +165,8 @@ export const auditLogs = sqliteTable(
 )
 
 // ----------------------------------------------------------------- catalogue
+// What is deleted keeps its row: past sales, stock movements and purchases point
+// at it. It is shown nowhere, and its name can be used again.
 
 export const categories = sqliteTable(
   'categories',
@@ -186,9 +188,10 @@ export const products = sqliteTable(
     loyaltyEligible: bool('loyalty_eligible').notNull(),
     isActive: bool('is_active').notNull(),
     createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull()
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at')
   },
-  (t) => [uniqueIndex('products_code').on(t.code), uniqueIndex('products_name_key').on(t.nameKey)]
+  (t) => [uniqueIndex('products_code').on(t.code).where(sql`${t.deletedAt} is null`), uniqueIndex('products_name_key').on(t.nameKey).where(sql`${t.deletedAt} is null`)]
 )
 
 /** Anything counted. A perfume is one item, in millilitres, whatever the bottle. */
@@ -204,10 +207,11 @@ export const stockItems = sqliteTable(
     productId: integer('product_id').references(() => products.id, { onDelete: 'restrict' }),
     isActive: bool('is_active').notNull(),
     createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull()
+    updatedAt: integer('updated_at').notNull(),
+    deletedAt: integer('deleted_at')
   },
   (t) => [
-    uniqueIndex('stock_items_name_key').on(t.kind, t.nameKey),
+    uniqueIndex('stock_items_name_key').on(t.kind, t.nameKey).where(sql`${t.deletedAt} is null`),
     uniqueIndex('stock_items_product').on(t.productId),
     check('stock_items_kind', sql`${t.kind} in ('perfume', 'concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging')`),
     check('stock_items_unit', sql`${t.unit} in ('ml', 'g', 'piece')`),
@@ -223,10 +227,11 @@ export const bottleSizes = sqliteTable(
     deductBottle: bool('deduct_bottle').notNull(),
     /** Created the first time the size is set to deduct a bottle. */
     bottleItemId: integer('bottle_item_id').references(() => stockItems.id, { onDelete: 'restrict' }),
-    isActive: bool('is_active').notNull()
+    isActive: bool('is_active').notNull(),
+    deletedAt: integer('deleted_at')
   },
   (t) => [
-    uniqueIndex('bottle_sizes_volume').on(t.volumeMilli),
+    uniqueIndex('bottle_sizes_volume').on(t.volumeMilli).where(sql`${t.deletedAt} is null`),
     check('bottle_sizes_positive', sql`${t.volumeMilli} > 0`),
     check('bottle_sizes_bottle', sql`${t.deductBottle} = 0 or ${t.bottleItemId} is not null`)
   ]
@@ -277,9 +282,10 @@ export const suppliers = sqliteTable(
     name: text('name').notNull(),
     nameKey: text('name_key').notNull(),
     phone: text('phone').notNull(),
-    notes: text('notes').notNull()
+    notes: text('notes').notNull(),
+    deletedAt: integer('deleted_at')
   },
-  (t) => [uniqueIndex('suppliers_name_key').on(t.nameKey)]
+  (t) => [uniqueIndex('suppliers_name_key').on(t.nameKey).where(sql`${t.deletedAt} is null`)]
 )
 
 /** One delivery (or opening stock). Its lines are stock movements. */

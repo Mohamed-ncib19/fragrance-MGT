@@ -8,6 +8,7 @@ import type { MovementType } from '@shared/types'
 import { api, call } from '@/lib/api'
 import { useFormat } from '@/lib/format'
 import { MOVEMENT_LABELS } from '@/lib/labels'
+import { stockScreen } from '@/lib/navigation'
 import { useUser } from '@/lib/session'
 import { stockQuery } from '@/lib/shop'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
@@ -20,7 +21,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 export function MovementsPage() {
   const [params, setParams] = useSearchParams()
   const itemId = Number(params.get('article')) || null
-  const seesCosts = useUser().can('finance.view')
+  const { can } = useUser()
+  const seesCosts = can('finance.view')
   const { day, money } = useFormat()
   const items = useQuery(stockQuery)
   const [type, setType] = useState<MovementType | 'all'>('all')
@@ -40,7 +42,7 @@ export function MovementsPage() {
   const entries = movements.data?.pages.flatMap((page) => page.entries)
   return (
     <>
-      <Button variant="ghost" size="sm" className="-mb-3 -ml-2 justify-self-start text-muted-foreground" asChild><Link to="/stock"><ArrowLeft />Stock</Link></Button>
+      <Button variant="ghost" size="sm" className="-mb-3 -ml-2 justify-self-start text-muted-foreground" asChild><Link to={stockScreen(can)}><ArrowLeft />Stock</Link></Button>
       <PageHeader title="Historique du stock" description="Tout ce qui est entré et sorti. Un mouvement ne se modifie pas : une erreur se corrige par un nouveau mouvement." />
       <Panel>
         <div className="flex flex-wrap gap-4 border-b p-4">

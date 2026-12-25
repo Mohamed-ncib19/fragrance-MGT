@@ -206,10 +206,12 @@ export const productSchema = z.object({
 
 export const stockItemSchema = z.object({
   id: id.optional(),
-  kind: z.enum(['concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging']),
+  kind: z.enum(['concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging'], 'Choisissez un type'),
   name: required(80, "Le nom de l'article est obligatoire"),
   unit: z.enum(UNITS),
-  thresholdMilli: threshold
+  thresholdMilli: threshold,
+  /** New articles only, as for a perfume. */
+  initialStockMilli: quantity.nullable().default(null)
 })
 
 export const supplierSchema = z.object({

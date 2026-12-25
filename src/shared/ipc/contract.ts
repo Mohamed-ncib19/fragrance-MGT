@@ -93,11 +93,13 @@ export const contract = {
   'products.list': op<ProductSummary[]>()('products.view', nothing),
   'products.save': op<ProductSummary>()('products.manage', s.productSchema),
   'products.setActive': op<ProductSummary>()('products.manage', s.idSchema.extend({ isActive: z.boolean() })),
+  'products.remove': op<void>()('products.manage', s.idSchema),
   'products.pickImage': op<LogoFile | null>()('products.manage', nothing),
 
   'stock.items': op<StockItem[]>()('stock.view', nothing),
   'stock.saveItem': op<StockItem>()('stock.create', s.stockItemSchema),
   'stock.setItemActive': op<StockItem>()('stock.create', s.idSchema.extend({ isActive: z.boolean() })),
+  'stock.removeItem': op<void>()('stock.create', s.idSchema),
   'stock.receive': op<void>()('stock.create', s.receiveSchema),
   'stock.prepare': op<void>()('stock.create', s.prepareSchema),
   'stock.adjust': op<StockItem>()('stock.adjust', s.adjustSchema),
@@ -105,6 +107,7 @@ export const contract = {
   'stock.movements': op<MovementPage>()('stock.view', s.movementQuerySchema),
   'suppliers.list': op<Supplier[]>()('stock.view', nothing),
   'suppliers.save': op<Supplier>()('stock.create', s.supplierSchema),
+  'suppliers.remove': op<void>()('stock.create', s.idSchema),
 
   'customers.list': op<CustomerSummary[]>()('customers.view', nothing),
   'customers.get': op<CustomerDetail>()('customers.view', s.idSchema),

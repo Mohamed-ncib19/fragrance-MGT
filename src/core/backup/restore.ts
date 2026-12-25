@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { count, eq, max } from 'drizzle-orm'
+import { count, eq, isNull, max } from 'drizzle-orm'
 import { AppError } from '@shared/result'
 import type { BackupPreview } from '@shared/types'
 import type { AppPaths } from '../app/paths'
@@ -90,7 +90,7 @@ function inspect(
     }
     return {
       token: randomUUID(), boutique: settings.name,
-      products: q.select({ n: count() }).from(products).get()?.n ?? 0,
+      products: q.select({ n: count() }).from(products).where(isNull(products.deletedAt)).get()?.n ?? 0,
       customers: q.select({ n: count() }).from(customers).get()?.n ?? 0,
       sales: total?.n ?? 0, lastSaleAt: total?.last ?? null, missingSales
     }

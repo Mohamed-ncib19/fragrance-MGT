@@ -1,3 +1,4 @@
+import packageJson from '../../package.json' with { type: 'json' }
 import { expect, go, login, menu, shot, test } from './launch'
 
 test('the owner manages people, roles, settings and reads the log', async ({ boutique }) => {
@@ -84,7 +85,7 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
     await menu(page).getByRole('link', { name: 'Mon compte' }).click()
     await shot(page, '16-account')
     await go(page, 'Application')
-    await expect(page.getByText('Version 0.2.0')).toBeVisible()
+    await expect(page.getByText(`Version ${packageJson.version}`)).toBeVisible()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
     await go(page, 'Utilisateurs')
     await expect(page.getByRole('heading', { name: 'Utilisateurs' })).toBeVisible()

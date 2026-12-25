@@ -216,8 +216,10 @@ function RefundSheet({ sale, onClose }: { sale: SaleDetail; onClose: () => void 
     return line && line.quantity > 0 ? [{ item, ...line }] : []
   })
   const amount = chosen.reduce((sum, { item, quantity }) => sum + refundAmount(item, item.returned, quantity), 0)
+  // A deleted perfume has no stock to go back to.
+  const canRestock = (id: number): boolean => returnable.some((item) => item.id === id && item.canRestock)
   const set = (id: number, change: Partial<{ quantity: number; restock: boolean }>): void =>
-    setChoice((all) => ({ ...all, [id]: { quantity: 0, restock: true, ...all[id], ...change } }))
+    setChoice((all) => ({ ...all, [id]: { quantity: 0, restock: canRestock(id), ...all[id], ...change } }))
   // The free bottle stays with the customer: the boutique decides knowingly.
   const usedForReward = chosen.some(({ item, quantity }) => quantity > item.quantity - item.returned - item.usedForReward)
 
@@ -250,13 +252,13 @@ function RefundSheet({ sale, onClose }: { sale: SaleDetail; onClose: () => void 
     >
       <Button
         type="button" variant="outline" size="sm" className="justify-self-start"
-        onClick={() => setChoice(Object.fromEntries(returnable.map((i) => [i.id, { quantity: i.quantity - i.returned, restock: true }])))}
+        onClick={() => setChoice(Object.fromEntries(returnable.map((i) => [i.id, { quantity: i.quantity - i.returned, restock: i.canRestock }])))}
       >
         Tout retourner
       </Button>
       <ul className="divide-y rounded-lg border">
         {returnable.map((item) => {
-          const line = choice[item.id] ?? { quantity: 0, restock: true }
+          const line = choice[item.id] ?? { quantity: 0, restock: item.canRestock }
           const label = `${item.productName} ${volume(item.volumeMilli)}`
           return (
             <li key={item.id} className="grid gap-3 p-4">
@@ -276,8 +278,8 @@ function RefundSheet({ sale, onClose }: { sale: SaleDetail; onClose: () => void 
               </div>
               {line.quantity > 0 && (
                 <Label className="font-normal">
-                  <Switch checked={line.restock} onCheckedChange={(restock) => set(item.id, { restock })} aria-label={`Remettre en stock, ${label}`} />
-                  {line.restock ? 'Remis en stock' : 'Compté comme perte, le stock ne change pas'}
+                  <Switch checked={line.restock} disabled={!item.canRestock} onCheckedChange={(restock) => set(item.id, { restock })} aria-label={`Remettre en stock, ${label}`} />
+                  {line.restock ? 'Remis en stock' : item.canRestock ? 'Compté comme perte, le stock ne change pas' : 'Compté comme perte : ce parfum a été supprimé'}
                 </Label>
               )}
             </li>

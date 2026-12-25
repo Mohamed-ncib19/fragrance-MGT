@@ -2,6 +2,28 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.3.0] — 2026-12-26
+
+### Added
+- Deletion of perfumes, bottle sizes, supplies and suppliers. What is left in stock goes
+  out by a recorded movement; past sales, receipts, figures and purchases stay.
+- A missing bottle size can be added from the form of a perfume.
+- Starting quantity in the form of a new supply.
+
+### Changed
+- Perfumes and their stock share one screen. Ingredients, empty bottles and packaging
+  have their own, *Fournitures*, which can stay empty.
+- One small window adds, removes or corrects a quantity and shows the result before
+  saving. It replaces three forms.
+- Costs are folded away in the form of a perfume.
+
+### Removed
+- Entry of several articles in one delivery: each article is added on its own line.
+
+### Fixed
+- The home page and the settings scrolled the whole window down to an empty area,
+  taking the menu away.
+
 ## [0.2.0] — 2026-12-26
 
 ### Added

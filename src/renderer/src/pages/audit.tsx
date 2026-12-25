@@ -124,7 +124,7 @@ const FIELD_LABELS: Record<string, string> = {
   receiptFooter: 'Bas du reçu', autoBackup: 'Sauvegarde automatique', lowStockDefault: 'Alerte de stock bas',
   discountMaxPercent: 'Remise maximum (%)', discountScope: 'Remises possibles', refundMaxDays: 'Délai de remboursement (jours)',
   code: 'Code', marque: 'Marque', categorie: 'Catégorie', description: 'Description', image: 'Photo', fidelite: 'Compte pour la fidélité',
-  seuil: 'Alerte de stock bas', prix: 'Prix', volume: 'Volume', retire_flacon: 'Retire un flacon vide', articles: 'Articles', date: 'Date',
+  seuil: 'Alerte de stock bas', prix: 'Prix', volume: 'Volume', retire_flacon: 'Retire un flacon vide', stock_retire: 'Stock retiré', articles: 'Articles', date: 'Date',
   obtenu: 'Parfum obtenu', utilise: 'Ingrédients utilisés', quantite: 'Quantité', raison: 'Raison', unite: 'Unité', notes: 'Notes', note: 'Note',
   total: 'Total', remise: 'Remise', offerts: 'Parfums offerts', montant: 'Montant rendu', achats: 'Parfums à acheter',
   differents: 'Tous différents', volume_min: 'Volume minimum', remises_comptees: 'Compte les articles remisés', validite: 'Validité (jours)',

@@ -57,8 +57,9 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
     await expect(value(page, 'Bénéfice net')).toContainText('Il manque des coûts')
     await shot(page, '42-finance-uncosted')
     await page.getByRole('link', { name: 'Indiquer les coûts' }).click()
-    await expect(page.getByRole('row', { name: /Musk Velvet/ })).toContainText('sans coût')
-    await page.getByRole('button', { name: 'Modifier Musk Velvet' }).click()
+    await expect(page.getByRole('row', { name: /Musk Velvet/ })).toContainText(nbsp('45,000_DT'))
+    // Straight to the costs, already unfolded.
+    await page.getByRole('button', { name: 'Indiquer le coût de Musk Velvet' }).click()
     await page.getByLabel(nbsp('Coût 30_ml')).fill('12')
     // 45 / 1,19 - 12
     await expect(page.getByRole('dialog')).toContainText(nbsp('25,815_DT'))
@@ -70,8 +71,9 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
   })
 
   await test.step('a declared cost changes from a date, and is never blanked', async () => {
-    await go(page, 'Parfums')
+    await go(page, 'Parfums et stock')
     await page.getByRole('button', { name: 'Modifier Musk Velvet' }).click()
+    await page.getByRole('button', { name: /Ce que chaque flacon vous coûte/ }).click()
     await expect(page.getByLabel('Nouveaux coûts à partir du')).toHaveCount(0)
     await page.getByLabel(nbsp('Coût 30_ml')).fill('')
     await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click()

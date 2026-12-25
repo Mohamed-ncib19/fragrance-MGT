@@ -26,7 +26,7 @@ export function EditSheet({
           <SheetDescription>{description}</SheetDescription>
         </SheetHeader>
         <form noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="grid flex-1 content-start gap-5 overflow-y-auto p-6">{children}</div>
+          <div className="relative grid flex-1 content-start gap-5 overflow-y-auto p-6">{children}</div>
           <div className="grid gap-3 border-t p-4 px-6">
             <FormError message={error} />
             <div className="flex justify-end gap-2">

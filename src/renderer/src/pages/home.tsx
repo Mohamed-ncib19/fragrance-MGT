@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Banknote, Boxes, Check, Contact, ReceiptText, type LucideIcon } from 'lucide-react'
+import { Banknote, Boxes, Check, Contact, ReceiptText, SprayCan, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Link } from 'react-router-dom'
 import type { PermissionKey } from '@shared/permissions'
 import { formatQuantity } from '@shared/quantity'
+import { stockScreen } from '@/lib/navigation'
 import { backupsQuery, settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, rulesQuery, stockQuery } from '@/lib/shop'
 import { EmptyState, PageHeader, Panel } from '@/components/feedback'
@@ -16,7 +17,8 @@ import { rolesQuery } from './users'
 const SHORTCUTS: { to: string; label: string; text: string; icon: LucideIcon; permission: PermissionKey }[] = [
   { to: '/ventes', label: 'Ventes passées', text: 'Retrouver une vente et son reçu', icon: ReceiptText, permission: 'sales.view' },
   { to: '/caisse', label: 'Caisse', text: 'Ouvrir le matin, compter le soir', icon: Banknote, permission: 'cash.manage' },
-  { to: '/stock', label: 'Stock', text: 'Quantités, entrées et préparations', icon: Boxes, permission: 'stock.view' },
+  { to: '/parfums', label: 'Parfums et stock', text: 'Prix et quantités qui restent', icon: SprayCan, permission: 'products.view' },
+  { to: '/stock', label: 'Fournitures', text: 'Ingrédients, flacons et emballages', icon: Boxes, permission: 'stock.view' },
   { to: '/clients', label: 'Clients', text: 'Achats et parfums offerts', icon: Contact, permission: 'customers.view' }
 ]
 
@@ -79,7 +81,7 @@ export function HomePage() {
     },
     user.can('stock.create') && user.can('stock.view') && {
       title: 'Mettre du stock', text: 'Un parfum sans stock ne peut pas être vendu.',
-      to: '/stock?ajouter', action: 'Ajouter du stock', done: !!stock.data?.some((i) => i.kind === 'perfume' && i.quantityMilli > 0)
+      to: `/parfums?stock=${products.data?.find((p) => p.isActive)?.id ?? ''}`, action: 'Ajouter du stock', done: !!stock.data?.some((i) => i.kind === 'perfume' && i.quantityMilli > 0)
     },
     user.can('settings.manage') && {
       title: 'Compléter les coordonnées', text: 'Le téléphone et l\'adresse de la boutique, repris sur vos reçus.',
@@ -154,7 +156,7 @@ export function HomePage() {
               </li>
             ))}
           </ul>
-          {alerts.length > 8 && <p className="border-t px-5 py-3 text-sm"><Link to="/stock" className="underline underline-offset-4">Voir les {alerts.length} articles</Link></p>}
+          {alerts.length > 8 && <p className="border-t px-5 py-3 text-sm"><Link to={stockScreen(user.can)} className="underline underline-offset-4">Voir les {alerts.length} articles</Link></p>}
         </Panel>
       )}
       {!seesDashboard && shortcuts.length === 0 && essentials.length + later.length === 0 && !user.can('sales.create') && (

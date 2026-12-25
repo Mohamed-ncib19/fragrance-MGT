@@ -127,9 +127,16 @@ describe('database protections', () => {
     db.sqlite.exec(`
       insert into roles (id, name, name_key, description, is_system, grants_all, created_at, updated_at) values (1, 'Administrateur', 'administrateur', '', 1, 1, 0, 0);
       insert into users (id, full_name, username, password_hash, role_id, is_owner, is_active, must_change_password, created_at, updated_at)
-        values (1, 'Amira Démo', 'amira', 'x', 1, 1, 1, 0, 0, 0);`)
+        values (1, 'Amira Démo', 'amira', 'x', 1, 1, 1, 0, 0, 0);
+      insert into products (id, code, name, name_key, brand, description, loyalty_eligible, is_active, created_at, updated_at) values (1, 'P001', 'Musk Velvet', 'musk velvet', '', '', 1, 1, 0, 0);
+      insert into suppliers (id, name, name_key, phone, notes) values (1, 'Essences Démo', 'essences demo', '', '');`)
     migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
     expect(fs.readdirSync(paths.backups)).toHaveLength(1)
+    // Nothing is deleted by the update, and a name is still used only once.
+    for (const [table, n] of [['products', 1], ['suppliers', 1], ['bottle_sizes', 3]] as const) {
+      expect(db.sqlite.prepare(`select count(*) as n from ${table} where deleted_at is null`).get()).toEqual({ n })
+    }
+    expect(() => db.sqlite.exec("insert into suppliers (name, name_key, phone, notes) values ('x', 'essences demo', '', '')")).toThrow(/UNIQUE/)
     expect(db.sqlite.prepare('select username, password_hash, guide_seen_at from users').all()).toEqual([{ username: 'amira', password_hash: 'x', guide_seen_at: null }])
     db.close()
   })

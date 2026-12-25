@@ -23,8 +23,8 @@ export const NAVIGATION: { label: string; items: (NavItem & { icon: LucideIcon }
   {
     label: 'Produits',
     items: [
-      { to: '/parfums', label: 'Parfums', icon: SprayCan, permission: 'products.view' },
-      { to: '/stock', label: 'Stock', icon: Boxes, permission: 'stock.view' }
+      { to: '/parfums', label: 'Parfums et stock', icon: SprayCan, permission: 'products.view' },
+      { to: '/stock', label: 'Fournitures', icon: Boxes, permission: 'stock.view' }
     ]
   },
   {
@@ -55,3 +55,6 @@ export const SETTINGS: NavItem[] = [
 
 export const allowed = <T extends NavItem>(items: T[], can: (permission: PermissionKey) => boolean): T[] =>
   items.filter((item) => !item.permission || [item.permission].flat().some(can))
+
+/** Where the quantities of the perfumes are, for this person. */
+export const stockScreen = (can: (permission: PermissionKey) => boolean): string => (can('products.view') ? '/parfums' : '/stock')

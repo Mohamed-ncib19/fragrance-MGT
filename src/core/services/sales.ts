@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lt, lte, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, inArray, isNull, lt, lte, sql, type SQL } from 'drizzle-orm'
 import { businessDate, localDayRange } from '@shared/dates'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { countRewards } from '@shared/loyalty'
@@ -231,9 +231,11 @@ export function salesService({ db, now }: ServiceContext) {
         id: saleItems.id, productId: saleItems.productId, productName: saleItems.productName, volumeMilli: saleItems.volumeMilli,
         unitPrice: saleItems.unitPrice, quantity: saleItems.quantity, gross: saleItems.gross, discount: saleItems.discount,
         net: saleItems.net, isReward: saleItems.isReward,
-        returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l where l.sale_item_id = sale_items.id)`
+        returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l where l.sale_item_id = sale_items.id)`,
+        canRestock: sql`${products.deletedAt} is null`.mapWith(Boolean)
       })
       .from(saleItems)
+      .innerJoin(products, eq(products.id, saleItems.productId))
       .where(eq(saleItems.saleId, id))
       .orderBy(saleItems.id)
       .all()
@@ -421,6 +423,9 @@ export function salesService({ db, now }: ServiceContext) {
           if (line.quantity > left) {
             throw new AppError('CONFLICT', `${item.productName} : ${left} flacon(s) au plus peuvent être retournés.`)
           }
+          if (line.restock && !item.canRestock) {
+            throw new AppError('INVALID_STATE', `${item.productName} a été supprimé : ce qui revient ne peut plus être remis en stock.`)
+          }
           const { bottleItemId, vat } = stored.get(item.id)!
           return {
             ...line, item, bottleItemId, amount: refundAmount(item, item.returned, line.quantity),
@@ -446,7 +451,11 @@ export function salesService({ db, now }: ServiceContext) {
             const back = { type: 'sale_return' as const, reason: `Retour ${sale.number} : ${input.reason}`, refundId, ...when }
             const perfume = tx.select({ id: stockItems.id }).from(stockItems).where(eq(stockItems.productId, line.item.productId)).get()!
             move(tx, { ...back, itemId: perfume.id, quantityMilli: line.item.volumeMilli * line.quantity })
-            if (line.bottleItemId !== null) move(tx, { ...back, itemId: line.bottleItemId, quantityMilli: 1000 * line.quantity })
+            // An empty bottle no longer counted has nowhere to go back to.
+            const bottle = line.bottleItemId === null
+              ? undefined
+              : tx.select({ id: stockItems.id }).from(stockItems).where(and(eq(stockItems.id, line.bottleItemId), isNull(stockItems.deletedAt))).get()
+            if (bottle) move(tx, { ...back, itemId: bottle.id, quantityMilli: 1000 * line.quantity })
           }
           if (line.item.isReward) cancelRewards(tx, line.item.id, line.quantity, at)
           else cancelStamps(tx, line.item.id, line.quantity, at)

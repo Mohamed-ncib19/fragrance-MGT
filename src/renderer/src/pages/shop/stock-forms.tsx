@@ -1,22 +1,23 @@
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import type { z } from 'zod'
-import { businessDate } from '@shared/dates'
 import { formatQuantity, type Unit } from '@shared/quantity'
-import { adjustSchema, prepareSchema, receiveSchema, stockItemSchema, supplierSchema, withdrawSchema } from '@shared/schemas'
-import type { StockItem, StockKind, Supplier } from '@shared/types'
-import { api, call, showFieldErrors } from '@/lib/api'
+import { prepareSchema, stockItemSchema, supplierSchema } from '@shared/schemas'
+import type { StockItem, Supplier } from '@shared/types'
+import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
 import { KIND_LABELS, UNIT_LABELS } from '@/lib/labels'
 import { settingsQuery } from '@/lib/session'
-import { newRef, suppliersQuery } from '@/lib/shop'
+import { newRef, refreshShop, suppliersQuery } from '@/lib/shop'
 import { blank, useSave } from '@/lib/use-save'
 import { AmountField } from '@/components/amount-field'
+import { DeleteButton, DeleteDialog } from '@/components/delete-dialog'
 import { EditSheet } from '@/components/edit-sheet'
 import { ListSkeleton, SubmitButton } from '@/components/feedback'
 import { Field, FormError } from '@/components/form'
+import { MoreFields } from '@/components/more-fields'
 import { SelectField } from '@/components/select-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -25,80 +26,12 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 const byName = (a: StockItem, b: StockItem): number => a.name.localeCompare(b.name, 'fr')
 const optionOf = (item: StockItem) => ({ value: String(item.id), label: `${item.name}, ${formatQuantity(item.quantityMilli, item.unit)}` })
 
-type ReceiveForm = z.input<typeof receiveSchema>
-
-export function ReceiveSheet({ items, itemId, onClose }: { items: StockItem[]; itemId?: number; onClose: () => void }) {
-  const suppliers = useQuery(suppliersQuery)
-  const form = useForm<ReceiveForm>({
-    resolver: zodResolver(receiveSchema),
-    defaultValues: {
-      clientRef: newRef(), type: 'purchase', supplierId: null, reference: '', date: businessDate(new Date()),
-      lines: [{ itemId: itemId ?? blank, quantityMilli: blank, costMillimes: null }]
-    }
-  })
-  const lines = useFieldArray({ control: form.control, name: 'lines' })
-  const [type, chosen] = useWatch({ control: form.control, name: ['type', 'lines'] })
-  const { error, setError, mutation } = useSave((values: ReceiveForm) => call(api.stock.receive(values)), 'Stock ajouté', onClose)
-  const options = items.filter((i) => i.isActive).sort(byName).map(optionOf)
-  const unitOf = (index: number): Unit => items.find((i) => i.id === chosen[index]?.itemId)?.unit ?? 'ml'
-  const { errors } = form.formState
-  return (
-    <EditSheet
-      wide title="Ajouter du stock" description="La quantité indiquée s'ajoute à ce que vous avez déjà."
-      error={error} pending={mutation.isPending} submitLabel="Ajouter au stock" onClose={onClose}
-      onSubmit={form.handleSubmit((values) => {
-        setError(null)
-        mutation.mutate(values, { onError: (failure) => setError(showFieldErrors(failure, form.setError, ['date', 'supplierId', 'reference'])) })
-      })}
-    >
-      <div className="grid gap-4">
-        {lines.fields.map((line, index) => (
-          <div key={line.id} role="group" aria-label={`Article ${index + 1}`} className="grid grid-cols-[minmax(0,1fr)_8rem_9rem_2.25rem] items-start gap-3">
-            <SelectField control={form.control} name={`lines.${index}.itemId`} label="Article" numeric options={options} />
-            <AmountField control={form.control} name={`lines.${index}.quantityMilli`} kind={unitOf(index)} label="Quantité" key={`${line.id}-${unitOf(index)}`} />
-            <AmountField control={form.control} name={`lines.${index}.costMillimes`} kind="money" label="Coût total" hint="Facultatif" />
-            <Button
-              type="button" variant="ghost" size="icon" className="mt-5.5 text-destructive" aria-label={`Retirer l'article ${index + 1}`}
-              disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}
-            ><Trash2 /></Button>
-          </div>
-        ))}
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => lines.append({ itemId: blank, quantityMilli: blank, costMillimes: null })}>
-          <Plus />Ajouter un article
-        </Button>
-      </div>
-      <div className="grid gap-5 border-t pt-5 sm:grid-cols-2">
-        <SelectField
-          control={form.control} name="type" label="D'où vient ce stock"
-          options={[{ value: 'purchase', label: 'Un achat' }, { value: 'initial', label: 'Je l\'avais déjà' }]}
-        />
-        <Field label="Date" error={errors.date?.message}>
-          {(props) => <Input {...props} type="date" max={businessDate(new Date())} {...form.register('date')} />}
-        </Field>
-        {type === 'purchase' && (
-          <>
-            {!!suppliers.data?.length && (
-              <SelectField
-                control={form.control} name="supplierId" label="Fournisseur (facultatif)" numeric none="Non précisé"
-                options={suppliers.data.map((s) => ({ value: String(s.id), label: s.name }))}
-              />
-            )}
-            <Field label="Numéro de facture" optional error={errors.reference?.message}>
-              {(props) => <Input {...props} autoComplete="off" {...form.register('reference')} />}
-            </Field>
-          </>
-        )}
-      </div>
-    </EditSheet>
-  )
-}
-
 type PrepareForm = z.input<typeof prepareSchema>
 
-export function PrepareSheet({ items, onClose }: { items: StockItem[]; onClose: () => void }) {
+export function PrepareSheet({ items, productId, onClose }: { items: StockItem[]; productId?: number; onClose: () => void }) {
   const form = useForm<PrepareForm>({
     resolver: zodResolver(prepareSchema),
-    defaultValues: { clientRef: newRef(), productId: blank, producedMilli: blank, note: '', lines: [{ itemId: blank, quantityMilli: blank }] }
+    defaultValues: { clientRef: newRef(), productId: productId ?? blank, producedMilli: blank, note: '', lines: [{ itemId: blank, quantityMilli: blank }] }
   })
   const lines = useFieldArray({ control: form.control, name: 'lines' })
   const chosen = useWatch({ control: form.control, name: 'lines' })
@@ -107,7 +40,7 @@ export function PrepareSheet({ items, onClose }: { items: StockItem[]; onClose: 
   const ingredients = items.filter((i) => ['concentrate', 'alcohol', 'ingredient'].includes(i.kind) && i.isActive).sort(byName)
   const unitOf = (index: number): Unit => items.find((i) => i.id === chosen[index]?.itemId)?.unit ?? 'ml'
   const used = chosen.reduce((sum, l, i) => sum + (unitOf(i) === 'ml' && Number.isFinite(l.quantityMilli) ? (l.quantityMilli ?? 0) : 0), 0)
-  const missing = perfumes.length === 0 ? "Créez d'abord un parfum." : ingredients.length === 0 ? "Ajoutez d'abord vos concentrés et votre alcool dans l'onglet Ingrédients." : null
+  const missing = perfumes.length === 0 ? "Créez d'abord un parfum." : ingredients.length === 0 ? "Ajoutez d'abord vos concentrés et votre alcool dans « Fournitures »." : null
   return (
     <EditSheet
       wide title="Préparer un parfum" description="Notez les quantités réellement utilisées. Elles sortent du stock, et le parfum obtenu y entre."
@@ -149,103 +82,59 @@ export function PrepareSheet({ items, onClose }: { items: StockItem[]; onClose: 
   )
 }
 
-type AdjustForm = z.input<typeof adjustSchema>
-
-export function AdjustSheet({ item, onClose }: { item: StockItem; onClose: () => void }) {
-  const form = useForm<AdjustForm>({
-    resolver: zodResolver(adjustSchema), defaultValues: { itemId: item.id, countedMilli: blank, expectedMilli: item.quantityMilli, reason: '' }
-  })
-  const counted = useWatch({ control: form.control, name: 'countedMilli' })
-  const gap = Number.isFinite(counted) && counted !== null ? counted - item.quantityMilli : null
-  const { error, setError, mutation } = useSave((values: AdjustForm) => call(api.stock.adjust(values)), `Stock de ${item.name} corrigé`, onClose)
-  return (
-    <EditSheet
-      title="Corriger après comptage" description={`${item.name} : ${formatQuantity(item.quantityMilli, item.unit)} selon l'application.`}
-      error={error} pending={mutation.isPending} submitLabel="Enregistrer la correction" onClose={onClose}
-      onSubmit={form.handleSubmit((values) => {
-        setError(null)
-        mutation.mutate(values, { onError: (failure) => setError(showFieldErrors(failure, form.setError, ['countedMilli', 'reason'])) })
-      })}
-    >
-      <AmountField
-        control={form.control} name="countedMilli" kind={item.unit} label="Quantité comptée" autoFocus
-        hint={gap === null ? 'Ce que vous avez réellement devant vous.' : gap === 0 ? 'Aucun écart.' : `Écart de ${gap > 0 ? '+' : ''}${formatQuantity(gap, item.unit)}, enregistré à votre nom.`}
-      />
-      <Field label="Raison" error={form.formState.errors.reason?.message}>
-        {(props) => <Input {...props} autoComplete="off" placeholder="Inventaire, évaporation…" {...form.register('reason')} />}
-      </Field>
-    </EditSheet>
-  )
-}
-
-type WithdrawForm = z.input<typeof withdrawSchema>
-
-export function WithdrawSheet({ item, onClose }: { item: StockItem; onClose: () => void }) {
-  const form = useForm<WithdrawForm>({
-    resolver: zodResolver(withdrawSchema), defaultValues: { clientRef: newRef(), itemId: item.id, quantityMilli: blank, type: 'loss', reason: '' }
-  })
-  const { error, setError, mutation } = useSave((values: WithdrawForm) => call(api.stock.withdraw(values)), 'Sortie de stock enregistrée', onClose)
-  return (
-    <EditSheet
-      title="Perte ou utilisation" description={`${item.name} : ${formatQuantity(item.quantityMilli, item.unit)} en stock.`}
-      error={error} pending={mutation.isPending} submitLabel="Enregistrer la sortie" onClose={onClose}
-      onSubmit={form.handleSubmit((values) => {
-        setError(null)
-        mutation.mutate(values, { onError: (failure) => setError(showFieldErrors(failure, form.setError, ['quantityMilli', 'reason'])) })
-      })}
-    >
-      <SelectField
-        control={form.control} name="type" label="Type de sortie"
-        options={[{ value: 'loss', label: 'Perte (casse, fuite, périmé)' }, { value: 'use', label: 'Utilisation (testeur, emballage, échantillon)' }]}
-      />
-      <AmountField control={form.control} name="quantityMilli" kind={item.unit} label="Quantité sortie" />
-      <Field label="Raison" error={form.formState.errors.reason?.message}>
-        {(props) => <Input {...props} autoComplete="off" {...form.register('reason')} />}
-      </Field>
-    </EditSheet>
-  )
-}
-
 type ItemForm = z.input<typeof stockItemSchema>
+const LIQUIDS = ['concentrate', 'alcohol', 'ingredient']
 
-export function ItemSheet({ kind, item, onClose }: { kind: StockKind; item?: StockItem; onClose: () => void }) {
-  const isIngredient = ['concentrate', 'alcohol', 'ingredient'].includes(kind)
+/** Bottles and packaging are counted one by one; what goes in the blend, as measured. */
+export function ItemSheet({ item, onClose }: { item?: StockItem; onClose: () => void }) {
   const { data: shop } = useQuery(settingsQuery)
   const form = useForm<ItemForm>({
     resolver: zodResolver(stockItemSchema),
     defaultValues: {
-      ...(item && { id: item.id }), kind: kind as ItemForm['kind'], name: item?.name ?? '', unit: item?.unit ?? (isIngredient ? 'ml' : 'piece'),
-      // The general setting counts units: it only suits what is counted in units.
-      thresholdMilli: item ? item.thresholdMilli : isIngredient || !shop ? null : shop.lowStockDefault * 1000
+      ...(item && { id: item.id }), kind: (item?.kind ?? '') as ItemForm['kind'], name: item?.name ?? '', unit: item?.unit ?? 'ml',
+      thresholdMilli: item?.thresholdMilli ?? null, initialStockMilli: null
     }
   })
-  const unit = useWatch({ control: form.control, name: 'unit' })
-  const { error, setError, mutation } = useSave((values: ItemForm) => call(api.stock.saveItem(values)), item ? 'Article enregistré' : 'Article ajouté', onClose)
+  const [kind, chosenUnit] = useWatch({ control: form.control, name: ['kind', 'unit'] })
+  const isMeasured = !kind || LIQUIDS.includes(kind)
+  const unit: Unit = isMeasured ? chosenUnit : 'piece'
+  const { errors } = form.formState
+  const usual = !item && !isMeasured && shop ? shop.lowStockDefault : null
+  const { error, setError, mutation } = useSave(
+    (values: ItemForm) => call(api.stock.saveItem({
+      ...values, unit, thresholdMilli: values.thresholdMilli ?? (usual === null ? null : usual * 1000)
+    })),
+    item ? 'Article enregistré' : ({ name }) => `${name} ajouté`, onClose
+  )
   return (
     <EditSheet
-      title={item?.name ?? 'Nouvel article'} description={item ? KIND_LABELS[item.kind] : "La quantité s'enregistre ensuite, par une entrée de stock."}
+      title={item?.name ?? 'Nouvel article'} description={item ? KIND_LABELS[item.kind] : 'Ce qui vous sert à préparer ou à emballer.'}
       error={error} pending={mutation.isPending} submitLabel={item ? 'Enregistrer' : "Ajouter l'article"} onClose={onClose}
       onSubmit={form.handleSubmit((values) => {
         setError(null)
         mutation.mutate(values, { onError: (failure) => setError(showFieldErrors(failure, form.setError, ['name', 'unit', 'kind', 'thresholdMilli'])) })
       })}
     >
-      <Field label="Nom" error={form.formState.errors.name?.message}>
+      <Field label="Nom" error={errors.name?.message}>
         {(props) => <Input {...props} autoComplete="off" {...form.register('name')} />}
       </Field>
-      {isIngredient && (
-        <>
+      <SelectField
+        control={form.control} name="kind" label="Type"
+        options={(['concentrate', 'alcohol', 'ingredient', 'bottle', 'packaging'] as const).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
+      />
+      {!item && <AmountField key={unit} control={form.control} name="initialStockMilli" kind={unit} label="Quantité en stock" optional hint="Ce que vous avez aujourd'hui." />}
+      <MoreFields label={isMeasured ? 'Unité et alerte' : 'Alerte'} hint="Facultatif." hasError={!!(errors.unit ?? errors.thresholdMilli)}>
+        {isMeasured && (
           <SelectField
-            control={form.control} name="kind" label="Type"
-            options={(['concentrate', 'alcohol', 'ingredient'] as const).map((k) => ({ value: k, label: KIND_LABELS[k] }))}
-          />
-          <SelectField
-            control={form.control} name="unit" label="Unité" {...(item && { hint: "Ne peut plus changer après le premier mouvement." })}
+            control={form.control} name="unit" label="Unité" {...(item && { hint: 'Ne peut plus changer après le premier mouvement.' })}
             options={(['ml', 'g', 'piece'] as const).map((u) => ({ value: u, label: UNIT_LABELS[u] }))}
           />
-        </>
-      )}
-      <AmountField key={unit} control={form.control} name="thresholdMilli" kind={unit} label="Alerte de stock bas" optional hint="Prévenir quand il reste cette quantité ou moins." />
+        )}
+        <AmountField
+          key={unit} control={form.control} name="thresholdMilli" kind={unit} label="Alerte de stock bas" optional
+          hint={usual === null ? 'Prévenir quand il reste cette quantité ou moins.' : `Prévenir quand il en reste ${usual} ou moins, sauf autre choix ici.`}
+        />
+      </MoreFields>
     </EditSheet>
   )
 }
@@ -255,6 +144,8 @@ type SupplierForm = z.input<typeof supplierSchema>
 export function SuppliersSheet({ onClose }: { onClose: () => void }) {
   const suppliers = useQuery(suppliersQuery)
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null)
+  const [removing, setRemoving] = useState<Supplier | null>(null)
+  const remove = useMutation({ mutationFn: ({ id }: Supplier) => call(api.suppliers.remove({ id })), onSuccess: refreshShop })
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="gap-0 data-[side=right]:sm:max-w-lg">
@@ -262,7 +153,8 @@ export function SuppliersSheet({ onClose }: { onClose: () => void }) {
           <SheetTitle className="text-xl font-semibold tracking-tight">Fournisseurs</SheetTitle>
           <SheetDescription>À choisir quand vous ajoutez du stock.</SheetDescription>
         </SheetHeader>
-        <div className="grid flex-1 content-start gap-5 overflow-y-auto p-6">
+        <div className="relative grid flex-1 content-start gap-5 overflow-y-auto p-6">
+          <FormError message={remove.isError ? errorMessage(remove.error) : null} />
           {suppliers.isPending && <ListSkeleton rows={3} />}
           {suppliers.data?.length === 0 && editing === null && <p className="text-muted-foreground">Aucun fournisseur enregistré.</p>}
           {!!suppliers.data?.length && (
@@ -274,6 +166,7 @@ export function SuppliersSheet({ onClose }: { onClose: () => void }) {
                     <p className="truncate text-muted-foreground">{supplier.phone || 'Sans téléphone'}</p>
                   </div>
                   <Button variant="outline" size="sm" aria-label={`Modifier ${supplier.name}`} onClick={() => setEditing(supplier)}>Modifier</Button>
+                  <DeleteButton name={supplier.name} disabled={remove.isPending} onClick={() => setRemoving(supplier)} />
                 </li>
               ))}
             </ul>
@@ -282,6 +175,17 @@ export function SuppliersSheet({ onClose }: { onClose: () => void }) {
             ? <SupplierFields key={editing === 'new' ? 'new' : editing.id} {...(editing !== 'new' && { supplier: editing })} onDone={() => setEditing(null)} />
             : <Button variant="outline" className="justify-self-start" onClick={() => setEditing('new')}><Plus />Nouveau fournisseur</Button>}
         </div>
+        {removing && (
+          <DeleteDialog
+            name={removing.name} onClose={() => setRemoving(null)}
+            onDelete={() => {
+              setEditing(null)
+              remove.mutate(removing)
+            }}
+          >
+            <p>Vos achats passés gardent son nom.</p>
+          </DeleteDialog>
+        )}
       </SheetContent>
     </Sheet>
   )
