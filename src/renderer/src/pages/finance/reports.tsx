@@ -38,7 +38,7 @@ export function ReportsPage() {
         actions={<ExportMenu query={query} />}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Views label="Rapport" value={view} options={VIEWS} onChange={setView} />
+        <div data-guide="report-tabs"><Views label="Rapport" value={view} options={VIEWS} onChange={setView} /></div>
         <div className="flex flex-wrap items-center gap-2">{picker}</div>
       </div>
       {report.isPending && <Panel><ListSkeleton rows={8} /></Panel>}
@@ -64,7 +64,7 @@ function ExportMenu({ query }: { query: PeriodQuery }) {
   })
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button variant="outline" disabled={save.isPending}><Download />{save.isPending ? 'Préparation…' : 'Exporter'}</Button></DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><Button data-guide="report-export" variant="outline" disabled={save.isPending}><Download />{save.isPending ? 'Préparation…' : 'Exporter'}</Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem onSelect={() => save.mutate('pdf')}>PDF, à imprimer ou envoyer</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => save.mutate('xlsx')}>Excel, pour vos calculs</DropdownMenuItem>

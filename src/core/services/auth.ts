@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { AppError } from '@shared/result'
 import { users } from '../db/schema'
@@ -105,6 +105,14 @@ export function authService({ db, now, passwordCost }: ServiceContext) {
           .run()
         recordAudit(tx, { at: now(), actor, action: 'auth.logged_in' })
         return actor
+      })
+    },
+
+    /** Kept with the account: the guide comes back neither after an update nor on another computer. */
+    markGuideSeen(actor: Actor): Actor {
+      return db.write((tx) => {
+        tx.update(users).set({ guideSeenAt: now().getTime() }).where(and(eq(users.id, actor.id), isNull(users.guideSeenAt))).run()
+        return { ...actor, guideSeen: true }
       })
     },
 

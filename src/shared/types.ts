@@ -29,6 +29,8 @@ export interface SessionUser {
   roleName: string
   isOwner: boolean
   mustChangePassword: boolean
+  /** False until the guide has been finished or skipped once. */
+  guideSeen: boolean
   permissions: PermissionKey[]
 }
 

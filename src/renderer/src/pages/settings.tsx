@@ -16,7 +16,7 @@ export function SettingsPage() {
   const settings = useQuery(settingsQuery)
   return (
     <>
-      <PageHeader title="Paramètres" description="Identité de la boutique, reçus, TVA, remises et remboursements." />
+      <PageHeader title="Réglages de la boutique" description="Ce qui figure sur vos reçus, la TVA, et les limites de remise et de remboursement." />
       {settings.isPending && <Panel><ListSkeleton rows={8} /></Panel>}
       {settings.isError && <Panel><ErrorState error={settings.error} onRetry={() => void settings.refetch()} /></Panel>}
       {settings.data && <Form settings={settings.data} />}
@@ -49,7 +49,7 @@ function Form({ settings: { logo, ...values } }: { settings: SettingsView }) {
       })}
     >
       <Panel className="grid gap-5 p-6">
-        <h2 className="text-lg font-semibold">Boutique</h2>
+        <h2 className="text-lg font-semibold">Coordonnées</h2>
         <BoutiqueFields {...fields} setValue={shared.setValue} initialLogo={logo} pickLogo={api.settings.pickLogo} />
       </Panel>
       <Panel className="grid gap-5 p-6">

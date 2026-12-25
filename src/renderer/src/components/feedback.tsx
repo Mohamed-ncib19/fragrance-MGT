@@ -21,9 +21,9 @@ export function PageHeader({ title, description, actions }: { title: string; des
   )
 }
 
-/** Main surface of a screen. */
-export function Panel({ className, children }: { className?: string; children: ReactNode }) {
-  return <section className={cn('rounded-xl border bg-card', className)}>{children}</section>
+/** Main surface of a screen. `guide` names it for the explanations of lib/guide. */
+export function Panel({ className, guide, children }: { className?: string; guide?: string; children: ReactNode }) {
+  return <section data-guide={guide} className={cn('rounded-xl border bg-card', className)}>{children}</section>
 }
 
 export function EmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {

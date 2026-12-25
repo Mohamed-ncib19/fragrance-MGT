@@ -12,7 +12,7 @@ import {
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
-import { move, stockLevels, stockStatus } from './ledger'
+import { move, recordArrival, stockLevels, stockStatus } from './ledger'
 
 export function stockService({ db, now }: ServiceContext) {
   const readItems = (q: Queryable, id?: number): StockItem[] => {
@@ -116,18 +116,13 @@ export function stockService({ db, now }: ServiceContext) {
         const supplier = input.supplierId === null ? null : tx.select().from(suppliers).where(eq(suppliers.id, input.supplierId)).get()
         if (supplier === undefined) throw new AppError('NOT_FOUND', "Ce fournisseur n'existe plus.", { supplierId: 'Choisissez-en un autre' })
         const at = { ...stamp(actor), businessDate: input.date }
-        const { id } = tx
-          .insert(purchases)
-          .values({ clientRef: input.clientRef, supplierId: input.supplierId, reference: input.reference, ...at })
-          .returning({ id: purchases.id })
-          .get()
         const reason = input.type === 'initial' ? 'Stock de départ' : input.reference ? `Achat ${input.reference}` : 'Achat'
         const lines = input.lines.map((line) => {
           const item = readItem(tx, line.itemId)
           assertWhole(item, line.quantityMilli)
-          move(tx, { ...line, ...at, type: input.type, reason, purchaseId: id })
           return `${item.name} : ${formatQuantity(line.quantityMilli, item.unit)}`
         })
+        const id = recordArrival(tx, at, { ...input, reason })
         recordAudit(tx, {
           at: now(), actor, action: 'stock.received', entity: { type: 'purchase', id, label: supplier?.name ?? reason },
           after: { articles: lines.join(', '), date: input.date }

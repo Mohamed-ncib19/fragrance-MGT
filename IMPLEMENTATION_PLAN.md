@@ -74,6 +74,11 @@ restored one. A real power cut was not tried.
 - [x] An older copy finds and downloads the published release
 - [ ] Installation on the boutique's own computer, with its antivirus
 
+### Easier to use — requested after the first trial, 0.2.0
+- [x] Menu grouped by subject, settings behind one entry
+- [x] Guide at the first sign-in, skippable, seen again from *Aide*, explanation of each screen
+- [x] First perfume, price and stock in one form; next step on the home page; actions visible on each line
+
 ## Phase 7 — Final QA
 - [ ] End-to-end scenarios, security review, performance with 5 years of data
 - [ ] Offline, power-cut, failed-update and failed-restore tests

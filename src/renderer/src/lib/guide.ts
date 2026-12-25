@@ -1,0 +1,128 @@
+import type { PermissionKey } from '@shared/permissions'
+import { allowed, SETTINGS } from './navigation'
+
+export interface GuideStep {
+  title: string
+  text: string
+  /** Screen to open first. */
+  at?: string
+  /** `data-guide` of what to point at, first found first. None: the message stands alone. */
+  target?: string[]
+}
+
+interface Person {
+  fullName: string
+  can: (permission: PermissionKey) => boolean
+}
+
+/** Shown at the first sign-in. Only speaks of what this person may do. */
+export function tour({ fullName, can }: Person): GuideStep[] {
+  const steps: (GuideStep | false)[] = [
+    {
+      title: `Bienvenue, ${fullName.split(' ')[0]}`,
+      text: "Une minute pour voir où se trouve l'essentiel. Vous pourrez revoir cette visite quand vous voulez, dans « Aide »."
+    },
+    {
+      at: '/', target: ['menu'], title: 'Tout part de ce menu',
+      text: can('sales.create')
+        ? 'Le bouton doré ouvre une vente. En dessous, ce que vous faites chaque jour, puis le reste, rangé par sujet.'
+        : 'En haut, ce que vous faites chaque jour. En dessous, le reste, rangé par sujet.'
+    },
+    can('products.manage') && {
+      at: '/parfums', target: ['add-perfume'], title: 'Commencez par vos parfums',
+      text: can('stock.create')
+        ? 'Le nom, le prix de chaque volume et la quantité que vous avez : un seul formulaire, et le parfum peut être vendu.'
+        : 'Le nom et le prix de chaque volume. Le parfum peut être vendu dès que son stock est enregistré.'
+    },
+    can('stock.view') && can('stock.create') && {
+      at: '/stock', target: ['stock-actions'], title: 'Quand le stock change',
+      text: "Une livraison arrive : « Ajouter du stock ». Vous mélangez vous-même : « Préparer un parfum ». Les ventes, elles, retirent le stock toutes seules."
+    },
+    can('sales.create') && {
+      at: '/vente', target: ['catalogue'], title: 'Pour vendre, cliquez sur un volume',
+      text: 'Chaque parfum montre ses volumes et leurs prix. Un clic met le flacon dans le panier.'
+    },
+    can('sales.create') && {
+      at: '/vente', target: ['cart'], title: 'Puis encaissez',
+      text: can('customers.view')
+        ? 'Choisissez le client pour faire avancer sa fidélité, puis encaissez. La monnaie à rendre est calculée pour vous.'
+        : 'Vérifiez le panier, puis encaissez. La monnaie à rendre est calculée pour vous.'
+    },
+    can('cash.manage') && {
+      at: '/caisse', target: ['cash'], title: 'La caisse, matin et soir',
+      text: can('finance.view')
+        ? "Le matin, comptez les espèces du tiroir et ouvrez. Le soir, comptez de nouveau : l'écart s'affiche."
+        : 'Le matin, comptez les espèces du tiroir et ouvrez. Le soir, comptez de nouveau et fermez.'
+    },
+    can('finance.view') && {
+      at: '/finances', target: ['finance-result'], title: 'Ce que vous gagnez',
+      text: 'Le bénéfice se calcule à partir de vos ventes, de ce que vos parfums vous coûtent et de vos dépenses.'
+    },
+    allowed(SETTINGS, can).length > 0 && {
+      at: '/', target: ['settings'], title: 'Les réglages, une fois pour toutes',
+      text: 'Les règles de la boutique, les comptes de vos employés et les sauvegardes sont ici.'
+    },
+    {
+      at: '/', target: ['next-step', 'help'], title: 'À vous de jouer',
+      text: can('products.manage')
+        ? "L'accueil indique toujours la prochaine chose à faire. Un doute sur un écran ? « Aide » vous l'explique."
+        : "Un doute sur un écran ? « Aide », dans le menu, vous l'explique."
+    }
+  ]
+  return steps.filter((step) => step !== false)
+}
+
+/** Explanations of one screen, on request. What is not on the screen is left out. */
+const SCREENS: Record<string, GuideStep[]> = {
+  '/': [
+    { target: ['next-step'], title: 'La prochaine étape', text: 'Ce qui manque encore pour vendre. Chaque étape ouvre directement le bon écran.' },
+    { target: ['figures'], title: 'Vos chiffres', text: "Les ventes d'aujourd'hui et de la période choisie en haut à droite, les clients et le stock à surveiller." },
+    { target: ['later'], title: 'Quand vous aurez le temps', text: "Rien d'obligatoire ici : ces réglages rendent l'application plus utile." }
+  ],
+  '/vente': [
+    { target: ['search'], title: 'Trouver un parfum', text: 'Tapez une partie du nom. Vos catégories, si vous en avez, filtrent la liste juste en dessous.' },
+    { target: ['catalogue'], title: 'Choisir un volume', text: 'Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
+    { target: ['customer'], title: 'Le client, si vous le connaissez', text: "Facultatif. Sans client, l'achat ne compte pas pour la fidélité." },
+    { target: ['cart'], title: 'Le panier', text: "Changez les quantités, accordez une remise si vous y avez droit, puis encaissez. Rien n'est enregistré avant." }
+  ],
+  '/ventes': [
+    { target: ['sales-list'], title: 'Toutes les ventes', text: "Cliquez sur un numéro pour revoir la vente, réimprimer son reçu ou la rembourser si vous y avez droit." }
+  ],
+  '/caisse': [
+    { target: ['cash'], title: 'Le tiroir', text: 'Ouvrez la caisse avec les espèces comptées le matin. « Compter et fermer » apparaît en haut dès qu\'elle est ouverte.' },
+    { target: ['cash-history'], title: 'Les comptages passés', text: 'Chaque journée, avec ce qui était attendu, ce qui a été compté et l\'écart.' }
+  ],
+  '/parfums': [
+    { target: ['add-perfume'], title: 'Ajouter un parfum', text: 'Son nom, ses prix et la quantité que vous avez. Le reste est facultatif.' },
+    { target: ['sizes'], title: 'Vos volumes', text: 'Les tailles de flacon que vous vendez : 30, 50, 80 ml ou d\'autres. Elles sont proposées pour tous les parfums.' },
+    { target: ['perfume-row'], title: 'Agir sur un parfum', text: '« Ajouter du stock » quand vous en recevez, « Modifier » pour ses prix. Le menu à trois points le retire de la vente.' }
+  ],
+  '/stock': [
+    { target: ['stock-actions'], title: 'Ce qui entre', text: '« Ajouter du stock » pour une livraison. « Préparer un parfum » quand vous mélangez : les ingrédients sortent, le parfum entre.' },
+    { target: ['stock-kinds'], title: 'Quatre sortes d\'articles', text: 'Les parfums, vos ingrédients, vos flacons vides et vos emballages. Un chiffre signale ce qui manque.' },
+    { target: ['stock-row'], title: 'Corriger une quantité', text: '« Compter » enregistre l\'écart avec ce que vous avez vraiment. Une casse ou un testeur se note dans le menu à trois points.' }
+  ],
+  '/clients': [
+    { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un nom pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }
+  ],
+  '/fidelite': [
+    { target: ['loyalty-rules'], title: 'La règle', text: 'Combien de parfums acheter, et lequel peut être offert. Une règle inactive ne compte rien.' },
+    { target: ['loyalty-members'], title: 'Où en sont vos clients', text: "Ceux qui approchent d'un parfum offert, et ceux qui peuvent le prendre." }
+  ],
+  '/finances': [
+    { target: ['finance-tabs'], title: 'Trois vues', text: 'Le résultat, vos dépenses, et toutes les opérations une par une.' },
+    { target: ['finance-result'], title: 'De la vente au bénéfice', text: "Chaque ligne retire quelque chose de vos ventes. S'il manque un coût, le bénéfice n'est pas affiché plutôt que faux." }
+  ],
+  '/rapports': [
+    { target: ['report-tabs'], title: 'Quatre rapports', text: 'Ventes, parfums, clients et stock, sur la période choisie à droite.' },
+    { target: ['report-export'], title: 'Les emporter', text: 'En Excel pour calculer, en PDF pour imprimer ou envoyer.' }
+  ],
+  '/sauvegardes': [
+    { target: ['backup-place'], title: 'Une copie ailleurs', text: "Choisissez une clé USB ou un autre disque : si cet ordinateur tombe en panne, vos données restent." }
+  ]
+}
+
+const isShown = (name: string): boolean => !!document.querySelector(`[data-guide="${name}"]`)?.getClientRects().length
+
+export const hasGuide = (pathname: string): boolean => pathname in SCREENS
+export const screenGuide = (pathname: string): GuideStep[] => SCREENS[pathname]?.filter((step) => step.target?.some(isShown)) ?? []

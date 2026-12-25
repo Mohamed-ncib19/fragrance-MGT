@@ -12,7 +12,7 @@ export function AboutPage() {
   const info = useQuery({ queryKey: ['app-info'], queryFn: () => call(api.app.info()) })
   return (
     <>
-      <PageHeader title="À propos" />
+      <PageHeader title="Application" description="La version installée, ses mises à jour et l'emplacement de vos données." />
       <Panel>
         {info.isPending && <ListSkeleton rows={2} />}
         {info.isError && <ErrorState error={info.error} onRetry={() => void info.refetch()} />}

@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.2.0] — 2026-12-26
+
+### Added
+- A guide at the first sign-in of each person: it darkens the window, lights the real
+  buttons one after the other and can be skipped. Seen again from *Aide*, which also
+  explains the screen in front. It only speaks of what the person may do.
+- Starting quantity in the form of a new perfume, recorded as a stock movement.
+
+### Changed
+- Menu in four named groups under one button for a new sale. Settings, users, roles,
+  backups, activity log and application are tabs of a single entry, *Réglages*.
+- The home page shows the next step to the first sale, then what can wait.
+- Adding stock, counting and editing are buttons on each line, no longer in a menu.
+- Shorter forms: what is rarely filled is folded away.
+- One notification at a time.
+
 ## [0.1.0] — 2026-12-25
 
 ### Added

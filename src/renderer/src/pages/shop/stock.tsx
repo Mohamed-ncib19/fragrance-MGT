@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { FlaskConical, MoreHorizontal, Plus } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { formatQuantity } from '@shared/quantity'
 import { nameKey } from '@shared/text'
@@ -34,8 +34,13 @@ export function StockPage() {
   const items = useQuery(stockQuery)
   const [tab, setTab] = useState(TABS[0]!)
   const [search, setSearch] = useState('')
-  const [open, setOpen] = useState<Open | null>(null)
-  const close = (): void => setOpen(null)
+  // Opened by the home page straight on the form.
+  const [params, setParams] = useSearchParams()
+  const [open, setOpen] = useState<Open | null>(user.can('stock.create') && params.has('ajouter') ? { kind: 'receive' } : null)
+  const close = (): void => {
+    setOpen(null)
+    if (params.size > 0) setParams({}, { replace: true })
+  }
   const setActive = useMutation({
     mutationFn: (item: StockItem) => call(api.stock.setItemActive({ id: item.id, isActive: !item.isActive })),
     onSuccess: refreshShop,
@@ -50,22 +55,22 @@ export function StockPage() {
   return (
     <>
       <PageHeader
-        title="Stock" description="Chaque quantité vient des mouvements enregistrés : entrées, préparations, ventes et corrections."
+        title="Stock" description="Ce que vous avez en boutique. Les ventes le retirent toutes seules."
         actions={
           <>
-            <Button variant="ghost" asChild><Link to="/stock/mouvements">Mouvements</Link></Button>
+            <Button variant="ghost" asChild><Link to="/stock/mouvements">Historique</Link></Button>
             {canCreate && (
-              <>
+              <div data-guide="stock-actions" className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={() => setOpen({ kind: 'prepare' })}><FlaskConical />Préparer un parfum</Button>
-                <Button onClick={() => setOpen({ kind: 'receive' })}><Plus />Entrée de stock</Button>
-              </>
+                <Button onClick={() => setOpen({ kind: 'receive' })}><Plus />Ajouter du stock</Button>
+              </div>
             )}
           </>
         }
       />
       <Panel>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b p-4">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Type d'article">
+          <div data-guide="stock-kinds" className="flex flex-wrap gap-1.5" role="group" aria-label="Type d'article">
             {TABS.map((t) => (
               <Button key={t.key} size="sm" variant={t === tab ? 'default' : 'outline'} aria-pressed={t === tab} onClick={() => setTab(t)}>
                 {t.label}
@@ -93,9 +98,8 @@ export function StockPage() {
               <TableRow>
                 <TableHead className="pl-5">Article</TableHead>
                 {tab.kinds.length > 1 && <TableHead>Type</TableHead>}
-                <TableHead className="text-right">Quantité</TableHead>
-                <TableHead className="text-right">Seuil d'alerte</TableHead>
-                <TableHead>Statut</TableHead>
+                <TableHead>Quantité</TableHead>
+                <TableHead>Alerte sous</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -104,27 +108,31 @@ export function StockPage() {
                 <TableRow key={item.id}>
                   <TableCell className="py-3 pl-5 font-medium">{item.name}</TableCell>
                   {tab.kinds.length > 1 && <TableCell>{KIND_LABELS[item.kind]}</TableCell>}
-                  <TableCell className="text-right">{formatQuantity(item.quantityMilli, item.unit)}</TableCell>
-                  <TableCell className="text-right text-muted-foreground">{item.thresholdMilli === null ? 'Aucun' : formatQuantity(item.thresholdMilli, item.unit)}</TableCell>
-                  <TableCell>{item.isActive ? <StockBadge status={item.status} /> : <StatusBadge tone="neutral">Inactif</StatusBadge>}</TableCell>
-                  <TableCell className="pr-4 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Actions pour ${item.name}`}><MoreHorizontal /></Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-60">
-                        {canCreate && <DropdownMenuItem onSelect={() => setOpen({ kind: 'receive', itemId: item.id })}>Entrée de stock</DropdownMenuItem>}
-                        {canAdjust && <DropdownMenuItem onSelect={() => setOpen({ kind: 'adjust', item })}>Corriger après comptage</DropdownMenuItem>}
-                        {canAdjust && <DropdownMenuItem onSelect={() => setOpen({ kind: 'withdraw', item })}>Perte ou utilisation</DropdownMenuItem>}
-                        <DropdownMenuItem onSelect={() => navigate(`/stock/mouvements?article=${item.id}`)}>Voir les mouvements</DropdownMenuItem>
-                        {canCreate && item.kind !== 'perfume' && (
-                          <>
-                            <DropdownMenuItem onSelect={() => setOpen({ kind: 'edit', item })}>Modifier</DropdownMenuItem>
-                            <DropdownMenuItem onSelect={() => setActive.mutate(item)}>{item.isActive ? 'Désactiver' : 'Réactiver'}</DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+                  <TableCell>
+                    <span className="inline-block min-w-24">{formatQuantity(item.quantityMilli, item.unit)}</span>
+                    {item.isActive ? <StockBadge status={item.status} /> : <StatusBadge tone="neutral">Inactif</StatusBadge>}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{item.thresholdMilli === null ? '—' : formatQuantity(item.thresholdMilli, item.unit)}</TableCell>
+                  <TableCell className="pr-4">
+                    <div data-guide="stock-row" className="ml-auto flex w-fit items-center gap-1.5">
+                      {canCreate && item.isActive && <Button variant="outline" size="sm" aria-label={`Ajouter du stock, ${item.name}`} onClick={() => setOpen({ kind: 'receive', itemId: item.id })}>Ajouter</Button>}
+                      {canAdjust && <Button variant="outline" size="sm" aria-label={`Compter ${item.name}`} onClick={() => setOpen({ kind: 'adjust', item })}>Compter</Button>}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions pour ${item.name}`}><MoreHorizontal /></Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-60">
+                          {canAdjust && <DropdownMenuItem onSelect={() => setOpen({ kind: 'withdraw', item })}>Perte ou utilisation</DropdownMenuItem>}
+                          <DropdownMenuItem onSelect={() => navigate(`/stock/mouvements?article=${item.id}`)}>Voir l'historique</DropdownMenuItem>
+                          {canCreate && item.kind !== 'perfume' && (
+                            <>
+                              <DropdownMenuItem onSelect={() => setOpen({ kind: 'edit', item })}>Modifier</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => setActive.mutate(item)}>{item.isActive ? 'Désactiver' : 'Réactiver'}</DropdownMenuItem>
+                            </>
+                          )}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}

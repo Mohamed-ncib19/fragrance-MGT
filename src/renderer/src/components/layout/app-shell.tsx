@@ -1,92 +1,61 @@
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import {
-  ArrowDownToLine, Banknote, Boxes, ChartColumn, Contact, DatabaseBackup, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
-  SprayCan, Users, Wallet,
-  type LucideIcon
-} from 'lucide-react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { ScreenBoundary } from '@/components/screen-boundary'
-import type { PermissionKey } from '@shared/permissions'
+import { ArrowDownToLine, CircleHelp, LogOut, Plus, Settings, UserRound, type LucideIcon } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, call } from '@/lib/api'
+import { hasGuide, screenGuide, tour, type GuideStep } from '@/lib/guide'
+import { allowed, NAVIGATION, SETTINGS } from '@/lib/navigation'
+import { appStateQuery, queryClient, sessionQuery, startSession, updateQuery, useUser } from '@/lib/session'
 import { Flame, Logo } from '@/components/brand/logo'
-import { appStateQuery, startSession, updateQuery, useUser } from '@/lib/session'
+import { Guide } from '@/components/guide'
+import { ScreenBoundary } from '@/components/screen-boundary'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
-interface NavItem {
-  to: string
-  label: string
-  icon: LucideIcon
-  /** Any one of these rights is enough. */
-  permission?: PermissionKey | PermissionKey[]
-}
+const line = 'flex h-9 w-full items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold'
+const current = 'bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-gold'
 
-/** Only screens that exist. New modules add their line with their phase. */
-const NAVIGATION: { label: string | null; items: NavItem[] }[] = [
-  {
-    label: null,
-    items: [
-      { to: '/', label: 'Accueil', icon: Home },
-      { to: '/vente', label: 'Vente rapide', icon: ShoppingBag, permission: 'sales.create' },
-      { to: '/ventes', label: 'Ventes', icon: ReceiptText, permission: 'sales.view' },
-      { to: '/parfums', label: 'Parfums', icon: SprayCan, permission: 'products.view' },
-      { to: '/stock', label: 'Stock', icon: Boxes, permission: 'stock.view' },
-      { to: '/clients', label: 'Clients', icon: Contact, permission: 'customers.view' },
-      { to: '/fidelite', label: 'Fidélité', icon: Gift, permission: 'customers.view' },
-      { to: '/caisse', label: 'Caisse', icon: Banknote, permission: ['cash.manage', 'finance.view'] },
-      { to: '/finances', label: 'Finances', icon: Wallet, permission: 'finance.view' },
-      { to: '/rapports', label: 'Rapports', icon: ChartColumn, permission: 'reports.view' }
-    ]
-  },
-  {
-    label: 'Administration',
-    items: [
-      { to: '/utilisateurs', label: 'Utilisateurs', icon: Users, permission: 'users.manage' },
-      { to: '/roles', label: 'Rôles et droits', icon: ShieldCheck, permission: 'users.manage' },
-      { to: '/activite', label: "Journal d'activité", icon: ScrollText, permission: 'audit.view' },
-      { to: '/sauvegardes', label: 'Sauvegardes', icon: DatabaseBackup, permission: 'backups.manage' },
-      { to: '/parametres', label: 'Paramètres', icon: Settings, permission: 'settings.manage' }
-    ]
-  }
-]
-
-/** `compact` shows the icon alone, its name on hover. */
-function SideLink({ to, label, icon: Icon, compact = false }: NavItem & { compact?: boolean }) {
+/** Below 1024px the menu keeps its icons only, their names on hover. */
+function Entry({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
-    <NavLink
-      to={to}
-      end={to === '/'}
-      title={label}
-      className={({ isActive }) =>
-        cn(
-          'relative flex h-8.5 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold',
-          isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-gold'
-        )
-      }
-    >
+    <>
       <Icon className="size-4.5 shrink-0" />
-      <span className={compact ? 'sr-only' : 'truncate max-lg:sr-only'}>{label}</span>
-    </NavLink>
+      <span className="truncate max-lg:sr-only">{label}</span>
+    </>
   )
 }
 
 export function AppShell() {
   const user = useUser()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { data: state } = useQuery(appStateQuery)
   const { data: update } = useQuery({ ...updateQuery(), enabled: user.can('updates.manage') })
+  const [guide, setGuide] = useState<GuideStep[] | null>(() => (user.guideSeen ? null : tour(user)))
   const logout = useMutation({
     mutationFn: () => call(api.auth.logout()),
     onSettled: () => startSession(null)
   })
+  const settings = allowed(SETTINGS, user.can)
+  const inSettings = SETTINGS.some(({ to }) => to === pathname)
+
+  const closeGuide = (): void => {
+    setGuide(null)
+    if (user.guideSeen) return
+    // The first visit ends where work begins, wherever it was left.
+    void navigate('/')
+    // Not written down: the guide simply comes back next time.
+    void call(api.auth.guideSeen()).then((me) => queryClient.setQueryData(sessionQuery.queryKey, (now) => now && me), () => undefined)
+  }
 
   return (
     <div className="flex h-full">
       <nav
         aria-label="Navigation principale"
-        className="flex w-60 shrink-0 flex-col bg-sidebar px-3 pt-5 pb-3 text-sidebar-foreground max-lg:w-17"
+        className="flex w-60 shrink-0 flex-col bg-sidebar px-3 pt-5 pb-3 text-sidebar-foreground max-lg:w-17 max-lg:pt-4"
       >
         {/* The boutique's own logo when it has one, otherwise the Misk wordmark. */}
-        <div className="mb-3 grid justify-items-center" title={state?.boutique?.name}>
+        <div className="mb-4 grid justify-items-center" title={state?.boutique?.name}>
           {state?.boutique?.logo ? (
             <img src={state.boutique.logo} alt={state.boutique.name} className="max-h-24 max-w-full rounded-lg bg-card object-contain p-1.5" />
           ) : (
@@ -96,53 +65,86 @@ export function AppShell() {
             </>
           )}
         </div>
-        <div className="-mx-3 grid min-h-0 flex-1 content-start gap-2 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
-          {NAVIGATION.map((group) => {
-            const items = group.items.filter((item) => !item.permission || [item.permission].flat().some(user.can))
-            if (items.length === 0) return null
-            return (
-              <div key={group.label ?? 'main'} className="grid gap-px">
-                {group.label && <p className="px-3 pb-1 text-xs opacity-65 max-lg:sr-only">{group.label}</p>}
-                {items.map((item) => (
-                  <SideLink key={item.to} {...item} label={item.to === '/' && user.can('dashboard.view') ? 'Tableau de bord' : item.label} />
-                ))}
-              </div>
-            )
-          })}
+        <div data-guide="menu" className="flex min-h-0 flex-1 flex-col">
+          {user.can('sales.create') && (
+            <NavLink
+              to="/vente" title="Nouvelle vente"
+              className={({ isActive }) => cn(
+                'mb-3 flex h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-gold font-semibold text-sidebar outline-none hover:bg-gold/90 focus-visible:ring-2 focus-visible:ring-sidebar-accent-foreground',
+                isActive && 'ring-2 ring-sidebar-accent-foreground'
+              )}
+            >
+              <Plus className="size-5 shrink-0" />
+              <span className="max-lg:sr-only">Nouvelle vente</span>
+            </NavLink>
+          )}
+          <div className="-mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
+            <div className="grid gap-3 max-lg:gap-1.5">
+              {NAVIGATION.map(({ label, items }) => ({ label, items: allowed(items, user.can) })).filter(({ items }) => items.length > 0).map((group) => (
+                <div key={group.label} role="group" aria-label={group.label} className="grid gap-px max-lg:border-t max-lg:border-sidebar-border max-lg:pt-1.5 max-lg:first:border-0 max-lg:first:pt-0">
+                  <p aria-hidden="true" className="px-3 pb-0.5 text-xs text-sidebar-foreground/65 max-lg:hidden">{group.label}</p>
+                  {group.items.map(({ to, label, icon }) => (
+                    <NavLink key={to} to={to} end={to === '/'} title={label} className={({ isActive }) => cn(line, 'h-8.5 max-lg:h-8', isActive && current)}>
+                      <Entry icon={icon} label={label} />
+                    </NavLink>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-        <div className="grid gap-1 border-t border-sidebar-border pt-3">
+        <div className="mt-2 grid gap-px border-t border-sidebar-border pt-2">
           {update?.status === 'ready' && pathname !== '/a-propos' && (
             <Link
               to="/a-propos"
               title={`Version ${update.available?.version} prête à installer`}
-              className="mb-2 flex h-9 items-center gap-3 rounded-lg bg-gold px-3 text-sm font-medium text-sidebar outline-none hover:bg-gold/90 focus-visible:ring-2 focus-visible:ring-sidebar-accent-foreground"
+              className={cn(line, 'mb-1 border border-gold/60 font-medium text-gold')}
             >
-              <ArrowDownToLine className="size-4.5 shrink-0" />
-              <span className="truncate max-lg:sr-only">Mise à jour prête</span>
+              <Entry icon={ArrowDownToLine} label="Mise à jour prête" />
             </Link>
           )}
-          <div className="flex items-center gap-1 max-lg:flex-col">
-            <div className="min-w-0 flex-1 pl-3 max-lg:sr-only">
-              <p className="truncate text-sm font-medium text-sidebar-accent-foreground" title={user.fullName}>{user.fullName}</p>
-              <p className="truncate text-xs opacity-75">{user.isOwner ? 'Propriétaire' : user.roleName}</p>
-            </div>
-            <SideLink to="/compte" label="Mon compte" icon={KeyRound} compact />
-            <SideLink to="/a-propos" label="À propos" icon={Info} compact />
-          </div>
-          <button
-            type="button"
-            title="Se déconnecter"
-            onClick={() => logout.mutate()}
-            className="flex h-9 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            <LogOut className="size-4.5 shrink-0" />
-            <span className="max-lg:sr-only">Se déconnecter</span>
+          {settings[0] && (
+            <Link to={settings[0].to} data-guide="settings" title="Réglages" aria-current={inSettings ? 'page' : undefined} className={cn(line, inSettings && current)}>
+              <Entry icon={Settings} label="Réglages" />
+            </Link>
+          )}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger data-guide="help" title="Aide" className={cn(line, 'data-[state=open]:bg-sidebar-accent')}>
+              <Entry icon={CircleHelp} label="Aide" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="right" align="end" sideOffset={10} className="w-60">
+              {hasGuide(pathname) && (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    const steps = screenGuide(pathname)
+                    if (steps.length > 0) setGuide(steps)
+                  }}
+                >
+                  Expliquer cet écran
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => setGuide(tour(user))}>Visite de l'application</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => void navigate('/a-propos')}>À propos de l'application</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <NavLink to="/compte" title={`Mon compte, ${user.fullName}`} className={({ isActive }) => cn(line, 'h-12 max-lg:h-9', isActive && current)}>
+            <UserRound className="size-4.5 shrink-0" />
+            <span className="sr-only">Mon compte,</span>
+            <span className="min-w-0 max-lg:sr-only">
+              <span className="block truncate font-medium text-sidebar-accent-foreground">{user.fullName}</span>
+              <span className="block truncate text-xs font-normal opacity-75">{user.isOwner ? 'Propriétaire' : user.roleName}</span>
+            </span>
+          </NavLink>
+          <button type="button" title="Se déconnecter" onClick={() => logout.mutate()} className={line}>
+            <Entry icon={LogOut} label="Se déconnecter" />
           </button>
         </div>
       </nav>
       <main className="min-w-0 flex-1 overflow-y-auto">
         <ScreenBoundary key={pathname}><Outlet /></ScreenBoundary>
       </main>
+      {guide && <Guide steps={guide} onClose={closeGuide} />}
     </div>
   )
 }
@@ -153,3 +155,28 @@ export const PageFrame = () => (
     <Outlet />
   </div>
 )
+
+/** One tab per subject, above the screens that are set once and rarely changed. */
+export function SettingsFrame() {
+  const tabs = allowed(SETTINGS, useUser().can)
+  return (
+    <>
+      {tabs.length > 1 && (
+        <nav aria-label="Réglages" className="-mt-2 flex flex-wrap gap-x-6 border-b">
+          {tabs.map(({ to, label }) => (
+            <NavLink
+              key={to} to={to}
+              className={({ isActive }) => cn(
+                '-mb-px border-b-2 border-transparent py-2.5 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring',
+                isActive && 'border-gold font-medium text-foreground'
+              )}
+            >
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+      )}
+      <Outlet />
+    </>
+  )
+}

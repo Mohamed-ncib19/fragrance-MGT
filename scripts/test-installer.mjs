@@ -71,6 +71,9 @@ async function open(options = {}) {
     await app.page.getByLabel("Nom d'utilisateur").fill(OWNER.username)
     await app.page.getByLabel('Mot de passe', { exact: true }).fill(OWNER.password)
     await app.page.getByRole('button', { name: 'Se connecter' }).click()
+    // From 0.2.0, the first sign-in opens a guide over the screen. Versions before do not know it.
+    const me = await until('the session is open', 30, () => ask(app.page, 'auth', 'me'))
+    if (me.guideSeen === false) await app.page.getByRole('button', { name: 'Passer la visite' }).click()
     await app.page.getByRole('heading', { name: /^Bonjour/ }).waitFor()
   }
   return app

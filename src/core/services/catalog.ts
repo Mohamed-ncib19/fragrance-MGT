@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import { and, eq, ne, sql } from 'drizzle-orm'
+import { businessDate } from '@shared/dates'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { formatMoney } from '@shared/money'
 import { formatQuantity } from '@shared/quantity'
@@ -11,7 +13,7 @@ import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
 import { declareCosts, type DeclaredCost } from './costs'
-import { stockLevels, stockStatus } from './ledger'
+import { recordArrival, stockLevels, stockStatus } from './ledger'
 import { readSettings } from './settings'
 
 /** Perfumes, bottle sizes and prices. Costs only for those allowed to see them. */
@@ -177,6 +179,11 @@ export function catalogService({ db, now }: ServiceContext) {
 
     saveProduct(actor: Actor, input: ParsedInputOf<'products.save'>): ProductSummary {
       requirePermission(actor, 'products.manage')
+      const startsWith = input.initialStockMilli
+      if (startsWith !== null) {
+        requirePermission(actor, 'stock.create')
+        if (input.id !== undefined) throw new AppError('INVALID_STATE', 'Le stock de ce parfum change par une entrée ou un comptage.')
+      }
       return db.write((tx) => {
         const before = input.id === undefined ? null : oneProduct(tx, actor, input.id)
         const except = before?.id ?? 0
@@ -213,12 +220,26 @@ export function catalogService({ db, now }: ServiceContext) {
             .run()
         } else {
           id = tx.insert(products).values({ ...values, isActive: true, createdAt: at }).returning({ id: products.id }).get().id
-          tx.insert(stockItems)
+          const item = tx
+            .insert(stockItems)
             .values({
               kind: 'perfume', name: input.name, nameKey: key, unit: 'ml', thresholdMilli: input.thresholdMilli,
               productId: id, isActive: true, createdAt: at, updatedAt: at
             })
-            .run()
+            .returning({ id: stockItems.id })
+            .get()
+          if (startsWith !== null) {
+            const today = businessDate(now())
+            const reason = 'Stock de départ'
+            const document = recordArrival(tx, { at, businessDate: today, userId: actor.id }, {
+              clientRef: randomUUID(), type: 'initial', supplierId: null, reference: '', reason,
+              lines: [{ itemId: item.id, quantityMilli: startsWith, costMillimes: null }]
+            })
+            recordAudit(tx, {
+              at: now(), actor, action: 'stock.received', entity: { type: 'purchase', id: document, label: reason },
+              after: { articles: `${input.name} : ${formatQuantity(startsWith, 'ml')}`, date: today }
+            })
+          }
         }
 
         const known = new Map(tx.select().from(bottleSizes).all().map((s) => [s.id, s.volumeMilli]))

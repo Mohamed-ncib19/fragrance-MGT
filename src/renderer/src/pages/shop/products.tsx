@@ -2,8 +2,9 @@ import { useId, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { MoreHorizontal, Plus, Trash2 } from 'lucide-react'
+import { MoreHorizontal, PackagePlus, Plus, Trash2 } from 'lucide-react'
 import { useForm } from 'react-hook-form'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { businessDate } from '@shared/dates'
@@ -14,11 +15,12 @@ import type { BottleSize, ProductSummary } from '@shared/types'
 import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
 import { imageUrl, useFormat, volume } from '@/lib/format'
 import { settingsQuery, useUser } from '@/lib/session'
-import { productsQuery, refreshShop, sizesQuery } from '@/lib/shop'
+import { productsQuery, refreshShop, sizesQuery, stockQuery } from '@/lib/shop'
 import { AmountField, AmountInput } from '@/components/amount-field'
 import { EditSheet } from '@/components/edit-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge, SubmitButton } from '@/components/feedback'
 import { Field, FormError } from '@/components/form'
+import { MoreFields } from '@/components/more-fields'
 import { PerfumeImage, SearchInput, StockBadge } from '@/components/shop'
 import { ToggleField } from '@/components/toggle-field'
 import { Button } from '@/components/ui/button'
@@ -28,6 +30,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { ReceiveSheet } from './stock-forms'
 
 export function ProductsPage() {
   const user = useUser()
@@ -36,7 +39,12 @@ export function ProductsPage() {
   const { money } = useFormat()
   const products = useQuery(productsQuery)
   const [search, setSearch] = useState('')
-  const [editing, setEditing] = useState<ProductSummary | 'new' | null>(null)
+  // The home page and the point of sale open the form directly.
+  const [params, setParams] = useSearchParams()
+  const [editing, setEditing] = useState<ProductSummary | 'new' | null>(canManage && params.has('nouveau') ? 'new' : null)
+  const canReceive = user.can('stock.view') && user.can('stock.create')
+  const stock = useQuery({ ...stockQuery, enabled: canReceive })
+  const [receiving, setReceiving] = useState<number | null>(null)
   const [sizes, setSizes] = useState(false)
   const setActive = useMutation({
     mutationFn: (product: ProductSummary) => call(api.products.setActive({ id: product.id, isActive: !product.isActive })),
@@ -48,11 +56,17 @@ export function ProductsPage() {
   })
   const shown = products.data?.filter((p) => nameKey(`${p.name} ${p.code} ${p.brand} ${p.category}`).includes(nameKey(search)))
   const add = canManage && <Button onClick={() => setEditing('new')}><Plus />Ajouter un parfum</Button>
+  const itemOf = (product: ProductSummary) => stock.data?.find((item) => item.productId === product.id)
   return (
     <>
       <PageHeader
-        title="Parfums" description="Chaque parfum a un stock en millilitres, vendu dans les volumes de votre choix."
-        actions={canManage && <><Button variant="outline" onClick={() => setSizes(true)}>Volumes des flacons</Button>{add}</>}
+        title="Parfums" description="Ce que vous vendez : le prix de chaque volume et la quantité qui reste."
+        actions={canManage && (
+          <>
+            <Button data-guide="sizes" variant="outline" onClick={() => setSizes(true)}>Volumes des flacons</Button>
+            <span data-guide="add-perfume">{add}</span>
+          </>
+        )}
       />
       <Panel>
         <div className="border-b p-4">
@@ -61,7 +75,7 @@ export function ProductsPage() {
         {products.isPending && <ListSkeleton rows={8} />}
         {products.isError && <ErrorState error={products.error} onRetry={() => void products.refetch()} />}
         {products.data?.length === 0 && (
-          <EmptyState title="Aucun parfum" description="Ajoutez vos parfums avec leurs prix par volume, puis enregistrez leur stock." action={add} />
+          <EmptyState title="Aucun parfum" description={canManage ? 'Un nom, un prix, la quantité que vous avez : votre premier parfum est prêt à vendre.' : 'Les parfums de la boutique apparaîtront ici.'} action={add} />
         )}
         {!!products.data?.length && shown?.length === 0 && <EmptyState title="Aucun parfum trouvé" description="Essayez une partie du nom, le code ou la marque." />}
         {shown && shown.length > 0 && (
@@ -69,11 +83,8 @@ export function ProductsPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Parfum</TableHead>
-                <TableHead>Marque</TableHead>
-                <TableHead>Catégorie</TableHead>
                 <TableHead>Prix par volume</TableHead>
-                <TableHead className="text-right">Stock</TableHead>
-                <TableHead>Statut</TableHead>
+                <TableHead>Stock</TableHead>
                 <TableHead><span className="sr-only">Actions</span></TableHead>
               </TableRow>
             </TableHeader>
@@ -83,30 +94,35 @@ export function ProductsPage() {
                   <TableCell className="py-2.5 pl-5">
                     <div className="flex items-center gap-3">
                       <PerfumeImage imageId={product.imageId} />
-                      <div><p className="font-medium">{product.name}</p><p className="text-muted-foreground">{product.code}</p></div>
+                      <div><p className="font-medium">{product.name}</p><p className="text-muted-foreground">{[product.code, product.brand, product.category].filter(Boolean).join(', ')}</p></div>
                     </div>
                   </TableCell>
-                  <TableCell>{product.brand || '—'}</TableCell>
-                  <TableCell>{product.category || '—'}</TableCell>
                   <TableCell>
                     {product.prices.length === 0 ? <span className="text-warning">Aucun prix</span> : (
-                      <ul>{product.prices.map((p) => <li key={p.variantId}><span className="text-muted-foreground">{volume(p.volumeMilli)}</span> {money(p.priceMillimes)}{seesCosts && p.costMillimes === null && <span className="text-warning"> sans coût</span>}</li>)}</ul>
+                      <ul>{product.prices.map((p) => <li key={p.variantId}><span className="text-muted-foreground">{volume(p.volumeMilli)}</span> {money(p.priceMillimes)}{seesCosts && p.costMillimes === null && <span className="text-muted-foreground"> sans coût</span>}</li>)}</ul>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">{volume(product.stockMilli)}</TableCell>
-                  <TableCell>{product.isActive ? <StockBadge status={product.status} /> : <StatusBadge tone="neutral">Retiré de la vente</StatusBadge>}</TableCell>
-                  <TableCell className="pr-4 text-right">
-                    {canManage && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" aria-label={`Actions pour ${product.name}`}><MoreHorizontal /></Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-52">
-                          <DropdownMenuItem onSelect={() => setEditing(product)}>Modifier</DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setActive.mutate(product)}>{product.isActive ? 'Retirer de la vente' : 'Remettre en vente'}</DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
+                  <TableCell>
+                    <span className="inline-block min-w-20">{volume(product.stockMilli)}</span>
+                    {product.isActive ? <StockBadge status={product.status} /> : <StatusBadge tone="neutral">Retiré de la vente</StatusBadge>}
+                  </TableCell>
+                  <TableCell className="pr-4">
+                    <div data-guide="perfume-row" className="ml-auto flex w-fit items-center gap-1.5">
+                      {canReceive && product.isActive && itemOf(product) && (
+                        <Button variant="outline" size="sm" aria-label={`Ajouter du stock, ${product.name}`} onClick={() => setReceiving(itemOf(product)!.id)}><PackagePlus />Ajouter du stock</Button>
+                      )}
+                      {canManage && <Button variant="outline" size="sm" aria-label={`Modifier ${product.name}`} onClick={() => setEditing(product)}>Modifier</Button>}
+                      {canManage && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" aria-label={`Actions pour ${product.name}`}><MoreHorizontal /></Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-52">
+                            <DropdownMenuItem onSelect={() => setActive.mutate(product)}>{product.isActive ? 'Retirer de la vente' : 'Remettre en vente'}</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -114,7 +130,11 @@ export function ProductsPage() {
           </Table>
         )}
       </Panel>
-      {editing && <ProductSheet {...(editing !== 'new' && { product: editing })} all={products.data ?? []} onClose={() => setEditing(null)} />}
+      {editing && <ProductSheet {...(editing !== 'new' && { product: editing })} all={products.data ?? []} onClose={() => {
+        setEditing(null)
+        if (params.size > 0) setParams({}, { replace: true })
+      }} />}
+      {receiving !== null && <ReceiveSheet items={stock.data ?? []} itemId={receiving} onClose={() => setReceiving(null)} />}
       {sizes && <SizesSheet onClose={() => setSizes(false)} />}
     </>
   )
@@ -131,7 +151,7 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
     defaultValues: {
       ...(product && { id: product.id }), name: product?.name ?? '', code: product?.code ?? '', brand: product?.brand ?? '',
       category: product?.category ?? '', description: product?.description ?? '', imageId: product?.imageId ?? null,
-      loyaltyEligible: product?.loyaltyEligible ?? true, thresholdMilli: product?.thresholdMilli ?? null
+      loyaltyEligible: product?.loyaltyEligible ?? true, thresholdMilli: product?.thresholdMilli ?? null, initialStockMilli: null
     }
   })
   const [prices, setPrices] = useState<Record<number, number | null>>(
@@ -197,7 +217,7 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
   }
   return (
     <EditSheet
-      title={product?.name ?? 'Nouveau parfum'} description={product ? `Code ${product.code}` : "Le stock s'enregistre ensuite, par une entrée ou une préparation."}
+      title={product?.name ?? 'Nouveau parfum'} description={product ? `Code ${product.code}` : 'Un nom et un prix suffisent. Le reste peut attendre.'}
       error={error} pending={save.isPending} submitLabel={product ? 'Enregistrer' : 'Ajouter le parfum'} onClose={onClose}
       onSubmit={form.handleSubmit((values) => {
         setError(null)
@@ -206,38 +226,9 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
         if (!invalid) save.mutate(values)
       })}
     >
-      <div className="flex items-center gap-4">
-        {imageId === null
-          ? <PerfumeImage imageId={null} className="size-20" />
-          : <img src={imageUrl(imageId)} alt="Photo du parfum" className="size-20 rounded-md object-cover" />}
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={pick.isPending} onClick={() => pick.mutate()}>{imageId === null ? 'Choisir une photo' : 'Changer la photo'}</Button>
-          {imageId !== null && (
-            <Button
-              type="button" variant="ghost" size="sm"
-              onClick={() => {
-                setImageId(null)
-                form.setValue('imageId', null)
-              }}
-            >
-              Retirer
-            </Button>
-          )}
-        </div>
-      </div>
       <Field label="Nom du parfum" error={errors.name?.message}>
         {(props) => <Input {...props} autoComplete="off" {...form.register('name')} />}
       </Field>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Marque" optional error={errors.brand?.message}>
-          {(props) => <Input {...props} list={`${listId}-brands`} autoComplete="off" {...form.register('brand')} />}
-        </Field>
-        <Field label="Catégorie" optional error={errors.category?.message}>
-          {(props) => <Input {...props} list={`${listId}-categories`} autoComplete="off" {...form.register('category')} />}
-        </Field>
-        <datalist id={`${listId}-brands`}>{[...new Set(all.map((p) => p.brand))].filter(Boolean).map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id={`${listId}-categories`}>{[...new Set(all.map((p) => p.category))].filter(Boolean).map((v) => <option key={v} value={v} />)}</datalist>
-      </div>
       <fieldset className="grid gap-3 border-t pt-5">
         <legend className="sr-only">Prix par volume</legend>
         <div aria-hidden="true">
@@ -290,16 +281,58 @@ function ProductSheet({ product, all, onClose }: { product?: ProductSummary; all
           </Field>
         )}
       </fieldset>
-      <div className="grid gap-5 border-t pt-5 sm:grid-cols-2">
-        <AmountField control={form.control} name="thresholdMilli" kind="ml" label="Alerte de stock bas" optional hint="Prévenir quand il reste cette quantité ou moins." />
-        <Field label="Code" optional hint="Donné automatiquement si vide." error={errors.code?.message}>
-          {(props) => <Input {...props} autoComplete="off" {...form.register('code')} />}
+      {!product && can('stock.create') && (
+        <div className="border-t pt-5">
+          <AmountField
+            control={form.control} name="initialStockMilli" kind="ml" label="Quantité en stock" optional className="max-w-64"
+            hint="Ce que vous avez aujourd'hui. Vide si le parfum arrive plus tard."
+          />
+        </div>
+      )}
+      <MoreFields
+        label="Photo, marque, catégorie et alerte" hint="Facultatif, à compléter quand vous voulez." startOpen={!!product}
+        hasError={!!(errors.brand ?? errors.category ?? errors.code ?? errors.description ?? errors.thresholdMilli)}
+      >
+        <div className="flex items-center gap-4">
+          {imageId === null
+            ? <PerfumeImage imageId={null} className="size-20" />
+            : <img src={imageUrl(imageId)} alt="Photo du parfum" className="size-20 rounded-md object-cover" />}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={pick.isPending} onClick={() => pick.mutate()}>{imageId === null ? 'Choisir une photo' : 'Changer la photo'}</Button>
+            {imageId !== null && (
+              <Button
+                type="button" variant="ghost" size="sm"
+                onClick={() => {
+                  setImageId(null)
+                  form.setValue('imageId', null)
+                }}
+              >
+                Retirer
+              </Button>
+            )}
+          </div>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Marque" optional error={errors.brand?.message}>
+            {(props) => <Input {...props} list={`${listId}-brands`} autoComplete="off" {...form.register('brand')} />}
+          </Field>
+          <Field label="Catégorie" optional error={errors.category?.message}>
+            {(props) => <Input {...props} list={`${listId}-categories`} autoComplete="off" {...form.register('category')} />}
+          </Field>
+          <datalist id={`${listId}-brands`}>{[...new Set(all.map((p) => p.brand))].filter(Boolean).map((v) => <option key={v} value={v} />)}</datalist>
+          <datalist id={`${listId}-categories`}>{[...new Set(all.map((p) => p.category))].filter(Boolean).map((v) => <option key={v} value={v} />)}</datalist>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <AmountField control={form.control} name="thresholdMilli" kind="ml" label="Alerte de stock bas" optional hint="Prévenir quand il reste cette quantité ou moins." />
+          <Field label="Code" optional hint="Donné automatiquement si vide." error={errors.code?.message}>
+            {(props) => <Input {...props} autoComplete="off" {...form.register('code')} />}
+          </Field>
+        </div>
+        <Field label="Description" optional error={errors.description?.message}>
+          {(props) => <Textarea {...props} rows={3} {...form.register('description')} />}
         </Field>
-      </div>
-      <Field label="Description" optional error={errors.description?.message}>
-        {(props) => <Textarea {...props} rows={3} {...form.register('description')} />}
-      </Field>
-      <ToggleField control={form.control} name="loyaltyEligible" label="Compte pour la fidélité" hint="Les achats de ce parfum avancent vers un parfum offert." />
+        <ToggleField control={form.control} name="loyaltyEligible" label="Compte pour la fidélité" hint="Les achats de ce parfum avancent vers un parfum offert." />
+      </MoreFields>
     </EditSheet>
   )
 }

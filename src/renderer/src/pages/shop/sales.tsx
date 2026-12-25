@@ -22,7 +22,6 @@ import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
 export function SalesPage() {
-  const user = useUser()
   const [search, setSearch] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
@@ -38,10 +37,9 @@ export function SalesPage() {
   return (
     <>
       <PageHeader
-        title="Ventes" description="Toutes les ventes enregistrées, avec leur reçu."
-        actions={user.can('sales.create') && <Button asChild><Link to="/vente">Nouvelle vente</Link></Button>}
+        title="Ventes passées" description="Toutes les ventes enregistrées, avec leur reçu."
       />
-      <Panel>
+      <Panel guide="sales-list">
         <div className="flex flex-wrap items-end gap-4 border-b p-4">
           <SearchInput value={search} onChange={setSearch} label="Rechercher une vente" placeholder="Numéro de reçu ou client" />
           <Field label="Du">

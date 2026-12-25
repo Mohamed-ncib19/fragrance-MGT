@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Banknote, Gift, Minus, Percent, Plus, ShoppingBag, Trash2, UserRound, X } from 'lucide-react'
+import { Banknote, Gift, Minus, Percent, Plus, Trash2, UserRound, X } from 'lucide-react'
 import { CURRENCIES, parseMoney } from '@shared/money'
 import type { Discount } from '@shared/pricing'
 import { nameKey } from '@shared/text'
@@ -42,10 +42,10 @@ export function PosPage() {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_23rem] max-lg:grid-cols-[minmax(0,1fr)_20rem]">
       <ProductGrid catalog={catalog} />
-      <aside aria-label="Panier" className="flex min-h-0 flex-col border-l bg-card">
+      <aside aria-label="Panier" data-guide="cart" className="flex min-h-0 flex-col border-l bg-card">
         <div className="flex items-center gap-2 border-b p-4">
           {user.can('customers.view') && (
-            <Button variant="outline" className="min-w-0 flex-1 justify-start" onClick={() => setDialog({ kind: 'customer' })}>
+            <Button data-guide="customer" variant="outline" className="min-w-0 flex-1 justify-start" onClick={() => setDialog({ kind: 'customer' })}>
               <UserRound />
               <span className="truncate">{customer?.fullName ?? 'Client (facultatif)'}</span>
             </Button>
@@ -56,9 +56,15 @@ export function PosPage() {
           {!user.can('customers.view') && <h2 className="font-semibold">Panier</h2>}
         </div>
         {cart.lines.length === 0 ? (
-          <div className="grid flex-1 place-content-center justify-items-center gap-2 p-8 text-center text-muted-foreground">
-            <ShoppingBag className="size-8 opacity-50" />
-            <p className="max-w-[26ch] text-sm">Choisissez un volume sous un parfum pour l'ajouter au panier.</p>
+          <div className="grid flex-1 place-content-center gap-5 p-8">
+            <p className="text-lg font-semibold">Le panier est vide</p>
+            <ol className="grid gap-3 text-sm text-muted-foreground">
+              {['Cliquez sur le volume demandé, à gauche.', ...(user.can('customers.view') ? ['Choisissez le client, si vous le connaissez.'] : []), 'Encaissez : la monnaie est calculée.'].map((text, i) => (
+                <li key={text} className="flex items-baseline gap-3">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent text-xs font-semibold text-gold-deep">{i + 1}</span>{text}
+                </li>
+              ))}
+            </ol>
           </div>
         ) : (
           <CartContent
@@ -100,9 +106,10 @@ export function PosPage() {
 }
 
 function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>> }) {
-  const { add } = useCart()
+  const { add, cart } = useCart()
   const { money } = useFormat()
-  const cash = useQuery({ ...cashQuery, enabled: useUser().can('cash.manage') })
+  const { can } = useUser()
+  const cash = useQuery({ ...cashQuery, enabled: can('cash.manage') })
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
   const products = catalog.data?.products
@@ -113,7 +120,7 @@ function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>
   return (
     <section className="flex min-h-0 min-w-0 flex-col" aria-label="Parfums en vente">
       <header className="grid gap-4 px-6 pt-6 pb-4">
-        <h1 className="text-2xl leading-tight font-semibold tracking-tight">Vente rapide</h1>
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight">Nouvelle vente</h1>
         {cash.data && !cash.data.open && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gold/40 bg-accent px-3 py-2 text-sm">
             <Banknote className="size-4 text-gold-deep" />
@@ -121,7 +128,9 @@ function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>
             <Link to="/caisse" className="font-medium underline underline-offset-4">Ouvrir la caisse</Link>
           </p>
         )}
-        <SearchInput value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code ou marque" className="max-w-none" />
+        <div data-guide="search">
+          <SearchInput value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code ou marque" className="max-w-none" />
+        </div>
         {categories.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégories">
             {['', ...categories].map((name) => (
@@ -135,11 +144,14 @@ function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>
           </div>
         )}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+      <div data-guide="catalogue" className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {catalog.isPending && <ListSkeleton rows={6} />}
         {catalog.isError && <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />}
         {products?.length === 0 && (
-          <EmptyState title="Aucun parfum en vente" description="Ajoutez un parfum et donnez un prix à au moins un volume pour le vendre ici." />
+          <EmptyState
+            title="Aucun parfum en vente" description={can('products.manage') ? 'Ajoutez un parfum avec un prix et du stock : il apparaîtra ici, prêt à vendre.' : 'Les parfums avec un prix et du stock apparaîtront ici.'}
+            action={can('products.manage') && <Button asChild><Link to="/parfums?nouveau"><Plus />Ajouter un parfum</Link></Button>}
+          />
         )}
         {products && products.length > 0 && shown?.length === 0 && (
           <EmptyState title="Aucun parfum trouvé" description="Vérifiez l'orthographe ou choisissez une autre catégorie." />
@@ -151,16 +163,23 @@ function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>
               <p className="mt-2.5 truncate font-medium" title={product.name}>{product.name}</p>
               <p className="truncate text-xs text-muted-foreground">{volume(product.stockMilli)} en stock</p>
               <div className="mt-2.5 grid gap-1.5">
-                {product.prices.map((price) => (
-                  <Button
-                    key={price.variantId} variant="outline" size="sm" className="justify-between font-normal"
-                    disabled={price.available === 0} onClick={() => add(price.variantId)}
-                    aria-label={`Ajouter ${product.name} ${volume(price.volumeMilli)}`}
-                  >
-                    <span>{volume(price.volumeMilli)}</span>
-                    <span className="font-medium">{price.available === 0 ? 'Épuisé' : money(price.priceMillimes)}</span>
-                  </Button>
-                ))}
+                {product.prices.map((price) => {
+                  const chosen = cart.lines.reduce((sum, line) => sum + (line.variantId === price.variantId ? line.quantity : 0), 0)
+                  return (
+                    <Button
+                      key={price.variantId} variant="outline"
+                      className={cn('justify-between px-2.5 font-normal hover:border-gold hover:bg-accent', chosen > 0 && 'border-gold bg-accent')}
+                      disabled={price.available === 0} onClick={() => add(price.variantId)}
+                      aria-label={`Ajouter ${product.name} ${volume(price.volumeMilli)}`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        {volume(price.volumeMilli)}
+                        {chosen > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-semibold text-sidebar">{chosen}</span>}
+                      </span>
+                      <span className="font-semibold">{price.available === 0 ? 'Épuisé' : money(price.priceMillimes)}</span>
+                    </Button>
+                  )
+                })}
               </div>
             </li>
           ))}

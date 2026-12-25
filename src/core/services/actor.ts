@@ -14,6 +14,7 @@ export interface Actor {
   roleName: string
   isOwner: boolean
   mustChangePassword: boolean
+  guideSeen: boolean
   permissions: ReadonlySet<PermissionKey>
 }
 
@@ -56,6 +57,7 @@ export function loadActor(q: Queryable, userId: number): Actor | null {
   return {
     id, fullName, username, roleId, isOwner, mustChangePassword,
     roleName: row.roleName,
+    guideSeen: row.user.guideSeenAt !== null,
     permissions: effectivePermissions(q, row.user)
   }
 }
@@ -73,5 +75,6 @@ export const toSessionUser = (actor: Actor): SessionUser => ({
   roleName: actor.roleName,
   isOwner: actor.isOwner,
   mustChangePassword: actor.mustChangePassword,
+  guideSeen: actor.guideSeen,
   permissions: [...actor.permissions]
 })

@@ -3,7 +3,7 @@ import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
 import type { StockStatus } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
-import { stockItems, stockMovements } from '../db/schema'
+import { purchases, stockItems, stockMovements } from '../db/schema'
 
 /** Quantity on hand of every item, always recomputed from the movements. */
 export function stockLevels(q: Queryable): Map<number, number> {
@@ -38,6 +38,23 @@ export function move(tx: Tx, movement: typeof stockMovements.$inferInsert): void
     }
   }
   tx.insert(stockMovements).values(movement).run()
+}
+
+interface Arrival {
+  clientRef: string
+  type: 'initial' | 'purchase'
+  supplierId: number | null
+  reference: string
+  reason: string
+  lines: { itemId: number; quantityMilli: number; costMillimes: number | null }[]
+}
+
+/** What enters the shop: one document and its movements. Returns the document. */
+export function recordArrival(tx: Tx, at: { at: number; businessDate: string; userId: number }, arrival: Arrival): number {
+  const { clientRef, supplierId, reference, type, reason, lines } = arrival
+  const { id } = tx.insert(purchases).values({ clientRef, supplierId, reference, ...at }).returning({ id: purchases.id }).get()
+  for (const line of lines) move(tx, { ...line, ...at, type, reason, purchaseId: id })
+  return id
 }
 
 export const stockStatus = (quantity: number, threshold: number | null): StockStatus =>

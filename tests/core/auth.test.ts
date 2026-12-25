@@ -5,6 +5,25 @@ import { OWNER, WINDOW, configuredApp, employee, openApp, signedInApp, unwrap } 
 const attempt = (test: Awaited<ReturnType<typeof configuredApp>>, password: string) =>
   test.app.dispatch('auth.login', { username: OWNER.username, password }, WINDOW)
 
+describe('the guide', () => {
+  it('is offered once to each person, whatever the computer', async () => {
+    const test = await signedInApp()
+    await employee(test, 'sami', ['sales.create'], 2)
+    const seen = async (windowId: number) => unwrap(await test.app.dispatch('auth.me', undefined, windowId))?.guideSeen
+    expect(await seen(WINDOW)).toBe(false)
+    expect(unwrap(await test.app.dispatch('auth.guideSeen', undefined, WINDOW))).toMatchObject({ username: OWNER.username, guideSeen: true })
+    expect(await seen(WINDOW)).toBe(true)
+    expect(await seen(2)).toBe(false)
+
+    // Kept with the account, so it follows the data.
+    test.app.close()
+    const { app } = openApp(test.paths)
+    expect(unwrap(await app.dispatch('auth.login', OWNER, WINDOW)).guideSeen).toBe(true)
+    unwrap(await app.dispatch('auth.logout', undefined, WINDOW))
+    expect(await app.dispatch('auth.guideSeen', undefined, WINDOW)).toMatchObject({ error: { code: 'UNAUTHENTICATED' } })
+  })
+})
+
 describe('login', () => {
   it('signs in whatever the case of the username, and signs out', async () => {
     const { app } = await configuredApp()

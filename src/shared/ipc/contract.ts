@@ -63,6 +63,7 @@ export const contract = {
   'auth.me': op<SessionUser | null>()('public', nothing),
   'auth.login': op<SessionUser>()('public', s.loginSchema),
   'auth.logout': op<void>()('public', nothing),
+  'auth.guideSeen': op<SessionUser>()('authenticated', nothing),
   'auth.changePassword': op<SessionUser>()('authenticated', s.changePasswordSchema),
   'auth.recoverOwner': op<{ recoveryCode: string }>()('public', s.recoverOwnerSchema),
   'auth.renewRecoveryCode': op<{ recoveryCode: string }>()(

@@ -112,6 +112,28 @@ describe('database protections', () => {
     after.close()
   })
 
+  it('upgrades the first published version: same accounts, guide still to be shown', async () => {
+    const paths = tempPaths()
+    fs.mkdirSync(paths.dataDir, { recursive: true })
+    const old = path.join(paths.root, 'migrations-published')
+    fs.cpSync(MIGRATIONS, old, { recursive: true })
+    const journalFile = path.join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+    journal.entries = journal.entries.slice(0, 7)
+    fs.writeFileSync(journalFile, JSON.stringify(journal))
+
+    const db = connect(paths.database)
+    migrate(db.sqlite, { migrationsDir: old, backupsDir: paths.backups, now: new Date() })
+    db.sqlite.exec(`
+      insert into roles (id, name, name_key, description, is_system, grants_all, created_at, updated_at) values (1, 'Administrateur', 'administrateur', '', 1, 1, 0, 0);
+      insert into users (id, full_name, username, password_hash, role_id, is_owner, is_active, must_change_password, created_at, updated_at)
+        values (1, 'Amira Démo', 'amira', 'x', 1, 1, 1, 0, 0, 0);`)
+    migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
+    expect(fs.readdirSync(paths.backups)).toHaveLength(1)
+    expect(db.sqlite.prepare('select username, password_hash, guide_seen_at from users').all()).toEqual([{ username: 'amira', password_hash: 'x', guide_seen_at: null }])
+    db.close()
+  })
+
   it('keeps the sales of the version without finances, and counts them', async () => {
     const paths = tempPaths()
     fs.mkdirSync(paths.dataDir, { recursive: true })

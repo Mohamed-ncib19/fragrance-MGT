@@ -41,7 +41,7 @@ export function MovementsPage() {
   return (
     <>
       <Button variant="ghost" size="sm" className="-mb-3 -ml-2 justify-self-start text-muted-foreground" asChild><Link to="/stock"><ArrowLeft />Stock</Link></Button>
-      <PageHeader title="Mouvements de stock" description="Tout ce qui est entré et sorti. Un mouvement ne se modifie pas : une erreur se corrige par un nouveau mouvement." />
+      <PageHeader title="Historique du stock" description="Tout ce qui est entré et sorti. Un mouvement ne se modifie pas : une erreur se corrige par un nouveau mouvement." />
       <Panel>
         <div className="flex flex-wrap gap-4 border-b p-4">
           <Field label="Article" className="w-56">

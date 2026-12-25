@@ -43,7 +43,7 @@ export function FinancePage() {
         actions={canManage && <Button onClick={() => setAdding(true)}><Plus />Nouvelle dépense</Button>}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Views label="Vue" value={view} options={VIEWS} onChange={setView} />
+        <div data-guide="finance-tabs"><Views label="Vue" value={view} options={VIEWS} onChange={setView} /></div>
         <div className="flex flex-wrap items-center gap-2">{picker}</div>
       </div>
       {view === 'result' && <Result query={query} onShowAll={() => setView('journal')} />}
@@ -64,7 +64,7 @@ function Result({ query, onShowAll }: { query: PeriodQuery; onShowAll: () => voi
   const { current, previous, expensesByCategory, purchases } = summary.data
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div data-guide="finance-result" className="grid gap-4 md:grid-cols-3">
         <Stat
           icon={TrendingUp} label="Chiffre d'affaires" value={money(current.revenueMillimes)}
           delta={<Delta now={current.revenueMillimes} before={previous.revenueMillimes} />} note={plural(current.saleCount, 'vente')}

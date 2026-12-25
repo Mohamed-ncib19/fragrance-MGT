@@ -12,13 +12,14 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
   await boutique.configure(page)
   await shot(page, '20-login')
   await login(page)
-  await expect(page.getByText('Pour bien démarrer')).toBeVisible()
+  await expect(page.getByText('Préparez votre boutique')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeInViewport({ ratio: 1 })
   await shot(page, '21-home-empty')
 
   await test.step('add a perfume with its photo and prices', async () => {
-    await go(page, 'Parfums')
-    await page.getByRole('button', { name: 'Ajouter un parfum' }).first().click()
+    // The home page leads to the form.
+    await page.getByRole('link', { name: 'Ajouter un parfum' }).click()
+    await page.getByRole('button', { name: /Photo, marque, catégorie/ }).click()
     await chooseImage(app, path.resolve('resources/icon.png'))
     await page.getByRole('button', { name: 'Choisir une photo' }).click()
     const photo = page.getByRole('img', { name: 'Photo du parfum' })
@@ -31,23 +32,24 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
     await page.getByRole('dialog').getByRole('button', { name: 'Ajouter le parfum' }).click()
     await expect(page.getByText('Prix invalide')).toBeVisible()
     await page.getByLabel(nbsp('Prix 50_ml')).fill('70,5')
+    await page.getByLabel('Quantité en stock').fill('400')
+    await page.getByRole('button', { name: /Photo, marque, catégorie/ }).click()
     await shot(page, '22-product-form')
     await page.getByRole('dialog').getByRole('button', { name: 'Ajouter le parfum' }).click()
     const row = page.getByRole('row', { name: /Musk Velvet/ })
     await expect(row).toContainText('P001')
     await expect(row).toContainText(nbsp('70,500_DT'))
-    await expect(row).toContainText('Épuisé')
+    await expect(row).toContainText(nbsp('400_ml'))
+    await expect(row).toContainText('En stock')
   })
 
-  await test.step('record its stock', async () => {
-    await go(page, 'Stock')
-    await page.getByRole('button', { name: 'Actions pour Musk Velvet' }).click()
-    await page.getByRole('menuitem', { name: 'Entrée de stock' }).click()
-    await page.getByLabel("Type d'entrée").click()
-    await page.getByRole('option', { name: 'Stock de départ' }).click()
-    await page.getByLabel('Quantité', { exact: true }).fill('500')
+  await test.step('more of it arrives', async () => {
+    await page.getByRole('button', { name: 'Ajouter du stock, Musk Velvet' }).click()
+    await page.getByLabel('Quantité', { exact: true }).fill('100')
     await shot(page, '23-stock-entry')
-    await page.getByRole('button', { name: "Enregistrer l'entrée" }).click()
+    await page.getByRole('button', { name: 'Ajouter au stock' }).click()
+    await expect(page.getByRole('row', { name: /Musk Velvet/ })).toContainText(nbsp('500_ml'))
+    await go(page, 'Stock')
     await expect(page.getByRole('row', { name: /Musk Velvet/ })).toContainText(nbsp('500_ml'))
   })
 
@@ -75,7 +77,7 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
   })
 
   await test.step('sell five different perfumes, the fifth free', async () => {
-    await go(page, 'Vente rapide')
+    await go(page, 'Nouvelle vente')
     await stubPrint(page)
     await page.getByRole('button', { name: 'Client (facultatif)' }).click()
     await page.getByLabel('Rechercher un client').fill('98 123 456')
@@ -99,7 +101,7 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
 
     // Going to look at the stock does not lose the cart.
     await go(page, 'Stock')
-    await go(page, 'Vente rapide')
+    await go(page, 'Nouvelle vente')
     await expect(page.getByTestId('total')).toHaveText(nbsp('195,000_DT'))
 
     await cart.getByRole('button', { name: 'Encaisser la vente' }).click()
@@ -122,7 +124,7 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
   })
 
   await test.step('the receipt prints alone on the page', async () => {
-    await go(page, 'Ventes')
+    await go(page, 'Ventes passées')
     await shot(page, '31-sales')
     await page.getByRole('link', { name: /-000001$/ }).click()
     // Printing left pending, so that the printed page can be looked at.
@@ -167,7 +169,7 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
     await expect(page.getByText('Parfums reçus en cadeau')).toBeVisible()
     await shot(page, '36-customer')
     await go(page, 'Stock')
-    await page.getByRole('link', { name: 'Mouvements' }).click()
+    await page.getByRole('link', { name: 'Historique' }).click()
     await expect(page.getByRole('row', { name: /Retour client/ })).toContainText(nbsp('+30_ml'))
     await shot(page, '37-movements')
     await go(page, "Journal d'activité")
@@ -183,7 +185,7 @@ test('a screen that fails keeps the menu and the cart', async ({ boutique }) => 
   await boutique.configure(page)
   await login(page)
   await stockShop(page, ['Musk Velvet'])
-  await go(page, 'Vente rapide')
+  await go(page, 'Nouvelle vente')
   await page.getByRole('button', { name: nbsp('Ajouter Musk Velvet 30_ml') }).click()
   await expect(page.getByTestId('total')).toHaveText(nbsp('45,000_DT'))
   // Dates are formatted by every line of the sales list: break them there only.
@@ -193,12 +195,12 @@ test('a screen that fails keeps the menu and the cart', async ({ boutique }) => 
     Date.prototype.getFullYear = () => { throw new Error('broken on purpose') }
   })
   await go(page, 'Stock')
-  await page.getByRole('button', { name: 'Entrée de stock' }).click()
+  await page.getByRole('button', { name: 'Ajouter du stock', exact: true }).click()
   await expect(page.getByText("Cet écran a rencontré un problème")).toBeVisible()
   await page.evaluate(() => (window as unknown as { repair: () => void }).repair())
   await page.getByRole('button', { name: 'Réessayer' }).click()
   await expect(page.getByRole('row', { name: /Musk Velvet/ })).toBeVisible()
-  await go(page, 'Vente rapide')
+  await go(page, 'Nouvelle vente')
   await expect(page.getByTestId('total')).toHaveText(nbsp('45,000_DT'))
 })
 
@@ -214,10 +216,9 @@ test('prepare a perfume, count, lose, and manage sizes and suppliers', async ({ 
     await page.getByRole('button', { name: 'Nouvel article' }).click()
     await page.getByLabel('Nom', { exact: true }).fill(name)
     await page.getByRole('button', { name: "Ajouter l'article" }).click()
-    await page.getByRole('button', { name: `Actions pour ${name}` }).click()
-    await page.getByRole('menuitem', { name: 'Entrée de stock' }).click()
+    await page.getByRole('button', { name: `Ajouter du stock, ${name}` }).click()
     await page.getByLabel('Quantité', { exact: true }).fill(quantity)
-    await page.getByRole('button', { name: "Enregistrer l'entrée" }).click()
+    await page.getByRole('button', { name: 'Ajouter au stock' }).click()
     await expect(page.getByRole('row', { name: new RegExp(name) })).toContainText(nbsp(`${quantity}_ml`))
   }
 
@@ -255,8 +256,7 @@ test('prepare a perfume, count, lose, and manage sizes and suppliers', async ({ 
   })
 
   await test.step('count and loss', async () => {
-    await page.getByRole('button', { name: 'Actions pour Musk Velvet' }).click()
-    await page.getByRole('menuitem', { name: 'Corriger après comptage' }).click()
+    await page.getByRole('button', { name: 'Compter Musk Velvet' }).click()
     await page.getByLabel('Quantité comptée').fill('700')
     await expect(page.getByText(/Écart de −40,5/)).toBeVisible()
     await page.getByRole('button', { name: 'Enregistrer la correction' }).click()
@@ -288,7 +288,7 @@ test('prepare a perfume, count, lose, and manage sizes and suppliers', async ({ 
     await page.getByRole('button', { name: 'Fermer' }).click()
 
     // No empty bottle counted yet: the sale says so and cannot be recorded.
-    await go(page, 'Vente rapide')
+    await go(page, 'Nouvelle vente')
     await page.getByRole('button', { name: nbsp('Ajouter Musk Velvet 50_ml') }).click()
     await expect(page.getByRole('button', { name: 'Encaisser la vente' })).toBeEnabled()
     await expect(page.getByRole('button', { name: nbsp('Ajouter Musk Velvet 30_ml') })).toBeDisabled()
@@ -312,7 +312,7 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
   expect(created.ok).toBe(true)
 
   await test.step('discount limit in the settings', async () => {
-    await go(page, 'Paramètres')
+    await go(page, 'Boutique')
     await page.getByLabel('Remise maximum, en %').fill('10')
     await page.getByLabel('Délai de remboursement, en jours').fill('7')
     await shot(page, '50-settings-rules')
@@ -327,12 +327,12 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
   await page.getByLabel(/Confirmer/).fill('lavande-2026')
   await page.getByRole('button', { name: /mot de passe/i }).last().click()
   await expect(menu(page)).toBeVisible()
-  for (const name of ['Paramètres', 'Utilisateurs', "Journal d'activité"]) await expect(menu(page).getByRole('link', { name })).toHaveCount(0)
+  await expect(menu(page).getByRole('link', { name: 'Réglages' })).toHaveCount(0)
   await shot(page, '51-seller-home')
 
   await test.step('small window: sell with a discount inside the limit', async () => {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
-    await go(page, 'Vente rapide')
+    await go(page, 'Nouvelle vente')
     await page.getByLabel('Rechercher un parfum').fill('musk')
     await expect(page.getByRole('button', { name: /^Ajouter Floral/ })).toHaveCount(0)
     await page.getByRole('button', { name: nbsp('Ajouter Musk Velvet 30_ml') }).click()
@@ -364,7 +364,7 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
   })
 
   await test.step('a refund is not offered to a seller, nor accepted', async () => {
-    await go(page, 'Ventes')
+    await go(page, 'Ventes passées')
     await page.getByRole('link', { name: /-000001$/ }).click()
     await expect(page.getByRole('button', { name: 'Imprimer le reçu' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Rembourser' })).toHaveCount(0)

@@ -17,6 +17,7 @@ import { EditSheet } from '@/components/edit-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
 import { Field } from '@/components/form'
 import { SelectField } from '@/components/select-field'
+import { MoreFields } from '@/components/more-fields'
 import { LoyaltyDots } from '@/components/shop'
 import { ToggleField } from '@/components/toggle-field'
 import { Button } from '@/components/ui/button'
@@ -76,7 +77,7 @@ export function LoyaltyPage() {
         </section>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
-        <Panel>
+        <Panel guide="loyalty-members">
           <h2 className="border-b px-5 py-4 text-lg font-semibold">Clients en cours</h2>
           {members.isPending && <ListSkeleton />}
           {members.isError && <ErrorState error={members.error} onRetry={() => void members.refetch()} />}
@@ -102,7 +103,7 @@ export function LoyaltyPage() {
             ))}
           </ul>
         </Panel>
-        <Panel>
+        <Panel guide="loyalty-rules">
           <h2 className="border-b px-5 py-4 text-lg font-semibold">Règles</h2>
           {rules.isPending && <ListSkeleton rows={2} />}
           {rules.isError && <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />}
@@ -177,18 +178,6 @@ function RuleSheet({ rule, onClose }: { rule?: LoyaltyRule; onClose: () => void 
           {(props) => <Input {...props} type="number" min={1} max={100} className="max-w-28" {...form.register('requiredCount', { valueAsNumber: true })} />}
         </Field>
         <ToggleField control={form.control} name="distinctPerfumes" label="Parfums tous différents" hint="Deux flacons du même parfum comptent alors une seule fois par récompense." />
-        <ToggleField control={form.control} name="countsDiscounted" label="Compter les parfums achetés avec une remise" />
-        <SelectField
-          control={form.control} name="categoryId" label="Catégorie" numeric none="Tous les parfums"
-          options={(categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name }))}
-          {...(categories.data?.length === 0 && { disabled: true, hint: 'Aucune catégorie : tous les parfums comptent.' })}
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <AmountField control={form.control} name="minVolumeMilli" kind="ml" label="Volume minimum" optional />
-          <Field label="Validité, en jours" optional hint="Vide : les achats n'expirent pas." error={errors.validityDays?.message}>
-            {(props) => <Input {...props} type="number" min={1} {...form.register('validityDays', { setValueAs: (v) => (typeof v === 'string' ? integer(v) : v) })} />}
-          </Field>
-        </div>
       </div>
       <div className="grid gap-5 border-t pt-5">
         <h3 className="font-semibold">Ce qui est offert</h3>
@@ -206,6 +195,24 @@ function RuleSheet({ rule, onClose }: { rule?: LoyaltyRule; onClose: () => void 
           </div>
         )}
       </div>
+      <MoreFields
+        label="Autres conditions" hint="Remises, catégorie, volume minimum et durée de validité."
+        startOpen={!!rule && (!rule.countsDiscounted || rule.categoryId !== null || rule.minVolumeMilli !== null || rule.validityDays !== null)}
+        hasError={!!(errors.categoryId ?? errors.minVolumeMilli ?? errors.validityDays)}
+      >
+        <ToggleField control={form.control} name="countsDiscounted" label="Compter les parfums achetés avec une remise" />
+        <SelectField
+          control={form.control} name="categoryId" label="Catégorie" numeric none="Tous les parfums"
+          options={(categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name }))}
+          {...(categories.data?.length === 0 && { disabled: true, hint: 'Aucune catégorie : tous les parfums comptent.' })}
+        />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <AmountField control={form.control} name="minVolumeMilli" kind="ml" label="Volume minimum" optional />
+          <Field label="Validité, en jours" optional hint="Vide : les achats n'expirent pas." error={errors.validityDays?.message}>
+            {(props) => <Input {...props} type="number" min={1} {...form.register('validityDays', { setValueAs: (v) => (typeof v === 'string' ? integer(v) : v) })} />}
+          </Field>
+        </div>
+      </MoreFields>
       <div className="border-t pt-5">
         <ToggleField control={form.control} name="isActive" label="Règle active" hint="Les achats comptent à partir du moment où la règle est active." />
       </div>

@@ -39,6 +39,17 @@ test.
 
 A test fails if one of these is missing.
 
+## Adding a screen
+
+1. Route in `src/renderer/src/app.tsx`, under its `Guard`.
+2. Line in `src/renderer/src/lib/navigation.ts`: in a group of the menu, or in
+   `SETTINGS` when it is set once and rarely changed.
+3. If it needs explaining, its steps in `src/renderer/src/lib/guide.ts`. A step points
+   at an element carrying `data-guide="…"` (or `<Panel guide="…">`). A test fails when
+   a step points at nothing.
+
+The guide of the first sign-in is remembered with the account (`users.guide_seen_at`).
+
 ## Changing the database
 
 1. Edit `src/core/db/schema.ts`, then run `pnpm db:generate --name <name>`.

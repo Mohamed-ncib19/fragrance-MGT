@@ -78,7 +78,7 @@ function Safety({ state, now }: { state: BackupState; now: number }) {
   const isSafe = days !== null && days < STALE_DAYS
   const Icon = isSafe ? ShieldCheck : ShieldAlert
   return (
-    <Panel className="flex items-center gap-5 p-6">
+    <Panel guide="backup-place" className="flex items-center gap-5 p-6">
       <Icon className={isSafe ? 'size-9 shrink-0 text-success' : 'size-9 shrink-0 text-warning'} />
       <div className="min-w-0">
         <h2 className="text-lg font-semibold">

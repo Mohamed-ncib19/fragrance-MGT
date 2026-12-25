@@ -199,7 +199,9 @@ export const productSchema = z.object({
     )
     .max(50),
   /** Day from which changed costs apply. Today when absent. */
-  costsFrom: day.optional()
+  costsFrom: day.optional(),
+  /** New perfumes only: what is already in the shop, recorded as a starting stock. */
+  initialStockMilli: quantity.nullable().default(null)
 })
 
 export const stockItemSchema = z.object({

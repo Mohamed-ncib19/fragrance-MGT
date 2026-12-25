@@ -1,4 +1,4 @@
-import { expect, login, shot, test } from './launch'
+import { expect, go, login, menu, shot, test } from './launch'
 
 test('the owner manages people, roles, settings and reads the log', async ({ boutique }) => {
   const { app, page } = await boutique.open()
@@ -7,10 +7,9 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
   await boutique.configure(page)
   await login(page)
-  const menu = page.getByRole('navigation', { name: 'Navigation principale' })
 
   await test.step('create a user with an individual exception', async () => {
-    await menu.getByRole('link', { name: 'Utilisateurs' }).click()
+    await go(page, 'Utilisateurs')
     await page.getByRole('button', { name: 'Ajouter un utilisateur' }).click()
     await page.getByLabel('Nom complet').fill('Sami Démo')
     await page.getByLabel("Nom d'utilisateur").fill('amira')
@@ -53,7 +52,7 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   })
 
   await test.step('create and edit a role', async () => {
-    await menu.getByRole('link', { name: 'Rôles et droits' }).click()
+    await go(page, 'Rôles et droits')
     await page.getByRole('button', { name: 'Créer un rôle' }).click()
     await page.getByLabel('Nom du rôle').fill('Stagiaire')
     await page.getByLabel('Voir les parfums et leurs prix').check()
@@ -63,7 +62,7 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   })
 
   await test.step('change settings', async () => {
-    await menu.getByRole('link', { name: 'Paramètres' }).click()
+    await go(page, 'Boutique')
     const save = page.getByRole('button', { name: 'Enregistrer les paramètres' })
     await expect(save).toBeDisabled()
     await page.getByLabel('Téléphone').fill('71 111 111')
@@ -73,7 +72,7 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   })
 
   await test.step('read the log', async () => {
-    await menu.getByRole('link', { name: "Journal d'activité" }).click()
+    await go(page, "Journal d'activité")
     await expect(page.getByRole('row', { name: /Paramètres modifiés/ })).toBeVisible()
     await page.getByRole('row', { name: /Paramètres modifiés/ }).getByRole('button', { name: 'Détail' }).click()
     await expect(page.getByText('71 111 111')).toBeVisible()
@@ -82,12 +81,12 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   })
 
   await test.step('account, about, and a small window', async () => {
-    await menu.getByRole('link', { name: 'Mon compte' }).click()
+    await menu(page).getByRole('link', { name: 'Mon compte' }).click()
     await shot(page, '16-account')
-    await menu.getByRole('link', { name: 'À propos' }).click()
-    await expect(page.getByText('Version 0.1.0')).toBeVisible()
+    await go(page, 'Application')
+    await expect(page.getByText('Version 0.2.0')).toBeVisible()
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
-    await menu.getByRole('link', { name: 'Utilisateurs' }).click()
+    await go(page, 'Utilisateurs')
     await expect(page.getByRole('heading', { name: 'Utilisateurs' })).toBeVisible()
     await shot(page, '17-small-window')
     await page.getByRole('button', { name: 'Ajouter un utilisateur' }).click()

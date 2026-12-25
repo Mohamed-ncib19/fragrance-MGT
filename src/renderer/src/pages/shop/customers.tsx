@@ -29,7 +29,7 @@ export function CustomersPage() {
   return (
     <>
       <PageHeader title="Clients" description="Classés par montant dépensé, remboursements déduits." actions={add} />
-      <Panel>
+      <Panel guide="customers">
         <div className="border-b p-4">
           <SearchInput value={search} onChange={setSearch} label="Rechercher un client" placeholder="Nom ou téléphone" />
         </div>

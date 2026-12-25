@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Banknote, Boxes, Check, Contact, ReceiptText, ShoppingBag, type LucideIcon } from 'lucide-react'
+import { Banknote, Boxes, Check, Contact, ReceiptText, type LucideIcon } from 'lucide-react'
+import { cn } from 'cn'
 import { Link } from 'react-router-dom'
 import type { PermissionKey } from '@shared/permissions'
 import { formatQuantity } from '@shared/quantity'
@@ -13,11 +14,47 @@ import { Dashboard } from './dashboard'
 import { rolesQuery } from './users'
 
 const SHORTCUTS: { to: string; label: string; text: string; icon: LucideIcon; permission: PermissionKey }[] = [
-  { to: '/ventes', label: 'Ventes', text: 'Retrouver une vente et son reçu', icon: ReceiptText, permission: 'sales.view' },
+  { to: '/ventes', label: 'Ventes passées', text: 'Retrouver une vente et son reçu', icon: ReceiptText, permission: 'sales.view' },
   { to: '/caisse', label: 'Caisse', text: 'Ouvrir le matin, compter le soir', icon: Banknote, permission: 'cash.manage' },
   { to: '/stock', label: 'Stock', text: 'Quantités, entrées et préparations', icon: Boxes, permission: 'stock.view' },
   { to: '/clients', label: 'Clients', text: 'Achats et parfums offerts', icon: Contact, permission: 'customers.view' }
 ]
+
+interface Task { title: string; text: string; to: string; action: string; done: boolean }
+
+const TaskText = ({ task }: { task: Task }) => (
+  <div className="min-w-56 flex-1">
+    <p className="font-medium">{task.title}</p>
+    <p className="text-sm text-muted-foreground">{task.text}</p>
+  </div>
+)
+
+/** The way to the first sale. Only the next step has a button: no choice to make. */
+function Essentials({ tasks, next }: { tasks: Task[]; next: Task }) {
+  const done = tasks.filter((task) => task.done).length
+  return (
+    <Panel guide="next-step">
+      <div className="flex items-baseline justify-between gap-4 px-5 pt-5">
+        <h2 className="text-lg font-semibold">Préparez votre boutique</h2>
+        <p className="text-sm text-muted-foreground">{done} sur {tasks.length}</p>
+      </div>
+      <div className="mx-5 mt-3 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className="h-full rounded-full bg-gold transition-[width]" style={{ width: `${(done / tasks.length) * 100}%` }} />
+      </div>
+      <ol className="grid gap-1 p-3 pt-4">
+        {tasks.map((task, index) => (
+          <li key={task.title} aria-current={task === next ? 'step' : undefined} className={cn('flex flex-wrap items-center gap-4 rounded-lg p-3', task === next && 'bg-accent')}>
+            <span className={cn('grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold', task.done && 'border-gold bg-gold text-sidebar', task === next && 'border-primary bg-primary text-primary-foreground')}>
+              {task.done ? <Check className="size-4" aria-label="Fait" /> : index + 1}
+            </span>
+            {task.done ? <p className="flex-1 text-muted-foreground">{task.title}</p> : <TaskText task={task} />}
+            {task === next && <Button asChild><Link to={task.to}>{task.action}</Link></Button>}
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  )
+}
 
 export function HomePage() {
   const user = useUser()
@@ -33,73 +70,51 @@ export function HomePage() {
   const people = roles.data?.reduce((total, role) => total + role.userCount, 0) ?? 0
   const alerts = seesDashboard ? [] : (stock.data?.filter((item) => item.isActive && item.status !== 'ok') ?? [])
 
-  const tasks = [
-    user.can('settings.manage') && {
-      title: 'Compléter les coordonnées', to: '/parametres',
-      text: 'Téléphone et adresse, repris sur vos reçus.', done: !!settings.data?.phone && !!settings.data.address
-    },
+  const sellsSomething = !!products.data?.some((p) => p.prices.length > 0)
+  // Without these, nothing can be sold properly: shown first, one at a time.
+  const essentials: Task[] = [
     user.can('products.manage') && {
-      title: 'Ajouter vos parfums', to: '/parfums', text: 'Avec un prix pour chaque volume vendu.', done: !!products.data?.some((p) => p.prices.length > 0)
+      title: 'Ajouter votre premier parfum', text: 'Son nom, le prix de chaque volume et la quantité que vous avez.',
+      to: '/parfums?nouveau', action: 'Ajouter un parfum', done: sellsSomething
+    },
+    user.can('stock.create') && user.can('stock.view') && {
+      title: 'Mettre du stock', text: 'Un parfum sans stock ne peut pas être vendu.',
+      to: '/stock?ajouter', action: 'Ajouter du stock', done: !!stock.data?.some((i) => i.kind === 'perfume' && i.quantityMilli > 0)
+    },
+    user.can('settings.manage') && {
+      title: 'Compléter les coordonnées', text: 'Le téléphone et l\'adresse de la boutique, repris sur vos reçus.',
+      to: '/parametres', action: 'Compléter', done: !!settings.data?.phone && !!settings.data.address
+    }
+  ].filter((task) => !!task)
+  const later: Task[] = [
+    user.can('backups.manage') && {
+      title: 'Garder une copie ailleurs', text: "Sur une clé USB ou un autre disque, en cas de panne ou de vol de l'ordinateur.",
+      to: '/sauvegardes', action: 'Choisir', done: !!backups.data?.lastOutsideAt
     },
     declaresCosts && {
-      title: 'Indiquer ce que vos parfums vous coûtent', to: '/parfums', text: "À côté du prix de chaque volume. Sans coût, pas de bénéfice.",
-      done: !!products.data?.some((p) => p.prices.length > 0) && products.data.every((p) => !p.isActive || p.prices.every((price) => price.costMillimes !== null))
-    },
-    user.can('stock.create') && {
-      title: 'Enregistrer le stock de départ', to: '/stock', text: 'Un parfum sans stock ne peut pas être vendu.', done: !!stock.data?.some((i) => i.quantityMilli > 0)
+      title: 'Indiquer ce que vos parfums vous coûtent', text: 'À côté du prix de chaque volume. Sans coût, pas de bénéfice.',
+      to: '/parfums', action: 'Indiquer', done: sellsSomething && !!products.data?.every((p) => !p.isActive || p.prices.every((price) => price.costMillimes !== null))
     },
     user.can('loyalty.manage') && {
-      title: 'Activer la fidélité', to: '/fidelite', text: 'Choisissez quel parfum peut être offert.', done: !!rules.data?.some((r) => r.isActive)
+      title: 'Activer la fidélité', text: 'Choisissez quel parfum peut être offert.', to: '/fidelite', action: 'Choisir', done: !!rules.data?.some((r) => r.isActive)
     },
     user.can('users.manage') && {
-      title: 'Créer un compte par employé', to: '/utilisateurs', text: 'Chaque action est enregistrée au nom de son auteur.', done: people > 1
-    },
-    user.can('backups.manage') && {
-      title: 'Garder une copie ailleurs', to: '/sauvegardes', text: "Sur une clé USB ou un autre disque, en cas de panne ou de vol de l'ordinateur.",
-      done: !!backups.data?.lastOutsideAt
+      title: 'Créer un compte par employé', text: 'Chaque action est enregistrée au nom de son auteur.', to: '/utilisateurs', action: 'Créer', done: people > 1
     }
   ].filter((task) => !!task)
   // Shown once everything is known, so that nothing flashes as "to do".
   const isKnown = ![settings, roles, products, stock, rules, backups].some((q) => q.isLoading)
-  // Once the shop sells, its figures come first and only what is left to do is listed.
-  const isRunning = seesDashboard && !!stock.data?.some((i) => i.kind === 'perfume' && i.quantityMilli > 0)
-  const listed = isRunning ? tasks.filter((task) => !task.done) : tasks
-  const steps = isKnown && tasks.some((task) => !task.done) && (
-    <Panel>
-      <h2 className="border-b px-5 py-4 text-lg font-semibold">{isRunning ? 'Encore à faire' : 'Pour bien démarrer'}</h2>
-      <ul className="divide-y">
-        {listed.map((task) => (
-          <li key={task.title}>
-            <Link
-              to={task.to}
-              className="flex items-center gap-4 px-5 py-4 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-            >
-              <span className={task.done ? 'grid size-7 place-items-center rounded-full bg-gold text-sidebar' : 'size-7 rounded-full border-2 border-input'}>
-                {task.done && <Check className="size-4" aria-label="Fait" />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{task.title}</span>
-                <span className="block text-sm text-muted-foreground">{task.text}</span>
-              </span>
-              <ArrowRight className="size-4 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  )
+  const next = isKnown ? essentials.find((task) => !task.done) : undefined
+  const remaining = isKnown && !next ? later.filter((task) => !task.done) : []
+  // Rows of zeros say nothing to someone who has not started.
+  const isEmpty = user.can('products.manage') && user.can('products.view') && !sellsSomething
   const shortcuts = SHORTCUTS.filter((s) => user.can(s.permission))
 
   return (
     <>
       <PageHeader
         title={`Bonjour ${user.fullName.split(' ')[0]}`}
-        actions={
-          <>
-            {seesDashboard && period.picker}
-            {user.can('sales.create') && <Button asChild><Link to="/vente"><ShoppingBag />Nouvelle vente</Link></Button>}
-          </>
-        }
+        actions={seesDashboard && !isEmpty && period.picker}
       />
       {!seesDashboard && shortcuts.length > 0 && (
         <nav aria-label="Raccourcis" className="grid grid-cols-[repeat(auto-fit,minmax(13rem,1fr))] gap-4">
@@ -112,9 +127,21 @@ export function HomePage() {
           ))}
         </nav>
       )}
-      {!isRunning && steps}
-      {seesDashboard && <Dashboard period={period} />}
-      {isRunning && steps}
+      {next && <Essentials tasks={essentials} next={next} />}
+      {seesDashboard && !isEmpty && <Dashboard period={period} />}
+      {remaining.length > 0 && (
+        <Panel guide="later">
+          <h2 className="border-b px-5 py-4 text-lg font-semibold">Quand vous aurez le temps</h2>
+          <ul className="divide-y">
+            {remaining.map((task) => (
+              <li key={task.title} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5">
+                <TaskText task={task} />
+                <Button variant="outline" size="sm" asChild><Link to={task.to}>{task.action}<span className="sr-only"> : {task.title}</span></Link></Button>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
       {alerts.length > 0 && (
         <Panel>
           <h2 className="border-b px-5 py-4 text-lg font-semibold">À réapprovisionner</h2>
@@ -130,7 +157,7 @@ export function HomePage() {
           {alerts.length > 8 && <p className="border-t px-5 py-3 text-sm"><Link to="/stock" className="underline underline-offset-4">Voir les {alerts.length} articles</Link></p>}
         </Panel>
       )}
-      {!seesDashboard && shortcuts.length === 0 && tasks.length === 0 && !user.can('sales.create') && (
+      {!seesDashboard && shortcuts.length === 0 && essentials.length + later.length === 0 && !user.can('sales.create') && (
         <Panel><EmptyState title="Votre compte est prêt" description="Un administrateur doit encore vous donner accès aux écrans de la boutique." /></Panel>
       )}
     </>

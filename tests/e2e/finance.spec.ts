@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 import { expect, go, login, nbsp, shot, stockShop, stubPrint, test, watchErrors } from './launch'
 
 const sellOne = async (page: Page, name: string): Promise<void> => {
-  await go(page, 'Vente rapide')
+  await go(page, 'Nouvelle vente')
   await page.getByRole('button', { name: nbsp(`Ajouter ${name} 30_ml`) }).click()
   await page.getByRole('button', { name: 'Encaisser la vente' }).click()
   await page.getByRole('button', { name: 'Valider la vente' }).click()
@@ -21,7 +21,7 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
   await shot(page, '40-dashboard-empty')
 
   await test.step('the owner sets the tax contained in the prices', async () => {
-    await go(page, 'Paramètres')
+    await go(page, 'Boutique')
     await page.getByLabel('TVA comprise dans vos prix').fill('19')
     await page.getByLabel('Matricule fiscal', { exact: false }).first().fill('0000000/A/M/000')
     await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click()
@@ -29,7 +29,7 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
   })
 
   await test.step('the drawer is opened from the reminder at the till', async () => {
-    await go(page, 'Vente rapide')
+    await go(page, 'Nouvelle vente')
     await shot(page, '41-pos-closed-drawer')
     await page.getByRole('link', { name: 'Ouvrir la caisse' }).click()
     await page.getByRole('button', { name: 'Ouvrir la caisse' }).click()
@@ -58,8 +58,7 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
     await shot(page, '42-finance-uncosted')
     await page.getByRole('link', { name: 'Indiquer les coûts' }).click()
     await expect(page.getByRole('row', { name: /Musk Velvet/ })).toContainText('sans coût')
-    await page.getByRole('button', { name: 'Actions pour Musk Velvet' }).click()
-    await page.getByRole('menuitem', { name: 'Modifier' }).click()
+    await page.getByRole('button', { name: 'Modifier Musk Velvet' }).click()
     await page.getByLabel(nbsp('Coût 30_ml')).fill('12')
     // 45 / 1,19 - 12
     await expect(page.getByRole('dialog')).toContainText(nbsp('25,815_DT'))
@@ -72,8 +71,7 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
 
   await test.step('a declared cost changes from a date, and is never blanked', async () => {
     await go(page, 'Parfums')
-    await page.getByRole('button', { name: 'Actions pour Musk Velvet' }).click()
-    await page.getByRole('menuitem', { name: 'Modifier' }).click()
+    await page.getByRole('button', { name: 'Modifier Musk Velvet' }).click()
     await expect(page.getByLabel('Nouveaux coûts à partir du')).toHaveCount(0)
     await page.getByLabel(nbsp('Coût 30_ml')).fill('')
     await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click()
@@ -143,15 +141,15 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
   })
 
   await test.step('the dashboard sums it up', async () => {
-    await go(page, 'Tableau de bord')
+    await go(page, 'Accueil')
     await expect(value(page, "Aujourd'hui")).toContainText(nbsp('45,000_DT'))
     await expect(page.getByRole('img', { name: /Évolution du chiffre d'affaires/ })).toBeVisible()
-    await expect(page.getByText('Encore à faire')).toBeVisible()
+    await expect(page.getByText('Quand vous aurez le temps')).toBeVisible()
     await shot(page, '47-dashboard')
     await page.getByRole('combobox', { name: 'Période' }).click()
     await page.getByRole('option', { name: "Aujourd'hui" }).click()
     await expect(value(page, "Aujourd'hui")).toHaveCount(1)
-    await expect(page.getByRole('link', { name: 'Paramètres' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('link', { name: 'Réglages' })).toBeInViewport({ ratio: 1 })
   })
   expect(errors).toEqual([])
 })

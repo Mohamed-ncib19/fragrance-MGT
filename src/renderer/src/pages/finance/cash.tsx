@@ -49,7 +49,7 @@ export function CashPage() {
         )}
       />
       {canCount && (
-        <Panel>
+        <Panel guide="cash">
           {state.isPending && <ListSkeleton rows={3} />}
           {state.isError && <ErrorState error={state.error} onRetry={() => void state.refetch()} />}
           {state.data && !open && <ClosedDrawer expected={state.data.expectedOpening} onOpen={() => setSheet('open')} />}
@@ -120,7 +120,7 @@ function History() {
   const entries = sessions.data?.pages.flatMap((page) => page.entries)
   const people = (s: CashSession): string => (s.closedByName && s.closedByName !== s.openedByName ? `${s.openedByName}, puis ${s.closedByName}` : s.openedByName)
   return (
-    <Panel>
+    <Panel guide="cash-history">
       <h2 className="border-b px-5 py-4 text-lg font-semibold">Comptages</h2>
       {sessions.isPending && <ListSkeleton rows={6} />}
       {sessions.isError && <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />}

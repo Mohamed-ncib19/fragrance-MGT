@@ -6,7 +6,7 @@ import type { PermissionKey } from '@shared/permissions'
 import type { SessionUser } from '@shared/types'
 import { appStateQuery, queryClient, sessionQuery, UserContext, useUser } from '@/lib/session'
 import { ErrorState } from '@/components/feedback'
-import { AppShell, PageFrame } from '@/components/layout/app-shell'
+import { AppShell, PageFrame, SettingsFrame } from '@/components/layout/app-shell'
 import { WindowBoundary } from '@/components/screen-boundary'
 import { CartProvider } from '@/lib/cart'
 import { AboutPage } from '@/pages/about'
@@ -74,13 +74,15 @@ function Inside({ user }: { user: SessionUser }) {
               <Route path="caisse" element={<Guard permission={['cash.manage', 'finance.view']}><CashPage /></Guard>} />
               <Route path="finances" element={<Guard permission="finance.view"><FinancePage /></Guard>} />
               <Route path="rapports" element={<Guard permission="reports.view"><ReportsPage /></Guard>} />
-              <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
-              <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
-              <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
-              <Route path="sauvegardes" element={<Guard permission="backups.manage"><BackupsPage /></Guard>} />
-              <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
+              <Route element={<SettingsFrame />}>
+                <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
+                <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
+                <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
+                <Route path="sauvegardes" element={<Guard permission="backups.manage"><BackupsPage /></Guard>} />
+                <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
+                <Route path="a-propos" element={<AboutPage />} />
+              </Route>
               <Route path="compte" element={<AccountPage />} />
-              <Route path="a-propos" element={<AboutPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Route>
@@ -97,6 +99,8 @@ export function App() {
       <Toaster
         // Beside the menu: the right side holds the buttons of the side panels.
         position="bottom-left"
+        // One at a time: a pile hides the screen behind it.
+        visibleToasts={1}
         offset={{ left: 'var(--toast-left)', bottom: '1.5rem' }}
         style={{
           '--normal-bg': 'var(--card)', '--normal-text': 'var(--card-foreground)', '--normal-border': 'var(--border)',

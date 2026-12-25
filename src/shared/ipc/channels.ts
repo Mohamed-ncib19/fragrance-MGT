@@ -10,7 +10,7 @@ export const CHANNELS = [
   'recovery.updateState', 'recovery.checkUpdate', 'recovery.installUpdate',
   'setup.saveDraft', 'setup.pickLogo', 'setup.pickBackup', 'setup.restore', 'setup.complete',
   'auth.me', 'auth.login', 'auth.logout', 'auth.changePassword', 'auth.recoverOwner',
-  'auth.renewRecoveryCode',
+  'auth.renewRecoveryCode', 'auth.guideSeen',
   'users.list', 'users.create', 'users.update', 'users.setActive', 'users.resetPassword',
   'roles.list', 'roles.create', 'roles.update', 'roles.remove',
   'settings.get', 'settings.update', 'settings.pickLogo',

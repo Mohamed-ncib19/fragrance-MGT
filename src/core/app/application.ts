@@ -407,6 +407,7 @@ export class Application {
         this.sessions.delete(windowId)
         if (actor) this.services.auth.logout(actor)
       },
+      'auth.guideSeen': (_input, call) => toSessionUser(this.services.auth.markGuideSeen(signedIn(call))),
       'auth.changePassword': async (input, call) =>
         toSessionUser(await this.services.auth.changePassword(signedIn(call), input)),
       'auth.recoverOwner': (input) => this.services.auth.recoverOwner(input),

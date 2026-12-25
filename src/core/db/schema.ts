@@ -115,6 +115,8 @@ export const users = sqliteTable(
     lockedUntil: integer('locked_until'),
     recoveryCodeHash: text('recovery_code_hash'),
     lastLoginAt: integer('last_login_at'),
+    /** When this person finished or skipped the guide. Null: show it at the next sign-in. */
+    guideSeenAt: integer('guide_seen_at'),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull()
   },

@@ -14,7 +14,8 @@ export const OWNER = { username: 'amira', password: 'jasmin-de-nuit' }
 
 export interface Boutique {
   dataDir: string
-  open(): Promise<{ app: ElectronApplication; page: Page }>
+  /** The guide of the first sign-in is skipped as soon as it shows, unless asked for. */
+  open(options?: { guide?: 'keep' }): Promise<{ app: ElectronApplication; page: Page }>
   /** Fills the setup through the same bridge as the interface. Demonstration data. */
   configure(page: Page): Promise<string>
 }
@@ -26,11 +27,12 @@ export const test = base.extend<{ boutique: Boutique }>({
     const running: ElectronApplication[] = []
     await use({
       dataDir,
-      async open() {
+      async open({ guide } = {}) {
         const app = await _electron.launch({ args: ['.', `--user-data-dir=${dataDir}`] })
         running.push(app)
         const page = await app.firstWindow()
         await page.waitForLoadState('domcontentloaded')
+        if (guide !== 'keep') await page.addLocatorHandler(page.getByRole('button', { name: 'Passer la visite' }), (skip) => skip.click())
         return { app, page }
       },
       async configure(page) {
@@ -75,7 +77,13 @@ export const watchErrors = (page: Page): string[] => {
   return errors
 }
 export const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
-export const go = (page: Page, name: string) => menu(page).getByRole('link', { name, exact: true }).click()
+const TABS = ['Boutique', 'Utilisateurs', 'Rôles et droits', 'Sauvegardes', "Journal d'activité", 'Application']
+/** By the menu, then by the tab for what lives under "Réglages". */
+export async function go(page: Page, name: string): Promise<void> {
+  if (!TABS.includes(name)) return menu(page).getByRole('link', { name, exact: true }).click()
+  await menu(page).getByRole('link', { name: 'Réglages' }).click()
+  await page.getByRole('navigation', { name: 'Réglages' }).getByRole('link', { name, exact: true }).click()
+}
 export const nbsp = (text: string): string => text.replaceAll('_', '\u00a0')
 
 /** Demonstration catalogue, through the same bridge as the screens. */

@@ -21,7 +21,7 @@ test('signing out on a busy computer shows the login, never an empty window', as
   await login(page)
   await expect(menu(page)).toBeVisible()
   await page.evaluate(() => window.misk.auth.logout())
-  await menu(page).getByRole('link', { name: 'Ventes', exact: true }).click()
+  await menu(page).getByRole('link', { name: 'Ventes passées', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
   expect(errors).toEqual([])
 })

@@ -34,6 +34,41 @@ describe('perfumes and bottle sizes', () => {
   })
 })
 
+describe('a new perfume with its starting stock', () => {
+  const form = (name: string, sizeId: number) => ({
+    name, code: '', brand: '', category: '', description: '', imageId: null, loyaltyEligible: true, thresholdMilli: null,
+    prices: [{ sizeId, priceMillimes: 45 * DT }], initialStockMilli: 500 * ML
+  })
+
+  it('can be sold at once, and its quantity comes from a recorded movement', async () => {
+    const { run, size } = await shop([])
+    const saved = await run('products.save', form('Musk Velvet', size(30)))
+    expect(saved).toMatchObject({ stockMilli: 500 * ML, status: 'ok' })
+    const { entries } = await run('stock.movements', {})
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ itemName: 'Musk Velvet', quantityMilli: 500 * ML, type: 'initial', reason: 'Stock de départ' })
+    const log = await run('audit.list', {})
+    expect(log.entries.map((e) => e.action)).toEqual(expect.arrayContaining(['stock.received', 'product.created']))
+  })
+
+  it('never changes the stock of a perfume that exists', async () => {
+    const { run, refused, products, size, itemOf, quantity } = await shop(['Musk Velvet'], 100 * ML)
+    expect((await refused('products.save', { ...form('Musk Velvet', size(30)), id: products[0]!.id })).code).toBe('INVALID_STATE')
+    expect(await quantity(itemOf(products[0]!.id))).toBe(100 * ML)
+    // Refused for its name: neither a perfume nor a movement is left behind.
+    const before = (await run('stock.movements', {})).entries.length
+    expect((await refused('products.save', form('musk velvet', size(30)))).code).toBe('CONFLICT')
+    expect((await run('stock.movements', {})).entries).toHaveLength(before)
+  })
+
+  it('needs the right to record stock', async () => {
+    const test = await shop([])
+    await employee(test, 'nour', ['products.view', 'products.manage'], 2)
+    expect((await test.refused('products.save', form('Musk Velvet', test.size(30)), 2)).code).toBe('FORBIDDEN')
+    expect((await test.run('products.save', { ...form('Musk Velvet', test.size(30)), initialStockMilli: null }, 2)).stockMilli).toBe(0)
+  })
+})
+
 describe('stock ledger', () => {
   it('records a blending with what was really used', async () => {
     const { run, refused, products, itemOf, quantity } = await shop(['Musk Velvet'], 0)

@@ -26,7 +26,7 @@ export function Dashboard({ period: { query, label } }: { period: ReturnType<typ
   const isToday = query.preset === 'today'
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-guide="figures" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {!isToday && (
           <Stat
             icon={CalendarDays} label="Aujourd'hui" value={today.revenueMillimes === null ? plural(today.saleCount, 'vente') : money(today.revenueMillimes)}

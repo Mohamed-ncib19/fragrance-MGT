@@ -38,23 +38,39 @@ export function ReceiveSheet({ items, itemId, onClose }: { items: StockItem[]; i
   })
   const lines = useFieldArray({ control: form.control, name: 'lines' })
   const [type, chosen] = useWatch({ control: form.control, name: ['type', 'lines'] })
-  const { error, setError, mutation } = useSave((values: ReceiveForm) => call(api.stock.receive(values)), 'Entrée de stock enregistrée', onClose)
+  const { error, setError, mutation } = useSave((values: ReceiveForm) => call(api.stock.receive(values)), 'Stock ajouté', onClose)
   const options = items.filter((i) => i.isActive).sort(byName).map(optionOf)
   const unitOf = (index: number): Unit => items.find((i) => i.id === chosen[index]?.itemId)?.unit ?? 'ml'
   const { errors } = form.formState
   return (
     <EditSheet
-      wide title="Entrée de stock" description="Ce qui entre dans la boutique : livraison d'un fournisseur ou stock de départ."
-      error={error} pending={mutation.isPending} submitLabel="Enregistrer l'entrée" onClose={onClose}
+      wide title="Ajouter du stock" description="La quantité indiquée s'ajoute à ce que vous avez déjà."
+      error={error} pending={mutation.isPending} submitLabel="Ajouter au stock" onClose={onClose}
       onSubmit={form.handleSubmit((values) => {
         setError(null)
         mutation.mutate(values, { onError: (failure) => setError(showFieldErrors(failure, form.setError, ['date', 'supplierId', 'reference'])) })
       })}
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid gap-4">
+        {lines.fields.map((line, index) => (
+          <div key={line.id} role="group" aria-label={`Article ${index + 1}`} className="grid grid-cols-[minmax(0,1fr)_8rem_9rem_2.25rem] items-start gap-3">
+            <SelectField control={form.control} name={`lines.${index}.itemId`} label="Article" numeric options={options} />
+            <AmountField control={form.control} name={`lines.${index}.quantityMilli`} kind={unitOf(index)} label="Quantité" key={`${line.id}-${unitOf(index)}`} />
+            <AmountField control={form.control} name={`lines.${index}.costMillimes`} kind="money" label="Coût total" hint="Facultatif" />
+            <Button
+              type="button" variant="ghost" size="icon" className="mt-5.5 text-destructive" aria-label={`Retirer l'article ${index + 1}`}
+              disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}
+            ><Trash2 /></Button>
+          </div>
+        ))}
+        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => lines.append({ itemId: blank, quantityMilli: blank, costMillimes: null })}>
+          <Plus />Ajouter un article
+        </Button>
+      </div>
+      <div className="grid gap-5 border-t pt-5 sm:grid-cols-2">
         <SelectField
-          control={form.control} name="type" label="Type d'entrée"
-          options={[{ value: 'purchase', label: 'Achat' }, { value: 'initial', label: 'Stock de départ' }]}
+          control={form.control} name="type" label="D'où vient ce stock"
+          options={[{ value: 'purchase', label: 'Un achat' }, { value: 'initial', label: 'Je l\'avais déjà' }]}
         />
         <Field label="Date" error={errors.date?.message}>
           {(props) => <Input {...props} type="date" max={businessDate(new Date())} {...form.register('date')} />}
@@ -72,22 +88,6 @@ export function ReceiveSheet({ items, itemId, onClose }: { items: StockItem[]; i
             </Field>
           </>
         )}
-      </div>
-      <div className="grid gap-4 border-t pt-5">
-        {lines.fields.map((line, index) => (
-          <div key={line.id} role="group" aria-label={`Article ${index + 1}`} className="grid grid-cols-[minmax(0,1fr)_8rem_9rem_2.25rem] items-start gap-3">
-            <SelectField control={form.control} name={`lines.${index}.itemId`} label="Article" numeric options={options} />
-            <AmountField control={form.control} name={`lines.${index}.quantityMilli`} kind={unitOf(index)} label="Quantité" key={`${line.id}-${unitOf(index)}`} />
-            <AmountField control={form.control} name={`lines.${index}.costMillimes`} kind="money" label="Coût total" hint="Facultatif" />
-            <Button
-              type="button" variant="ghost" size="icon" className="mt-5.5 text-destructive" aria-label={`Retirer l'article ${index + 1}`}
-              disabled={lines.fields.length === 1} onClick={() => lines.remove(index)}
-            ><Trash2 /></Button>
-          </div>
-        ))}
-        <Button type="button" variant="outline" size="sm" className="justify-self-start" onClick={() => lines.append({ itemId: blank, quantityMilli: blank, costMillimes: null })}>
-          <Plus />Ajouter un article
-        </Button>
       </div>
     </EditSheet>
   )
@@ -260,7 +260,7 @@ export function SuppliersSheet({ onClose }: { onClose: () => void }) {
       <SheetContent className="gap-0 data-[side=right]:sm:max-w-lg">
         <SheetHeader className="border-b p-6">
           <SheetTitle className="text-xl font-semibold tracking-tight">Fournisseurs</SheetTitle>
-          <SheetDescription>À choisir lors d'une entrée de stock.</SheetDescription>
+          <SheetDescription>À choisir quand vous ajoutez du stock.</SheetDescription>
         </SheetHeader>
         <div className="grid flex-1 content-start gap-5 overflow-y-auto p-6">
           {suppliers.isPending && <ListSkeleton rows={3} />}
