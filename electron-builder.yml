@@ -59,3 +59,10 @@ nsis:
   language: '1036'
   # Uninstalling must never delete the boutique's data.
   deleteAppDataOnUninstall: false
+
+# Written into the application: where it looks for new versions. Read without any
+# account, so the repository holding the releases must be public.
+publish:
+  provider: github
+  owner: Mohamed-ncib19
+  repo: fragrance-MGT

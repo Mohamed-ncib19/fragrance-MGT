@@ -1,11 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, call } from '@/lib/api'
+import { useCart } from '@/lib/cart'
 import { useUser } from '@/lib/session'
 import { ErrorState, ListSkeleton, PageHeader, Panel } from '@/components/feedback'
+import { UpdatePanel } from '@/components/update-panel'
 import { Button } from '@/components/ui/button'
 
 export function AboutPage() {
   const user = useUser()
+  const { cart } = useCart()
   const info = useQuery({ queryKey: ['app-info'], queryFn: () => call(api.app.info()) })
   return (
     <>
@@ -37,6 +40,14 @@ export function AboutPage() {
           </div>
         )}
       </Panel>
+      {user.can('updates.manage') && (
+        <Panel className="p-6">
+          <UpdatePanel
+            check={api.updates.check} install={api.updates.install}
+            blocked={cart.lines.length > 0 ? 'Une vente est en cours. Terminez-la ou videz le panier avant d\'installer.' : null}
+          />
+        </Panel>
+      )}
     </>
   )
 }

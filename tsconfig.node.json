@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2023"],
+    "allowJs": true,
     "types": ["node", "electron-vite/node"],
     "paths": { "@shared/*": ["./src/shared/*"], "@core/*": ["./src/core/*"] }
   },

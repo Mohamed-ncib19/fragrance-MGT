@@ -12,6 +12,7 @@
 | `pnpm dist:dir` | Packaged application, without installer |
 | `pnpm dist` | Windows installer |
 | `pnpm test:packaged <folder>` | Starts a packaged application and checks it |
+| `node scripts/check-release.mjs` | Says whether the version may be published |
 
 No environment variable is needed, so there is no `.env` file.
 
@@ -52,6 +53,8 @@ refusing `UPDATE` and `DELETE`, as in `drizzle/0001_ledger_protection.sql`.
 - `tests/core` runs the business logic on real SQLite files, without Electron.
 - `tests/e2e` runs the built application. Screenshots go to
   `test-results/screens`.
+- `scripts/test-installer.mjs` installs, updates and uninstalls the application for
+  real. It runs on GitHub's computers at each push and refuses to run elsewhere.
 
 ## If packaging fails with EBUSY
 
@@ -64,5 +67,5 @@ pnpm exec electron-builder --win --dir --publish never --config.directories.outp
 
 ## Git
 
-Work on `main`. `production` will receive validated releases only and is never
-force-pushed. Never commit databases, backups, client files or secrets.
+Work on `main`. `production` receives validated releases only and is never
+force-pushed: see [RELEASE.md](RELEASE.md). Never commit databases, backups, client files or secrets.

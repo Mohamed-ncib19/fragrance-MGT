@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
-## [0.1.0] — unreleased
+## [0.1.0] — 2026-12-25
 
 ### Added
 - Point of sale: search, bottle sizes, customer, discounts, change, receipt.
@@ -20,6 +20,8 @@ Versions follow [semantic versioning](https://semver.org).
   computer and in a second folder (USB key, disk, network, synchronised folder).
 - Restoration of a checked backup, from the application, from a new computer or
   from the recovery screen. The current data is saved first.
+- Updates from GitHub Releases: found and downloaded in the background, checked by
+  SHA-512, installed only on request and after a backup. Also from the recovery screen.
 - First-launch setup in three steps, resumed if the application is closed midway.
 - Owner recovery code, shown once.
 - Login, password change, growing delay after repeated failures.

@@ -5,12 +5,13 @@ import { afterEach } from 'vitest'
 import { Application, type Desktop } from '@core/app/application'
 import { silentLogger } from '@core/app/logger'
 import { appPaths, type AppPaths } from '@core/app/paths'
+import type { UpdateSource } from '@core/app/updates'
 import type { Channel, InputOf, OutputOf } from '@shared/ipc/contract'
 import type { PermissionKey } from '@shared/permissions'
 import type { Discount } from '@shared/pricing'
 import type { AppErrorShape, Result } from '@shared/result'
 import type { Settings, SetupInput } from '@shared/schemas'
-import type { LoyaltyRule, ProductSummary } from '@shared/types'
+import type { AvailableUpdate, LoyaltyRule, ProductSummary } from '@shared/types'
 
 export const MIGRATIONS = path.resolve('drizzle')
 export const OWNER = { username: 'amira', password: 'jasmin-de-nuit' }
@@ -31,10 +32,20 @@ export interface TestApp {
   app: Application
   paths: AppPaths
   clock: { now: Date; advance(ms: number): void }
+  /** Stands for GitHub and for the installer. */
+  releases: {
+    latest: AvailableUpdate | null
+    /** Thrown by the step of that name. */
+    failure: { check?: Error; download?: Error; install?: Error }
+    /** Set to keep a step waiting. */
+    wait: { check?: Promise<void>; download?: Promise<void> }
+    downloads: string[]
+    installs: number
+  }
   desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string; backup: string | null; folder: string | null }
 }
 
-export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 24, 10, 0)): TestApp {
+export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 24, 10, 0), version = '1.0.0'): TestApp {
   const clock = {
     now: at,
     advance(ms: number) {
@@ -54,13 +65,32 @@ export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 2
       return Buffer.from('%PDF-test')
     }
   }
+  const releases: TestApp['releases'] = { latest: null, failure: {}, wait: {}, downloads: [], installs: 0 }
+  const updates: UpdateSource = {
+    async check() {
+      await releases.wait.check
+      if (releases.failure.check) throw releases.failure.check
+      return releases.latest
+    },
+    async download(onProgress) {
+      const { version } = releases.latest!
+      onProgress(41.7)
+      await releases.wait.download
+      if (releases.failure.download) throw releases.failure.download
+      releases.downloads.push(version)
+    },
+    install() {
+      if (releases.failure.install) throw releases.failure.install
+      releases.installs++
+    }
+  }
   const app = new Application({
-    paths, desktop, version: '0.0.0-test', logger: silentLogger, now: () => clock.now,
+    paths, desktop, updates, version, logger: silentLogger, now: () => clock.now,
     // Cheap on purpose: the real cost is covered in password.test.ts.
     passwordCost: { N: 16, r: 1, p: 1 }
   })
   cleanups.push(() => app.close())
-  return { app, paths, clock, desktop: state }
+  return { app, paths, clock, releases, desktop: state }
 }
 
 /** Demonstration data, no real customer or business. */

@@ -120,6 +120,9 @@ login) or `authenticated` explicitly. A test fails if any operation omits it.
   and passes on only what the user picked. A backup to restore is named by a token.
 - A backup file is not trusted: only expected names are accepted inside it, and
   none of them becomes a path.
+- Updates come from one address, written in the package. Each download is checked by
+  SHA-512; nothing is installed without a click by someone holding `updates.manage`,
+  nor before a backup has succeeded. See [RELEASE.md](RELEASE.md).
 - `backups.manage` is as strong as the owner's account: a backup holds everything,
   and restoring one replaces the accounts. Restoring asks for the password again.
 

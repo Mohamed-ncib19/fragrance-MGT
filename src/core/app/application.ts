@@ -9,7 +9,7 @@ import { schemaVersion } from '../db/migrate'
 import { accessService } from '../services/access'
 import { loadActor, requirePermission, toSessionUser, type Actor } from '../services/actor'
 import { attachmentService } from '../services/attachments'
-import { listAudit } from '../services/audit'
+import { listAudit, recordAudit } from '../services/audit'
 import { authService } from '../services/auth'
 import { backupService } from '../services/backups'
 import { cashService } from '../services/cash'
@@ -29,6 +29,7 @@ import { stockService } from '../services/stock'
 import type { Logger } from './logger'
 import type { AppPaths } from './paths'
 import { setAside, start } from './startup'
+import { updateService, type UpdateSource } from './updates'
 
 export type SaveFormat = 'pdf' | 'xlsx' | 'miskbackup'
 
@@ -52,6 +53,8 @@ export interface ApplicationOptions {
   version: string
   logger: Logger
   desktop: Desktop
+  /** Null when this copy cannot update itself. */
+  updates?: UpdateSource | null
   now?: () => Date
   passwordCost?: ScryptCost
 }
@@ -92,6 +95,9 @@ type Handlers = {
   [C in Channel]: (input: ParsedInputOf<C>, call: Call) => OutputOf<C> | Promise<OutputOf<C>>
 }
 
+/** Still answered while an update is being installed. */
+const WHILE_INSTALLING: readonly string[] = ['app.state', 'updates.state', 'recovery.updateState'] satisfies Channel[]
+
 const PHASES: Record<StartupStatus, 'setup' | 'ready' | 'recovery'> = {
   fresh: 'setup',
   setup_in_progress: 'setup',
@@ -112,9 +118,12 @@ export class Application {
   /** Backup unpacked and checked, waiting for a confirmation. */
   private staged: Staged | null = null
   private isRestoring = false
+  /** Survives a restoration, and works without a database. */
+  private readonly updates: ReturnType<typeof updateService>
 
   constructor(private readonly options: ApplicationOptions) {
     this.now = options.now ?? (() => new Date())
+    this.updates = updateService(options.updates ?? null, options.version, this.now, options.logger)
     this.handlers = this.createHandlers()
     // Left by a crash: nothing in there is needed once the application starts.
     fs.rmSync(path.join(options.paths.root, 'temp'), { recursive: true, force: true })
@@ -143,6 +152,9 @@ export class Application {
       const operation = contract[channel as Channel]
       if (this.isRestoring && channel !== 'app.state') {
         throw new AppError('INVALID_STATE', 'Une restauration est en cours. Patientez quelques instants.')
+      }
+      if (this.updates.isInstalling() && !WHILE_INSTALLING.includes(channel)) {
+        throw new AppError('INVALID_STATE', "La mise à jour s'installe. L'application va se rouvrir toute seule.")
       }
       if (operation.when !== 'any' && operation.when !== PHASES[this.status]) {
         throw new AppError('INVALID_STATE', "Cette action n'est pas disponible pour le moment.")
@@ -198,12 +210,36 @@ export class Application {
 
   /** Called from time to time by the main process. Never disturbs the person at the till. */
   async runScheduled(): Promise<void> {
-    if (this.status !== 'ready' || this.isRestoring) return
+    if (this.status !== 'ready' || this.isRestoring || this.updates.isInstalling()) return
     try {
       await this.services.backups.runDue()
     } catch (error) {
       this.options.logger.error('Automatic backup failed', error)
     }
+  }
+
+  /** Called from time to time by the main process, whatever the state of the data. */
+  checkForUpdate(): Promise<void> {
+    return this.updates.check()
+  }
+
+  /** Saves the data, then hands over to the installer. Any failure leaves this version running. */
+  private async installUpdate(actor: Actor | null): Promise<void> {
+    const { logger, version } = this.options
+    await this.updates.install(async (update) => {
+      try {
+        if (this.live && this.status === 'ready') {
+          await this.services.backups.keep('update', actor)
+          this.live.db.write((tx) =>
+            recordAudit(tx, { at: this.now(), actor, action: 'update.started', before: { version }, after: { version: update.version } })
+          )
+        }
+      } catch (error) {
+        logger.error('Backup before update failed', error)
+        const reason = fileProblem(error)?.message ?? "Une erreur inattendue s'est produite."
+        throw new AppError('CONFLICT', `La sauvegarde préalable a échoué : rien n'a été installé. ${reason}`)
+      }
+    })
   }
 
   /** Unpacks and checks a backup. Nothing of the current data changes. */
@@ -308,6 +344,12 @@ export class Application {
       return file ? this.services.files.addImage(file) : null
     }
 
+    // Answers at once: the download can take minutes.
+    const checkUpdate = () => {
+      void this.updates.check()
+      return this.updates.state()
+    }
+
     return {
       'app.state': () => this.state(),
       'app.info': () => ({
@@ -330,6 +372,9 @@ export class Application {
       },
       'recovery.pickBackup': async () => this.stage(await desktop.pickBackup(paths.backups)),
       'recovery.restore': ({ token }) => this.restore(token, null),
+      'recovery.updateState': () => this.updates.state(),
+      'recovery.checkUpdate': checkUpdate,
+      'recovery.installUpdate': () => this.installUpdate(null),
 
       'setup.saveDraft': (draft) => {
         this.services.setup.saveDraft(draft)
@@ -465,6 +510,10 @@ export class Application {
         await this.services.auth.confirmPassword(actor, password)
         return this.restore(token, actor)
       },
+
+      'updates.state': () => this.updates.state(),
+      'updates.check': checkUpdate,
+      'updates.install': (_input, call) => this.installUpdate(signedIn(call)),
 
       'audit.list': (query, call) => {
         if (!this.live) throw new AppError('INVALID_STATE', "La base de données n'est pas ouverte.")

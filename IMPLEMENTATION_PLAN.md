@@ -65,11 +65,12 @@ restored one. A real power cut was not tried.
 - [ ] Mapping profiles, transformations, validation, duplicates
 - [ ] Preview, confirmation, report, undo
 
-## Phase 6 — Updates and deployment — *needs a public GitHub repository*
-- [ ] `production` branch workflow, version checks, release
-- [ ] In-app update screen, deferral, never during a sale
-- [ ] Windows installer with icon — builds since Phase 1, still to be installed
-      and updated on a real machine
+## Phase 6 — Updates and deployment
+- [x] Version rules, checked before building and before publishing
+- [x] Update screen: progress, notes, confirmation, deferral, never during a sale
+- [x] Backup before installing; update possible from the recovery screen
+- [ ] `production` workflow and first release on GitHub
+- [ ] Installation, update and removal on GitHub's Windows computers
 
 ## Phase 7 — Final QA
 - [ ] End-to-end scenarios, security review, performance with 5 years of data

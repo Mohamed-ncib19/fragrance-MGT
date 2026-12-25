@@ -1,16 +1,16 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
-  Banknote, Boxes, ChartColumn, Contact, DatabaseBackup, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
+  ArrowDownToLine, Banknote, Boxes, ChartColumn, Contact, DatabaseBackup, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
   SprayCan, Users, Wallet,
   type LucideIcon
 } from 'lucide-react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ScreenBoundary } from '@/components/screen-boundary'
 import type { PermissionKey } from '@shared/permissions'
 import { api, call } from '@/lib/api'
 import { Flame, Logo } from '@/components/brand/logo'
-import { appStateQuery, startSession, useUser } from '@/lib/session'
+import { appStateQuery, startSession, updateQuery, useUser } from '@/lib/session'
 
 interface NavItem {
   to: string
@@ -73,6 +73,7 @@ export function AppShell() {
   const user = useUser()
   const { pathname } = useLocation()
   const { data: state } = useQuery(appStateQuery)
+  const { data: update } = useQuery({ ...updateQuery(), enabled: user.can('updates.manage') })
   const logout = useMutation({
     mutationFn: () => call(api.auth.logout()),
     onSettled: () => startSession(null)
@@ -110,6 +111,16 @@ export function AppShell() {
           })}
         </div>
         <div className="grid gap-1 border-t border-sidebar-border pt-3">
+          {update?.status === 'ready' && pathname !== '/a-propos' && (
+            <Link
+              to="/a-propos"
+              title={`Version ${update.available?.version} prête à installer`}
+              className="mb-2 flex h-9 items-center gap-3 rounded-lg bg-gold px-3 text-sm font-medium text-sidebar outline-none hover:bg-gold/90 focus-visible:ring-2 focus-visible:ring-sidebar-accent-foreground"
+            >
+              <ArrowDownToLine className="size-4.5 shrink-0" />
+              <span className="truncate max-lg:sr-only">Mise à jour prête</span>
+            </Link>
+          )}
           <div className="flex items-center gap-1 max-lg:flex-col">
             <div className="min-w-0 flex-1 pl-3 max-lg:sr-only">
               <p className="truncate text-sm font-medium text-sidebar-accent-foreground" title={user.fullName}>{user.fullName}</p>

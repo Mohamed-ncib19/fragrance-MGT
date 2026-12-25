@@ -5,6 +5,7 @@ import { api, call, errorMessage } from '@/lib/api'
 import { appStateQuery, queryClient } from '@/lib/session'
 import { SubmitButton } from '@/components/feedback'
 import { Field, FormError } from '@/components/form'
+import { UpdatePanel } from '@/components/update-panel'
 import { PickBackup } from '@/components/pick-backup'
 import { EntryLayout, Wordmark } from '@/components/layout/entry-layout'
 import { Button } from '@/components/ui/button'
@@ -45,6 +46,12 @@ export function RecoveryPage({ state }: { state: AppState }) {
   const message = MESSAGES[state.status]
   /** Newer data is intact: only a newer application may touch it. */
   const canReplace = state.status !== 'database_too_new'
+  const isCuredByUpdate = state.status === 'database_too_new' || state.status === 'migration_failed'
+  const updates = (
+    <div className="mt-8 border-t pt-6">
+      <UpdatePanel read={api.recovery.updateState} check={api.recovery.checkUpdate} install={api.recovery.installUpdate} />
+    </div>
+  )
 
   return (
     <EntryLayout side={<Wordmark />}>
@@ -62,8 +69,9 @@ export function RecoveryPage({ state }: { state: AppState }) {
           Ouvrir le dossier
         </Button>
       </div>
+      {isCuredByUpdate && updates}
       {canReplace && (
-        <section className="mt-10 grid gap-3 border-t pt-6">
+        <section className="mt-8 grid gap-3 border-t pt-6">
           <div>
             <h2 className="font-medium">Restaurer une sauvegarde</h2>
             <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">
@@ -73,6 +81,7 @@ export function RecoveryPage({ state }: { state: AppState }) {
           <PickBackup pick={api.recovery.pickBackup} restore={api.recovery.restore} />
         </section>
       )}
+      {!isCuredByUpdate && updates}
       {canReplace && (
         <form
           className="mt-8 grid max-w-md gap-4 border-t pt-6"

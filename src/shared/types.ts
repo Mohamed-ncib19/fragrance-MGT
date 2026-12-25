@@ -92,6 +92,31 @@ export interface AppInfo {
   schemaVersion: number
 }
 
+export type UpdateStatus =
+  /** Started from the sources: only an installed copy can update itself. */
+  | 'unsupported'
+  | 'idle' | 'checking' | 'current' | 'downloading' | 'ready' | 'installing'
+
+export interface AvailableUpdate {
+  version: string
+  /** Moment of publication, when known. */
+  publishedAt: number | null
+  /** Plain text written for the boutique. */
+  notes: string
+}
+
+export interface UpdateState {
+  currentVersion: string
+  status: UpdateStatus
+  available: AvailableUpdate | null
+  /** While downloading. */
+  percent: number | null
+  /** Last time the service answered. */
+  checkedAt: number | null
+  /** Why the last attempt failed. */
+  problem: string | null
+}
+
 export type SettingsView = Settings & { logo: string | null }
 
 // ------------------------------------------------------------------ boutique

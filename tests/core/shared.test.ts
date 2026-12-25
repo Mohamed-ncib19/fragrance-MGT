@@ -66,7 +66,8 @@ describe('operation list', () => {
     const open = Object.entries(contract).filter(([, o]) => o.access === 'public').map(([name]) => name)
     expect(open.sort()).toEqual([
       'app.state', 'auth.login', 'auth.logout', 'auth.me', 'auth.recoverOwner',
-      'recovery.openDataFolder', 'recovery.pickBackup', 'recovery.restore', 'recovery.retry', 'recovery.startFresh',
+      'recovery.checkUpdate', 'recovery.installUpdate', 'recovery.openDataFolder', 'recovery.pickBackup', 'recovery.restore', 'recovery.retry',
+      'recovery.startFresh', 'recovery.updateState',
       'setup.complete', 'setup.pickBackup', 'setup.pickLogo', 'setup.restore', 'setup.saveDraft'
     ])
   })
@@ -76,7 +77,7 @@ describe('default roles', () => {
   it('keeps finances and stock corrections away from sellers', () => {
     const seller = DEFAULT_ROLES.find((r) => r.name === 'Vendeur')!
     expect(seller.permissions).not.toEqual(expect.arrayContaining(['finance.view']))
-    for (const key of ['finance.view', 'finance.manage', 'reports.view', 'stock.adjust', 'users.manage'] as const) {
+    for (const key of ['finance.view', 'finance.manage', 'reports.view', 'stock.adjust', 'users.manage', 'updates.manage'] as const) {
       expect(seller.permissions).not.toContain(key)
     }
   })

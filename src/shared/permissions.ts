@@ -55,6 +55,7 @@ export const PERMISSION_GROUPS = [
       { key: 'users.manage', label: 'Gérer les utilisateurs et les rôles', sensitive: true },
       { key: 'settings.manage', label: 'Modifier les paramètres de la boutique', sensitive: true },
       { key: 'backups.manage', label: 'Sauvegarder et restaurer les données', sensitive: true },
+      { key: 'updates.manage', label: "Installer les mises à jour de l'application", sensitive: true },
       { key: 'audit.view', label: "Consulter le journal d'activité", sensitive: true }
     ]
   }

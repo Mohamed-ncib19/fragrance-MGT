@@ -5,14 +5,18 @@ perfumes. It works without Internet, and all data stays on the computer.
 
 ## Status
 
-Version 0.1.0, in development. **Not ready for daily use.**
+Version 0.1.0: **for discovery and trials, not for daily use yet.**
+
+**[Download the Windows installer](https://github.com/Mohamed-ncib19/fragrance-MGT/releases/latest)**.
+Installation steps, in French, are on that page.
 
 Available: point of sale with receipts and refunds, perfumes and bottle sizes,
 stock with preparations and suppliers, customers, loyalty, dashboard, finances,
 cash drawer, reports with PDF and Excel export, backups and restoration, users and
-permissions, activity log, settings, first-launch setup and recovery screens. The interface is in French.
+permissions, activity log, settings, first-launch setup, recovery screens and automatic
+updates. The interface is in French.
 
-Not built yet: imports, automatic updates. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Not built yet: imports. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Start
 
@@ -32,5 +36,5 @@ The first install downloads Electron and can take several minutes.
 - [DATABASE.md](DATABASE.md) — tables, ledgers, migrations
 - [BUSINESS_RULES.md](BUSINESS_RULES.md) — confirmed rules and open questions
 - [TECH_STACK.md](TECH_STACK.md) — libraries and why
-- [RELEASE.md](RELEASE.md) — release and update design
+- [RELEASE.md](RELEASE.md) — how to publish a version, how updates work
 - [CHANGELOG.md](CHANGELOG.md)

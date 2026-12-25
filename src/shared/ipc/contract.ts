@@ -5,7 +5,7 @@ import * as s from '../schemas'
 import type {
   AppInfo, AppState, AuditPage, BackupPreview, BackupState, BottleSize, CashSessionPage, CashState, Catalog, CustomerDetail, CustomerSummary, Dashboard,
   ExpenseList, ExportedFile, FinanceSummary, JournalPage, LogoFile, LoyaltyMember, LoyaltyRule, MovementPage, ProductSummary, Quote,
-  Report, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView, StockItem, Supplier, UserSummary
+  Report, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView, StockItem, Supplier, UpdateState, UserSummary
 } from '../types'
 
 /**
@@ -49,6 +49,10 @@ export const contract = {
   ),
   'recovery.pickBackup': op<BackupPreview | null>()('public', nothing, 'recovery'),
   'recovery.restore': op<AppState>()('public', s.restoreSchema, 'recovery'),
+  // Nobody can sign in here, and a newer version may be the only way out.
+  'recovery.updateState': op<UpdateState>()('public', nothing, 'recovery'),
+  'recovery.checkUpdate': op<UpdateState>()('public', nothing, 'recovery'),
+  'recovery.installUpdate': op<void>()('public', nothing, 'recovery'),
 
   'setup.saveDraft': op<void>()('public', s.setupDraftSchema, 'setup'),
   'setup.pickLogo': op<LogoFile | null>()('public', nothing, 'setup'),
@@ -144,6 +148,10 @@ export const contract = {
   'backups.pick': op<BackupPreview | null>()('backups.manage', nothing),
   'backups.preview': op<BackupPreview>()('backups.manage', s.idSchema),
   'backups.restore': op<AppState>()('backups.manage', s.confirmedRestoreSchema),
+
+  'updates.state': op<UpdateState>()('updates.manage', nothing),
+  'updates.check': op<UpdateState>()('updates.manage', nothing),
+  'updates.install': op<void>()('updates.manage', nothing),
 
   'audit.list': op<AuditPage>()('audit.view', s.auditQuerySchema)
 } as const

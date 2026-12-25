@@ -1,6 +1,7 @@
 import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import type { PermissionKey } from '@shared/permissions'
-import type { AppState, SessionUser } from '@shared/types'
+import type { Result } from '@shared/result'
+import type { AppState, SessionUser, UpdateState } from '@shared/types'
 import { ApiError, api, call } from './api'
 
 export const appStateQuery = queryOptions({
@@ -24,6 +25,15 @@ export const settingsQuery = queryOptions({
 export const backupsQuery = queryOptions({
   queryKey: ['backups'],
   queryFn: () => call(api.backups.state())
+})
+
+const BUSY: readonly UpdateState['status'][] = ['checking', 'downloading', 'installing']
+
+/** Read often while something moves, rarely otherwise. The recovery screen has its own access. */
+export const updateQuery = (read: () => Promise<Result<UpdateState>> = api.updates.state) => queryOptions({
+  queryKey: ['update'],
+  queryFn: () => call(read()),
+  refetchInterval: ({ state: { data } }) => (data?.status === 'unsupported' ? false : data && BUSY.includes(data.status) ? 700 : 60_000)
 })
 
 /** Rights may have changed since the screen opened: read them again. */

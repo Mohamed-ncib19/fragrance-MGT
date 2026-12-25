@@ -83,6 +83,7 @@ const ACTIONS: Record<string, string> = {
   'backup.created': 'Sauvegarde créée',
   'backup.configured': 'Sauvegardes réglées',
   'backup.restored': 'Données restaurées',
+  'update.started': "Mise à jour de l'application lancée",
   'supplier.created': 'Fournisseur ajouté',
   'supplier.updated': 'Fournisseur modifié',
   'customer.created': 'Client ajouté',
@@ -113,5 +114,6 @@ export const AUDIT_DOMAINS = [
   { value: 'user', label: 'Utilisateurs' },
   { value: 'role', label: 'Rôles' },
   { value: 'settings', label: 'Paramètres' },
-  { value: 'backup', label: 'Sauvegardes' }
+  { value: 'backup', label: 'Sauvegardes' },
+  { value: 'update', label: 'Mises à jour' }
 ] as const

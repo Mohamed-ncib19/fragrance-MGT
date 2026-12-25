@@ -39,7 +39,10 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
   renderer.
 - **TypeScript 6.0**, not 7: typescript-eslint supports only versions below 6.1.
 - **Vitest 5** for business logic, **Playwright** driving the real Electron app.
-- **electron-builder 26** (NSIS), packaging the Electron copy in `node_modules` and **electron-updater 6** (Phase 6).
+- **electron-builder 26** (NSIS), packaging the Electron copy in `node_modules`, and
+  **electron-updater 6**, bundled like the other libraries.
+- **GitHub Actions**, free for public repositories, with GitHub's own actions only,
+  each pinned to a commit.
 
 ## Planned for later phases
 

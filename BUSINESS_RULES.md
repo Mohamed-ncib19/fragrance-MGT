@@ -139,10 +139,11 @@ Cash drawer
 - **Restoring** brings everything back to that moment, accounts and passwords
   included. Only the backup settings stay those of today.
 
-- **Four permissions added** to those of the brief: importing data
+- **Five permissions added** to those of the brief: importing data
   (`imports.manage`), reading the activity log (`audit.view`), exceeding the
-  discount limit (`sales.discount`) and counting the drawer (`cash.manage`). The
-  last one is in the default roles of new installations only: an administrator
+  discount limit (`sales.discount`), installing updates (`updates.manage`, owner and
+  administrators only by default) and counting the drawer (`cash.manage`). The last
+  one is in the default roles of new installations only: an administrator
   gives it to roles that already exist.
 
 ## 5. Open questions
