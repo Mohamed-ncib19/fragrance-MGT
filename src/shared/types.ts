@@ -532,3 +532,54 @@ export interface Dashboard {
 export interface ExportedFile {
   name: string
 }
+
+// ------------------------------------------------------------------- backups
+
+/** `restore`: before a restoration. `migration`: before the database changes version. `update`: before the application does. */
+export type BackupKind = 'manual' | 'auto' | 'restore' | 'migration' | 'update'
+
+export interface BackupEntry {
+  id: number
+  at: number
+  kind: BackupKind
+  folder: string
+  fileName: string
+  sizeBytes: number | null
+  error: string | null
+  byName: string
+  /** False when the file was moved, deleted, or its disk is not connected. */
+  isAvailable: boolean
+}
+
+export interface BackupState {
+  autoBackup: 'off' | 'daily' | 'weekly'
+  /** Always used, on this computer. */
+  localFolder: string
+  /** Chosen by the boutique, ideally on another disk. */
+  folder: string | null
+  isFolderAvailable: boolean
+  /** False when it shares the disk of the data: both would be lost together. */
+  isFolderOutside: boolean
+  /** Last one that can be used, wherever it is. */
+  lastSuccessAt: number | null
+  /** Last one written to another disk, or to a folder copied online. */
+  lastOutsideAt: number | null
+  entries: BackupEntry[]
+}
+
+/** What a chosen backup holds, read from its content and not from its name. */
+export interface BackupPreview {
+  /** Names the prepared copy; the window never handles a path. */
+  token: string
+  fileName: string
+  createdAt: number
+  boutique: string
+  products: number
+  customers: number
+  sales: number
+  lastSaleAt: number | null
+  /** Sales of this computer that the backup does not hold. Null: no data here. */
+  missingSales: number | null
+  /** Pictures live beside the database: copies made before an update have none. */
+  hasImages: boolean
+}

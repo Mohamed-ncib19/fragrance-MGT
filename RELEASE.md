@@ -34,7 +34,7 @@ Releases are not numbered from the CI run counter, because the version must tell
 - Download in the background with progress; show the release notes.
 - Install only after confirmation. The update can be postponed.
 - Installation is refused while a sale is open or being saved.
-- A backup is made before installing, and again by the migration runner if the
+- A backup is made before installing (`backups.keep('update')`, already there), and again by the migration runner if the
   database structure changes.
 - If the download is interrupted or its checksum is wrong, the current version
   stays in place.

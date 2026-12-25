@@ -10,6 +10,7 @@ import { CartProvider } from '@/lib/cart'
 import { AboutPage } from '@/pages/about'
 import { AccountPage, FirstPasswordPage } from '@/pages/account'
 import { AuditPage } from '@/pages/audit'
+import { BackupsPage } from '@/pages/backups'
 import { CashPage } from '@/pages/finance/cash'
 import { FinancePage } from '@/pages/finance/finance'
 import { ReportsPage } from '@/pages/finance/reports'
@@ -71,6 +72,7 @@ function Gate() {
               <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
               <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
               <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />
+              <Route path="sauvegardes" element={<Guard permission="backups.manage"><BackupsPage /></Guard>} />
               <Route path="parametres" element={<Guard permission="settings.manage"><SettingsPage /></Guard>} />
               <Route path="compte" element={<AccountPage />} />
               <Route path="a-propos" element={<AboutPage />} />

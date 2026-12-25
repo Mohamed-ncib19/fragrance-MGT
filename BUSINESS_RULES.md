@@ -131,6 +131,14 @@ Cash drawer
   down. It is the only way back in if the owner forgets their password, since
   there is no online account to reset it.
 
+- **Backups**: every day unless changed, soon after the application opens, on the
+  computer. The boutique should add a second folder on another disk: the screen says
+  so until it is done, and a folder on the same disk does not count.
+- **Backups kept**: the last 30 automatic ones in each folder. The others stay until
+  someone deletes them.
+- **Restoring** brings everything back to that moment, accounts and passwords
+  included. Only the backup settings stay those of today.
+
 - **Four permissions added** to those of the brief: importing data
   (`imports.manage`), reading the activity log (`audit.view`), exceeding the
   discount limit (`sales.discount`) and counting the drawer (`cash.manage`). The

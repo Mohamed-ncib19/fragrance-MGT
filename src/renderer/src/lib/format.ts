@@ -22,5 +22,10 @@ export function useFormat() {
 
 export const volume = (milli: number): string => formatQuantity(milli, 'ml')
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n > 1 ? many : one}`
+/** "1,4 Mo", as Windows shows it. */
+export const fileSize = (bytes: number): string => {
+  const [value, unit] = bytes < 1024 ** 2 ? [bytes / 1024, 'Ko'] : bytes < 1024 ** 3 ? [bytes / 1024 ** 2, 'Mo'] : [bytes / 1024 ** 3, 'Go']
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: value < 10 ? 1 : 0 })}\u00a0${unit}`
+}
 /** Pictures come from the application itself, by number. */
 export const imageUrl = (id: number): string => `misk://app/media/${id}`

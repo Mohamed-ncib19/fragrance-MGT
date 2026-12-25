@@ -6,8 +6,8 @@ import type { Channel } from './contract'
  */
 export const CHANNELS = [
   'app.state', 'app.info', 'app.openDataFolder',
-  'recovery.retry', 'recovery.openDataFolder', 'recovery.startFresh',
-  'setup.saveDraft', 'setup.pickLogo', 'setup.complete',
+  'recovery.retry', 'recovery.openDataFolder', 'recovery.startFresh', 'recovery.pickBackup', 'recovery.restore',
+  'setup.saveDraft', 'setup.pickLogo', 'setup.pickBackup', 'setup.restore', 'setup.complete',
   'auth.me', 'auth.login', 'auth.logout', 'auth.changePassword', 'auth.recoverOwner',
   'auth.renewRecoveryCode',
   'users.list', 'users.create', 'users.update', 'users.setActive', 'users.resetPassword',
@@ -26,5 +26,7 @@ export const CHANNELS = [
   'expenses.list', 'expenses.create', 'expenses.cancel',
   'dashboard.get',
   'reports.get', 'reports.export', 'reports.openLast',
+  'backups.state', 'backups.create', 'backups.configure', 'backups.pickFolder', 'backups.forgetFolder', 'backups.openFolder',
+  'backups.pick', 'backups.preview', 'backups.restore',
   'audit.list'
 ] as const satisfies readonly Channel[]

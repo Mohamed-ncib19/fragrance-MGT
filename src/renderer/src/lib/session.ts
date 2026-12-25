@@ -1,6 +1,6 @@
 import { QueryCache, MutationCache, QueryClient, queryOptions, useQuery } from '@tanstack/react-query'
 import type { PermissionKey } from '@shared/permissions'
-import type { SessionUser } from '@shared/types'
+import type { AppState, SessionUser } from '@shared/types'
 import { ApiError, api, call } from './api'
 
 export const appStateQuery = queryOptions({
@@ -18,6 +18,12 @@ export const sessionQuery = queryOptions({
 export const settingsQuery = queryOptions({
   queryKey: ['settings'],
   queryFn: () => call(api.settings.get())
+})
+
+/** Read again at each visit: a disk may have been unplugged meanwhile. */
+export const backupsQuery = queryOptions({
+  queryKey: ['backups'],
+  queryFn: () => call(api.backups.state())
 })
 
 /** Rights may have changed since the screen opened: read them again. */
@@ -43,6 +49,12 @@ export function startSession(user: SessionUser | null): void {
     predicate: ({ queryKey }) => queryKey[0] !== 'app-state' && queryKey[0] !== 'session'
   })
   queryClient.setQueryData(sessionQuery.queryKey, user)
+}
+
+/** After a restoration: other data, other accounts, everybody signs in again. */
+export function adoptRestored(state: AppState): void {
+  startSession(null)
+  queryClient.setQueryData(appStateQuery.queryKey, state)
 }
 
 /** The signed-in user. Only used under the signed-in part of the application. */

@@ -3,7 +3,7 @@ import type { PermissionKey } from '../permissions'
 import type { Result } from '../result'
 import * as s from '../schemas'
 import type {
-  AppInfo, AppState, AuditPage, BottleSize, CashSessionPage, CashState, Catalog, CustomerDetail, CustomerSummary, Dashboard,
+  AppInfo, AppState, AuditPage, BackupPreview, BackupState, BottleSize, CashSessionPage, CashState, Catalog, CustomerDetail, CustomerSummary, Dashboard,
   ExpenseList, ExportedFile, FinanceSummary, JournalPage, LogoFile, LoyaltyMember, LoyaltyRule, MovementPage, ProductSummary, Quote,
   Report, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView, StockItem, Supplier, UserSummary
 } from '../types'
@@ -47,9 +47,13 @@ export const contract = {
     z.object({ confirmation: z.literal('NOUVELLE BASE') }),
     'recovery'
   ),
+  'recovery.pickBackup': op<BackupPreview | null>()('public', nothing, 'recovery'),
+  'recovery.restore': op<AppState>()('public', s.restoreSchema, 'recovery'),
 
   'setup.saveDraft': op<void>()('public', s.setupDraftSchema, 'setup'),
   'setup.pickLogo': op<LogoFile | null>()('public', nothing, 'setup'),
+  'setup.pickBackup': op<BackupPreview | null>()('public', nothing, 'setup'),
+  'setup.restore': op<AppState>()('public', s.restoreSchema, 'setup'),
   'setup.complete': op<{ recoveryCode: string }>()('public', s.setupSchema, 'setup'),
 
   'auth.me': op<SessionUser | null>()('public', nothing),
@@ -130,6 +134,16 @@ export const contract = {
   'reports.get': op<Report>()('reports.view', s.periodSchema),
   'reports.export': op<ExportedFile | null>()('reports.view', s.exportSchema),
   'reports.openLast': op<void>()('reports.view', nothing),
+
+  'backups.state': op<BackupState>()('backups.manage', nothing),
+  'backups.create': op<ExportedFile | null>()('backups.manage', nothing),
+  'backups.configure': op<void>()('backups.manage', s.backupPlanSchema),
+  'backups.pickFolder': op<void>()('backups.manage', nothing),
+  'backups.forgetFolder': op<void>()('backups.manage', nothing),
+  'backups.openFolder': op<void>()('backups.manage', nothing),
+  'backups.pick': op<BackupPreview | null>()('backups.manage', nothing),
+  'backups.preview': op<BackupPreview>()('backups.manage', s.idSchema),
+  'backups.restore': op<AppState>()('backups.manage', s.confirmedRestoreSchema),
 
   'audit.list': op<AuditPage>()('audit.view', s.auditQuerySchema)
 } as const

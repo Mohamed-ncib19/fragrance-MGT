@@ -13,6 +13,7 @@ import { Flacon } from '@/components/brand/flacon'
 import { SubmitButton } from '@/components/feedback'
 import { Field, FormError, PasswordInput } from '@/components/form'
 import { EntryLayout, Wordmark } from '@/components/layout/entry-layout'
+import { PickBackup } from '@/components/pick-backup'
 import { RecoveryCode } from '@/components/recovery-code'
 import { BoutiqueFields, PreferenceFields, emptySettings, type SettingsForm } from '@/components/settings-fields'
 import { Button } from '@/components/ui/button'
@@ -172,6 +173,16 @@ export function SetupPage({ draft }: { draft: AppState['draft'] }) {
             )}
           </div>
         </form>
+      )}
+      {/* Outside the wizard's form: confirming a restoration must not submit it. */}
+      {!done && step === 0 && (
+        <section className="mt-10 grid gap-3 border-t pt-6">
+          <div>
+            <h2 className="font-medium">Vous avez déjà une sauvegarde ?</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Retrouvez votre boutique sur ce nouvel ordinateur, sans rien ressaisir.</p>
+          </div>
+          <PickBackup pick={api.setup.pickBackup} restore={api.setup.restore} />
+        </section>
       )}
     </EntryLayout>
   )

@@ -16,6 +16,10 @@ Versions follow [semantic versioning](https://semver.org).
 - Cost of each perfume and size, declared by the owner; VAT included in prices.
 - Cash drawer: opening, evening count, difference.
 - Reports by period on sales, perfumes, customers and stock, saved as PDF or Excel.
+- Backups in one `.miskbackup` file: by hand anywhere, or every day or week on the
+  computer and in a second folder (USB key, disk, network, synchronised folder).
+- Restoration of a checked backup, from the application, from a new computer or
+  from the recovery screen. The current data is saved first.
 - First-launch setup in three steps, resumed if the application is closed midway.
 - Owner recovery code, shown once.
 - Login, password change, growing delay after repeated failures.

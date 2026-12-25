@@ -34,7 +34,7 @@ test('the page has no privileged access', async ({ boutique }) => {
   })
   expect(reach).toEqual({
     node: [], domains: [
-      'app', 'audit', 'auth', 'cash', 'customers', 'dashboard', 'expenses', 'finance', 'loyalty', 'products', 'recovery', 'reports', 'roles',
+      'app', 'audit', 'auth', 'backups', 'cash', 'customers', 'dashboard', 'expenses', 'finance', 'loyalty', 'products', 'recovery', 'reports', 'roles',
       'sales', 'settings', 'setup', 'sizes', 'stock', 'suppliers', 'users'
     ],
     evalBlocked: true, networkBlocked: true, outsideFile: true, frozen: true

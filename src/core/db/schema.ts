@@ -7,7 +7,7 @@ import type { CurrencyCode } from '@shared/money'
 import type { PermissionKey } from '@shared/permissions'
 import type { Unit } from '@shared/quantity'
 import type { LoyaltyRuleInput, SalesRules, SetupDraft } from '@shared/schemas'
-import type { MovementType, StockKind } from '@shared/types'
+import type { BackupKind, MovementType, StockKind } from '@shared/types'
 
 /** Conventions (units, suffixes, ledgers) are described in DATABASE.md. */
 
@@ -55,6 +55,8 @@ export const businessSettings = sqliteTable(
     receiptHeader: text('receipt_header').notNull(),
     receiptFooter: text('receipt_footer').notNull(),
     autoBackup: text('auto_backup').$type<'off' | 'daily' | 'weekly'>().notNull(),
+    /** Second place for the automatic backups: key, disk, network or synchronised folder. */
+    backupFolder: text('backup_folder'),
     lowStockDefault: integer('low_stock_default').notNull(),
     discountMaxPercent: integer('discount_max_percent').notNull().default(0),
     discountScope: text('discount_scope').$type<SalesRules['discountScope']>().notNull().default('both'),
@@ -647,5 +649,30 @@ export const loyaltyStamps = sqliteTable(
     index('loyalty_stamps_open_idx').on(t.customerId, t.ruleId).where(sql`cancelled_at is null and redemption_id is null`),
     index('loyalty_stamps_item_idx').on(t.saleItemId),
     index('loyalty_stamps_redemption_idx').on(t.redemptionId)
+  ]
+)
+
+// ------------------------------------------------------------------- backups
+
+/** One backup file written, or one that could not be. Kept through a restoration. */
+export const backups = sqliteTable(
+  'backups',
+  {
+    id: id(),
+    at: integer('at').notNull(),
+    kind: text('kind').$type<BackupKind>().notNull(),
+    folder: text('folder').notNull(),
+    fileName: text('file_name').notNull(),
+    sizeBytes: integer('size_bytes'),
+    /** Why it failed. Null: written and read again without a difference. */
+    error: text('error'),
+    /** A name, not a reference: accounts may differ in a restored database. */
+    byName: text('by_name').notNull(),
+    /** Set when the application deleted an old automatic backup. */
+    removedAt: integer('removed_at')
+  },
+  (t) => [
+    index('backups_at_idx').on(t.at),
+    check('backups_kind', sql`${t.kind} in ('manual', 'auto', 'restore', 'migration', 'update')`)
   ]
 )

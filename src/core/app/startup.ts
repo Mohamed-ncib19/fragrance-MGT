@@ -11,6 +11,8 @@ export interface Startup {
   status: StartupStatus
   /** Open only when the data can be used. */
   db: Db | null
+  /** Copy made because this start changed the database version. */
+  safetyCopy?: string | null
 }
 
 /** Proof that this machine already had a finished installation. */
@@ -42,12 +44,14 @@ export function start(paths: AppPaths, logger: Logger, now: Date): Startup {
     return { status: 'database_corrupt', db: null }
   }
 
+  let safetyCopy: string | null
   try {
     const report = migrate(db.sqlite, {
       migrationsDir: paths.migrations,
       backupsDir: paths.backups,
       now
     })
+    safetyCopy = report.safetyCopy
     if (report.applied > 0) logger.info(`${report.applied} migration(s) applied`)
   } catch (error) {
     logger.error('Migration refused', error)
@@ -62,7 +66,7 @@ export function start(paths: AppPaths, logger: Logger, now: Date): Startup {
   if (setup?.completedAt) {
     // Rewritten if a crash happened between the last setup step and the marker.
     writeMarker(paths, now)
-    return { status: 'ready', db }
+    return { status: 'ready', db, safetyCopy }
   }
   return { status: setup?.draft ? 'setup_in_progress' : 'fresh', db }
 }

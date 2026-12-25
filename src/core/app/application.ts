@@ -1,6 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { contract, type Channel, type InputOf, type OutputOf, type ParsedInputOf } from '@shared/ipc/contract'
 import { AppError, type Result } from '@shared/result'
-import type { AppState, StartupStatus } from '@shared/types'
+import type { AppState, BackupPreview, StartupStatus } from '@shared/types'
+import { copyImages, leaveSingleFile, prepare, stage, swap, type Staged } from '../backup/restore'
 import type { Db } from '../db/connection'
 import { schemaVersion } from '../db/migrate'
 import { accessService } from '../services/access'
@@ -8,11 +11,13 @@ import { loadActor, requirePermission, toSessionUser, type Actor } from '../serv
 import { attachmentService } from '../services/attachments'
 import { listAudit } from '../services/audit'
 import { authService } from '../services/auth'
+import { backupService } from '../services/backups'
 import { cashService } from '../services/cash'
 import { catalogService } from '../services/catalog'
 import type { ServiceContext } from '../services/context'
 import { customerService } from '../services/customers'
 import { exportService } from '../services/exports'
+import { fileProblem } from '../services/files'
 import { financeService } from '../services/finance'
 import { loyaltyService } from '../services/loyalty'
 import type { ScryptCost } from '../services/password'
@@ -25,13 +30,18 @@ import type { Logger } from './logger'
 import type { AppPaths } from './paths'
 import { setAside, start } from './startup'
 
+export type SaveFormat = 'pdf' | 'xlsx' | 'miskbackup'
+
 /** What only the operating system can do. Main provides it; tests fake it. */
 export interface Desktop {
   /** Path the user picked in the system dialog, or null if they cancelled. */
   pickImage(): Promise<string | null>
   openFolder(path: string): Promise<void>
   /** Path chosen for a new file, or null if they cancelled. */
-  pickSave(suggestedName: string, format: 'pdf' | 'xlsx'): Promise<string | null>
+  pickSave(suggestedName: string, format: SaveFormat): Promise<string | null>
+  /** Backup chosen in a dialog that opens on `folder`, or null. */
+  pickBackup(folder: string): Promise<string | null>
+  pickFolder(): Promise<string | null>
   /** Prints a page of ours to PDF. Scripts in it never run. */
   renderPdf(html: string, footer: string): Promise<Buffer>
   openFile(path: string): Promise<void>
@@ -46,7 +56,7 @@ export interface ApplicationOptions {
   passwordCost?: ScryptCost
 }
 
-function createServices(context: ServiceContext, desktop: Desktop) {
+function createServices(context: ServiceContext, desktop: Desktop, version: string) {
   const files = attachmentService(context)
   return {
     files,
@@ -62,7 +72,8 @@ function createServices(context: ServiceContext, desktop: Desktop) {
     cash: cashService(context),
     finance: financeService(context),
     reports: reportService(context),
-    exports: exportService(context, desktop)
+    exports: exportService(context, desktop),
+    backups: backupService(context, files, desktop, version)
   }
 }
 
@@ -98,10 +109,15 @@ export class Application {
   private readonly sessions = new Map<number, number>()
   private readonly now: () => Date
   private readonly handlers: Handlers
+  /** Backup unpacked and checked, waiting for a confirmation. */
+  private staged: Staged | null = null
+  private isRestoring = false
 
   constructor(private readonly options: ApplicationOptions) {
     this.now = options.now ?? (() => new Date())
     this.handlers = this.createHandlers()
+    // Left by a crash: nothing in there is needed once the application starts.
+    fs.rmSync(path.join(options.paths.root, 'temp'), { recursive: true, force: true })
     this.open()
   }
 
@@ -125,6 +141,9 @@ export class Application {
     try {
       if (!Object.hasOwn(contract, channel)) throw new AppError('NOT_FOUND', 'Opération inconnue.')
       const operation = contract[channel as Channel]
+      if (this.isRestoring && channel !== 'app.state') {
+        throw new AppError('INVALID_STATE', 'Une restauration est en cours. Patientez quelques instants.')
+      }
       if (operation.when !== 'any' && operation.when !== PHASES[this.status]) {
         throw new AppError('INVALID_STATE', "Cette action n'est pas disponible pour le moment.")
       }
@@ -167,12 +186,81 @@ export class Application {
   }
 
   private open(): void {
-    const { paths, logger, passwordCost, desktop } = this.options
-    const { status, db } = start(paths, logger, this.now())
+    const { paths, logger, passwordCost, desktop, version } = this.options
+    const { status, db, safetyCopy } = start(paths, logger, this.now())
     this.status = status
     this.live = db && {
       db,
-      services: createServices({ db, paths, now: this.now, ...(passwordCost && { passwordCost }) }, desktop)
+      services: createServices({ db, paths, now: this.now, ...(passwordCost && { passwordCost }) }, desktop, version)
+    }
+    if (safetyCopy) this.live?.services.backups.recordMigrationCopy(safetyCopy)
+  }
+
+  /** Called from time to time by the main process. Never disturbs the person at the till. */
+  async runScheduled(): Promise<void> {
+    if (this.status !== 'ready' || this.isRestoring) return
+    try {
+      await this.services.backups.runDue()
+    } catch (error) {
+      this.options.logger.error('Automatic backup failed', error)
+    }
+  }
+
+  /** Unpacks and checks a backup. Nothing of the current data changes. */
+  private async stage(source: string | null): Promise<BackupPreview | null> {
+    if (!source) return null
+    if (this.status === 'database_too_new') {
+      throw new AppError('INVALID_STATE', "Vos données sont intactes : mettez l'application à jour.")
+    }
+    this.staged = null
+    const live = this.status === 'ready' ? this.live?.db.orm : null
+    const staged = await stage(source, this.options.paths, live ?? null, this.now())
+    this.staged = staged
+    return staged.preview
+  }
+
+  /**
+   * Replaces the data with the staged backup. The current data is saved first,
+   * and comes back if the restored one cannot be opened.
+   */
+  private async restore(token: string, actor: Actor | null): Promise<AppState> {
+    const { paths, logger } = this.options
+    const staged = this.staged
+    if (staged?.preview.token !== token) throw new AppError('NOT_FOUND', 'Choisissez de nouveau la sauvegarde.')
+    if (this.isRestoring) throw new AppError('CONFLICT', 'Une restauration est déjà en cours.')
+    this.isRestoring = true
+    try {
+      const hadData = this.status === 'ready'
+      const safetyCopy = hadData ? await this.services.backups.keep('restore', actor) : null
+      prepare(staged, hadData ? (this.live?.db.orm ?? null) : null, { actor, at: this.now(), safetyCopy })
+      copyImages(paths)
+
+      const sessions = new Map(this.sessions)
+      const isDamaged = this.live === null
+      if (this.live) leaveSingleFile(this.live.db)
+      this.close()
+      let undo: (() => void) | null = null
+      try {
+        undo = swap(paths, staged, isDamaged, this.now())
+        this.open()
+        if (this.status !== 'ready') throw new Error(`Restored database refused: ${this.status}`)
+      } catch (error) {
+        this.close()
+        undo?.()
+        this.open()
+        for (const [windowId, userId] of sessions) this.sessions.set(windowId, userId)
+        throw error
+      }
+      logger.info(`Restored from ${staged.preview.fileName}`)
+      this.staged = null
+      fs.rmSync(paths.staging, { recursive: true, force: true })
+      return this.state()
+    } catch (error) {
+      logger.error('Restoration failed', error)
+      const reason = fileProblem(error)?.message ?? "Une erreur inattendue s'est produite."
+      throw new AppError('CONFLICT', `La restauration n'a pas abouti. Vos données n'ont pas changé. ${reason}`)
+    } finally {
+      this.isRestoring = false
     }
   }
 
@@ -240,12 +328,16 @@ export class Application {
         setAside(paths, this.now())
         return this.reopen()
       },
+      'recovery.pickBackup': async () => this.stage(await desktop.pickBackup(paths.backups)),
+      'recovery.restore': ({ token }) => this.restore(token, null),
 
       'setup.saveDraft': (draft) => {
         this.services.setup.saveDraft(draft)
         this.status = 'setup_in_progress'
       },
       'setup.pickLogo': pickLogo,
+      'setup.pickBackup': async () => this.stage(await desktop.pickBackup(paths.backups)),
+      'setup.restore': ({ token }) => this.restore(token, null),
       'setup.complete': async (input) => {
         const result = await this.services.setup.complete(input)
         this.status = 'ready'
@@ -258,7 +350,10 @@ export class Application {
       },
       'auth.login': async (input, { windowId }) => {
         this.sessions.delete(windowId)
+        const { live } = this
         const actor = await this.services.auth.login(input)
+        // The accounts may have been replaced while the password was checked.
+        if (live !== this.live) throw new AppError('INVALID_STATE', 'Les données ont été restaurées. Reconnectez-vous.')
         this.sessions.set(windowId, actor.id)
         return toSessionUser(actor)
       },
@@ -340,6 +435,36 @@ export class Application {
       'reports.get': (query, call) => this.services.reports.report(signedIn(call), query),
       'reports.export': (query, call) => this.services.exports.report(signedIn(call), query),
       'reports.openLast': (_input, call) => this.services.exports.openLast(signedIn(call)),
+
+      'backups.state': (_input, call) => this.services.backups.state(signedIn(call)),
+      'backups.create': (_input, call) => this.services.backups.create(signedIn(call)),
+      'backups.configure': async (input, call) => {
+        this.services.backups.configure(signedIn(call), input)
+        await this.runScheduled()
+      },
+      'backups.pickFolder': async (_input, call) => {
+        const folder = await desktop.pickFolder()
+        if (!folder) return
+        await this.services.backups.setFolder(signedIn(call), folder)
+        // A first copy at once: the person sees that the place works.
+        await this.runScheduled()
+      },
+      'backups.forgetFolder': (_input, call) => this.services.backups.setFolder(signedIn(call), null),
+      'backups.openFolder': () => {
+        fs.mkdirSync(paths.backups, { recursive: true })
+        return desktop.openFolder(paths.backups)
+      },
+      'backups.pick': async () => this.stage(await desktop.pickBackup(paths.backups)),
+      'backups.preview': async ({ id }, call) => {
+        const preview = await this.stage(this.services.backups.locate(signedIn(call), id))
+        if (!preview) throw new AppError('NOT_FOUND', "Cette sauvegarde n'existe plus.")
+        return preview
+      },
+      'backups.restore': async ({ token, password }, call) => {
+        const actor = signedIn(call)
+        await this.services.auth.confirmPassword(actor, password)
+        return this.restore(token, actor)
+      },
 
       'audit.list': (query, call) => {
         if (!this.live) throw new AppError('INVALID_STATE', "La base de données n'est pas ouverte.")

@@ -1,7 +1,7 @@
 import { DATE_FORMATS, formatDate } from '@shared/dates'
 import { CURRENCIES, CURRENCY_CODES } from '@shared/money'
 import type { Unit } from '@shared/quantity'
-import type { JournalKind, MovementType } from '@shared/types'
+import type { BackupKind, JournalKind, MovementType } from '@shared/types'
 
 export { KIND_LABELS } from '@shared/labels'
 
@@ -28,6 +28,11 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
 
 export const JOURNAL_LABELS: Record<JournalKind, string> = {
   sale: 'Vente', refund: 'Remboursement', expense: 'Dépense', purchase: 'Achat de stock', cash: 'Caisse', difference: 'Écart de caisse'
+}
+
+export const BACKUP_KIND_LABELS: Record<BackupKind, string> = {
+  manual: 'Manuelle', auto: 'Automatique', restore: 'Avant une restauration', migration: 'Avant une mise à jour des données',
+  update: "Avant une mise à jour de l'application"
 }
 
 /** Audit actions as a person would say them. */
@@ -75,6 +80,9 @@ const ACTIONS: Record<string, string> = {
   'cash.entered': 'Argent ajouté à la caisse',
   'cash.withdrawn': 'Argent retiré de la caisse',
   'report.exported': 'Rapport exporté',
+  'backup.created': 'Sauvegarde créée',
+  'backup.configured': 'Sauvegardes réglées',
+  'backup.restored': 'Données restaurées',
   'supplier.created': 'Fournisseur ajouté',
   'supplier.updated': 'Fournisseur modifié',
   'customer.created': 'Client ajouté',
@@ -104,5 +112,6 @@ export const AUDIT_DOMAINS = [
   { value: 'loyalty', label: 'Fidélité' },
   { value: 'user', label: 'Utilisateurs' },
   { value: 'role', label: 'Rôles' },
-  { value: 'settings', label: 'Paramètres' }
+  { value: 'settings', label: 'Paramètres' },
+  { value: 'backup', label: 'Sauvegardes' }
 ] as const

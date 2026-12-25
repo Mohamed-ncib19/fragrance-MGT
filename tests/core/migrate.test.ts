@@ -5,19 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { connect } from '@core/db/connection'
 import { migrate, schemaVersion } from '@core/db/migrate'
 import { financeFigures } from '@core/services/figures'
-import { MIGRATIONS, OWNER, WINDOW, configuredApp, openApp, tempPaths, unwrap } from './helpers'
-
-/** Copy of the shipped migrations plus one more, as a future version would have. */
-function withExtraMigration(root: string, sql: string): string {
-  const dir = path.join(root, 'migrations')
-  fs.cpSync(MIGRATIONS, dir, { recursive: true })
-  const journalFile = path.join(dir, 'meta', '_journal.json')
-  const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
-  journal.entries.push({ idx: journal.entries.length, version: '6', when: 4_000_000_000_000, tag: '9999_next', breakpoints: true })
-  fs.writeFileSync(journalFile, JSON.stringify(journal))
-  fs.writeFileSync(path.join(dir, '9999_next.sql'), sql)
-  return dir
-}
+import { MIGRATIONS, OWNER, WINDOW, configuredApp, openApp, tempPaths, unwrap, withExtraMigration } from './helpers'
 
 describe('migrations', () => {
   it('run once and match the application schema', () => {

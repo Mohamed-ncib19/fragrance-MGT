@@ -55,8 +55,8 @@ An earlier desktop project was studied, read-only, before starting.
 ```
 
 SQLite calls are synchronous and take well under a millisecond at this scale.
-Long work (document parsing, backup compression) will run in a utility process
-from Phase 5 so the window never freezes.
+Backups are compressed and checked in small pieces, so the window stays responsive.
+Only the copy of the database itself blocks, 0.6 second for five years of sales.
 
 ## 3. Source layout
 
@@ -117,10 +117,15 @@ login) or `authenticated` explicitly. A test fails if any operation omits it.
   application, Electron fuses forbid running it as plain Node and loading code
   from anywhere but `app.asar`, whose integrity is checked.
 - File paths are never accepted from the renderer: main opens the system dialog
-  and passes on only what the user picked.
+  and passes on only what the user picked. A backup to restore is named by a token.
+- A backup file is not trusted: only expected names are accepted inside it, and
+  none of them becomes a path.
+- `backups.manage` is as strong as the owner's account: a backup holds everything,
+  and restoring one replaces the accounts. Restoring asks for the password again.
 
 The SQLite file itself is not encrypted. Someone with access to the Windows
-session can copy it. Protect the Windows account with a password, and use
+session can copy it. **Backups are not encrypted either**: they hold the customers
+and the accounts, and belong in a private place. Protect the Windows account with a password, and use
 BitLocker if the machine could be stolen.
 
 ## 6. Data location
@@ -132,6 +137,7 @@ data/misk.sqlite     live database (WAL mode)
 data/install.json    marker proving a database existed here
 attachments/         logo, product images
 backups/             automatic and safety copies
+temp/                backup being written or checked, emptied at each start
 logs/                technical logs, no business data
 ```
 
@@ -153,3 +159,32 @@ Before showing anything, main decides which state it is in:
 
 An empty database is created only in the `fresh` state. In every other state the
 application stops and explains, instead of quietly starting over.
+
+Without usable data (`fresh`, `setup_in_progress`, `database_missing`,
+`database_corrupt`, `migration_failed`) a backup can be restored without signing in:
+there is no account to sign in with, and the restored one asks for a password. Data
+written by a newer version is never replaced.
+
+## 8. Backup and restoration
+
+A `.miskbackup` file is a ZIP with `manifest.json` (format version, size and SHA-256
+of every other file), `database.sqlite` and `attachments/`. It is written under a
+temporary name, read again from end to end, then renamed: a file with its final name
+is complete.
+
+Automatic backups run half a minute after the start, then whenever one is due, on the
+computer and in the second folder. An unplugged disk is reported once a day and
+caught up when it comes back. The last 30 are kept in each folder. Backups made by
+hand or before a restoration are never deleted by the application.
+
+Restoring (`src/core/backup/restore.ts`):
+
+1. **Stage** — unpack into `temp/`, compare with the manifest, open the copy, bring it
+   to the current database version, show what it holds and how many sales it lacks.
+2. **Save** the current data. If that fails, nothing else happens.
+3. **Prepare** the copy: today's backup settings and history, and the trace of the
+   restoration, go into it.
+4. **Swap** with a single rename. If the restored database does not open, the previous
+   one comes back.
+
+Every other operation is refused meanwhile, and everybody signs in again.

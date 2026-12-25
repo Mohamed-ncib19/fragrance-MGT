@@ -3,7 +3,7 @@ import { ArrowRight, Banknote, Boxes, Check, Contact, ReceiptText, ShoppingBag, 
 import { Link } from 'react-router-dom'
 import type { PermissionKey } from '@shared/permissions'
 import { formatQuantity } from '@shared/quantity'
-import { settingsQuery, useUser } from '@/lib/session'
+import { backupsQuery, settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, rulesQuery, stockQuery } from '@/lib/shop'
 import { EmptyState, PageHeader, Panel } from '@/components/feedback'
 import { usePeriod } from '@/components/period'
@@ -29,6 +29,7 @@ export function HomePage() {
   const stock = useQuery({ ...stockQuery, enabled: user.can('stock.view') })
   const declaresCosts = user.can('products.manage') && user.can('finance.view') && user.can('finance.manage')
   const rules = useQuery({ ...rulesQuery, enabled: user.can('customers.view') })
+  const backups = useQuery({ ...backupsQuery, enabled: user.can('backups.manage') })
   const people = roles.data?.reduce((total, role) => total + role.userCount, 0) ?? 0
   const alerts = seesDashboard ? [] : (stock.data?.filter((item) => item.isActive && item.status !== 'ok') ?? [])
 
@@ -52,10 +53,14 @@ export function HomePage() {
     },
     user.can('users.manage') && {
       title: 'Créer un compte par employé', to: '/utilisateurs', text: 'Chaque action est enregistrée au nom de son auteur.', done: people > 1
+    },
+    user.can('backups.manage') && {
+      title: 'Garder une copie ailleurs', to: '/sauvegardes', text: "Sur une clé USB ou un autre disque, en cas de panne ou de vol de l'ordinateur.",
+      done: !!backups.data?.lastOutsideAt
     }
   ].filter((task) => !!task)
   // Shown once everything is known, so that nothing flashes as "to do".
-  const isKnown = ![settings, roles, products, stock, rules].some((q) => q.isLoading)
+  const isKnown = ![settings, roles, products, stock, rules, backups].some((q) => q.isLoading)
   // Once the shop sells, its figures come first and only what is left to do is listed.
   const isRunning = seesDashboard && !!stock.data?.some((i) => i.kind === 'perfume' && i.quantityMilli > 0)
   const listed = isRunning ? tasks.filter((task) => !task.done) : tasks

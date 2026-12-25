@@ -170,20 +170,25 @@ export function authService({ db, now, passwordCost }: ServiceContext) {
       return { recoveryCode }
     },
 
-    async renewRecoveryCode(actor: Actor, password: string): Promise<{ recoveryCode: string }> {
-      if (!actor.isOwner) {
-        throw new AppError('FORBIDDEN', 'Seul le propriétaire possède un code de secours.')
-      }
+    /** Asked again before what cannot be undone by a click. */
+    async confirmPassword(actor: Actor, password: string): Promise<void> {
       const user = findById(actor.id)
       if (!(await checkSecret(user, password, user.passwordHash, 'auth.password_check_failed'))) {
         throw new AppError('VALIDATION', 'Mot de passe incorrect.', { password: 'Mot de passe incorrect' })
       }
+    },
+
+    async renewRecoveryCode(actor: Actor, password: string): Promise<{ recoveryCode: string }> {
+      if (!actor.isOwner) {
+        throw new AppError('FORBIDDEN', 'Seul le propriétaire possède un code de secours.')
+      }
+      await this.confirmPassword(actor, password)
       const recoveryCode = newRecoveryCode()
       const recoveryCodeHash = await hashSecret(normalizeRecoveryCode(recoveryCode), passwordCost)
       db.write((tx) => {
         tx.update(users)
           .set({ recoveryCodeHash, failedLogins: 0, updatedAt: now().getTime() })
-          .where(eq(users.id, user.id))
+          .where(eq(users.id, actor.id))
           .run()
         recordAudit(tx, { at: now(), actor, action: 'auth.recovery_code_renewed' })
       })

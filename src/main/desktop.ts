@@ -1,28 +1,39 @@
 import { BrowserWindow, dialog, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
-import type { Desktop } from '@core/app/application'
+import type { Desktop, SaveFormat } from '@core/app/application'
 import { escapeHtml } from '@core/documents/html'
 
-const FORMATS = { pdf: 'Document PDF', xlsx: 'Classeur Excel' }
+const FORMATS: Record<SaveFormat, { title: string; name: string }> = {
+  pdf: { title: 'Enregistrer le rapport', name: 'Document PDF' },
+  xlsx: { title: 'Enregistrer le rapport', name: 'Classeur Excel' },
+  miskbackup: { title: 'Enregistrer la sauvegarde', name: 'Sauvegarde Misk Fragrance' }
+}
 
 export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
+  const pickOne = async (options: OpenDialogOptions): Promise<string | null> => {
+    const window = getWindow()
+    const { canceled, filePaths } = window
+      ? await dialog.showOpenDialog(window, options)
+      : await dialog.showOpenDialog(options)
+    return canceled ? null : (filePaths[0] ?? null)
+  }
+
   return {
-    async pickImage() {
-      const options: OpenDialogOptions = {
-        title: 'Choisir une image',
-        properties: ['openFile'],
+    pickImage: () =>
+      pickOne({
+        title: 'Choisir une image', properties: ['openFile'],
         filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }]
-      }
-      const window = getWindow()
-      const { canceled, filePaths } = window
-        ? await dialog.showOpenDialog(window, options)
-        : await dialog.showOpenDialog(options)
-      return canceled ? null : (filePaths[0] ?? null)
-    },
+      }),
+    pickBackup: (folder) =>
+      pickOne({
+        title: 'Choisir une sauvegarde', properties: ['openFile'], defaultPath: folder,
+        filters: [{ name: FORMATS.miskbackup.name, extensions: ['miskbackup', 'sqlite'] }]
+      }),
+    pickFolder: () => pickOne({ title: 'Choisir le dossier des sauvegardes', properties: ['openDirectory', 'createDirectory'] }),
     async pickSave(suggestedName, format) {
       const options: SaveDialogOptions = {
-        title: 'Enregistrer le rapport',
+        title: FORMATS[format].title,
         defaultPath: suggestedName,
-        filters: [{ name: FORMATS[format], extensions: [format] }]
+        filters: [{ name: FORMATS[format].name, extensions: [format] }]
       }
       const window = getWindow()
       const { canceled, filePath } = window

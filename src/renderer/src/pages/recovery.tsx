@@ -5,6 +5,7 @@ import { api, call, errorMessage } from '@/lib/api'
 import { appStateQuery, queryClient } from '@/lib/session'
 import { SubmitButton } from '@/components/feedback'
 import { Field, FormError } from '@/components/form'
+import { PickBackup } from '@/components/pick-backup'
 import { EntryLayout, Wordmark } from '@/components/layout/entry-layout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -42,7 +43,8 @@ export function RecoveryPage({ state }: { state: AppState }) {
     onSuccess: apply
   })
   const message = MESSAGES[state.status]
-  const canRestart = state.status !== 'database_too_new'
+  /** Newer data is intact: only a newer application may touch it. */
+  const canReplace = state.status !== 'database_too_new'
 
   return (
     <EntryLayout side={<Wordmark />}>
@@ -60,9 +62,20 @@ export function RecoveryPage({ state }: { state: AppState }) {
           Ouvrir le dossier
         </Button>
       </div>
-      {canRestart && (
+      {canReplace && (
+        <section className="mt-10 grid gap-3 border-t pt-6">
+          <div>
+            <h2 className="font-medium">Restaurer une sauvegarde</h2>
+            <p className="mt-1 max-w-[62ch] text-sm text-muted-foreground">
+              La liste s'ouvre sur les sauvegardes de cet ordinateur. Prenez la plus récente, ou celle de votre clé USB. Ce qui reste des données actuelles est mis de côté.
+            </p>
+          </div>
+          <PickBackup pick={api.recovery.pickBackup} restore={api.recovery.restore} />
+        </section>
+      )}
+      {canReplace && (
         <form
-          className="mt-12 grid max-w-md gap-4 border-t pt-6"
+          className="mt-8 grid max-w-md gap-4 border-t pt-6"
           onSubmit={(event) => {
             event.preventDefault()
             restart.mutate()

@@ -29,6 +29,9 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
   into the main process. Phase 5 will also read files with it.
 - PDF reports use Electron's own `printToPDF`, from a hidden window without
   scripts. No extra library.
+- **yazl 3** and **yauzl 3** write and read backups, which are ordinary ZIP files.
+  Both work on streams, so a large backup never sits in memory. yauzl does not check
+  the ZIP checksums; the SHA-256 of the manifest does.
 
 ## Tooling
 

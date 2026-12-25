@@ -125,7 +125,7 @@ export function PreferenceFields({ register, control, errors }: Props) {
       <SelectField control={control} name="receiptWidth" label="Format des reçus" options={RECEIPT_OPTIONS} />
       <SelectField
         control={control} name="autoBackup" label="Sauvegarde automatique" options={BACKUP_OPTIONS}
-        hint="Pas encore active : votre choix s'appliquera dans une prochaine version."
+        hint="Une copie de vos données, faite par l'application. Le dossier se choisit dans Sauvegardes."
       />
       <Field label="Texte en haut du reçu" optional error={errors.receiptHeader?.message}>
         {(props) => <Textarea {...props} rows={2} {...register('receiptHeader')} />}

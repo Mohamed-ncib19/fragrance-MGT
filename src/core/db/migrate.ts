@@ -41,7 +41,12 @@ export function copyDatabase(sqlite: Sqlite, target: string): void {
 
 export function migrate(
   sqlite: Sqlite,
-  options: { migrationsDir: string; backupsDir: string; now: Date }
+  options: {
+    migrationsDir: string
+    /** Null when the database is itself a copy: nothing to protect. */
+    backupsDir: string | null
+    now: Date
+  }
 ): MigrationReport {
   const files = readMigrationFiles({ migrationsFolder: options.migrationsDir })
   const applied = appliedStamps(sqlite)
@@ -55,7 +60,7 @@ export function migrate(
   if (pending.length === 0) return { applied: 0, safetyCopy: null }
 
   let safetyCopy: string | null = null
-  if (applied.length > 0) {
+  if (applied.length > 0 && options.backupsDir) {
     const stamp = options.now.toISOString().replace(/[:.]/g, '-')
     safetyCopy = path.join(options.backupsDir, `avant-migration-${stamp}.sqlite`)
     copyDatabase(sqlite, safetyCopy)

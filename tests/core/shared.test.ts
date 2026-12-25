@@ -66,8 +66,8 @@ describe('operation list', () => {
     const open = Object.entries(contract).filter(([, o]) => o.access === 'public').map(([name]) => name)
     expect(open.sort()).toEqual([
       'app.state', 'auth.login', 'auth.logout', 'auth.me', 'auth.recoverOwner',
-      'recovery.openDataFolder', 'recovery.retry', 'recovery.startFresh',
-      'setup.complete', 'setup.pickLogo', 'setup.saveDraft'
+      'recovery.openDataFolder', 'recovery.pickBackup', 'recovery.restore', 'recovery.retry', 'recovery.startFresh',
+      'setup.complete', 'setup.pickBackup', 'setup.pickLogo', 'setup.restore', 'setup.saveDraft'
     ])
   })
 })

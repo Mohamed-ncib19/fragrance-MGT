@@ -14,7 +14,7 @@ describe('authorisation of every operation', () => {
   it('stops an employee without rights, before even looking at the input', async () => {
     const test = await signedInApp()
     // A right that no operation uses yet.
-    await employee(test, 'sami', ['backups.manage'], SELLER)
+    await employee(test, 'sami', ['imports.manage'], SELLER)
     const guarded = (Object.keys(contract) as Channel[]).filter((c) => !['public', 'authenticated'].includes(contract[c].access))
     expect(guarded.length).toBeGreaterThan(10)
     for (const channel of guarded) {

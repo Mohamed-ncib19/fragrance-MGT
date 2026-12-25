@@ -31,7 +31,7 @@ export interface TestApp {
   app: Application
   paths: AppPaths
   clock: { now: Date; advance(ms: number): void }
-  desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string }
+  desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string; backup: string | null; folder: string | null }
 }
 
 export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 24, 10, 0)): TestApp {
@@ -41,12 +41,14 @@ export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 2
       this.now = new Date(this.now.getTime() + ms)
     }
   }
-  const state = { image: null as string | null, opened: [] as string[], saveTo: null as string | null, html: '' }
+  const state: TestApp['desktop'] = { image: null, opened: [], saveTo: null, html: '', backup: null, folder: null }
   const desktop: Desktop = {
     pickImage: async () => state.image,
     openFolder: async (folder) => void state.opened.push(folder),
     openFile: async (file) => void state.opened.push(file),
     pickSave: async () => state.saveTo,
+    pickBackup: async () => state.backup,
+    pickFolder: async () => state.folder,
     renderPdf: async (html) => {
       state.html = html
       return Buffer.from('%PDF-test')
@@ -184,3 +186,15 @@ export async function shop(names = ['Musk Velvet', 'Floral Dream', 'Amber Touch'
   return { ...test, run, refused, products, size, itemOf, variant, quantity, cart, sell, customer, setRules, activateLoyalty }
 }
 export type Shop = Awaited<ReturnType<typeof shop>>
+
+/** Copy of the shipped migrations plus one more, as a future version would have. */
+export function withExtraMigration(root: string, sql: string): string {
+  const dir = path.join(root, 'migrations')
+  fs.cpSync(MIGRATIONS, dir, { recursive: true })
+  const journalFile = path.join(dir, 'meta', '_journal.json')
+  const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+  journal.entries.push({ idx: journal.entries.length, version: '6', when: 4_000_000_000_000, tag: '9999_next', breakpoints: true })
+  fs.writeFileSync(journalFile, JSON.stringify(journal))
+  fs.writeFileSync(path.join(dir, '9999_next.sql'), sql)
+  return dir
+}

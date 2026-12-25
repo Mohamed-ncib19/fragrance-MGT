@@ -17,6 +17,7 @@ import { toXlsx } from '../documents/xlsx'
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
+import { fileProblem } from './files'
 import { readExpenses, readFinance } from './finance'
 import { readReport } from './reports'
 import { readSettings } from './settings'
@@ -171,12 +172,7 @@ export function exportService({ db, now }: ServiceContext, desktop: Desktop) {
       try {
         fs.writeFileSync(target, content)
       } catch (error) {
-        const code = (error as NodeJS.ErrnoException).code ?? ''
-        if (['EBUSY', 'EPERM', 'EACCES'].includes(code)) {
-          throw new AppError('CONFLICT', "Impossible d'écrire ce fichier. S'il est ouvert, fermez-le, ou choisissez un autre emplacement.")
-        }
-        if (code === 'ENOSPC') throw new AppError('CONFLICT', "Il n'y a plus assez de place sur ce disque.")
-        throw error
+        throw fileProblem(error) ?? error
       }
       last = target
       const name = path.basename(target)

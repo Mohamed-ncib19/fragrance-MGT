@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
 import {
-  Banknote, Boxes, ChartColumn, Contact, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
+  Banknote, Boxes, ChartColumn, Contact, DatabaseBackup, Gift, Home, Info, KeyRound, LogOut, ReceiptText, ScrollText, Settings, ShieldCheck, ShoppingBag,
   SprayCan, Users, Wallet,
   type LucideIcon
 } from 'lucide-react'
@@ -43,6 +43,7 @@ const NAVIGATION: { label: string | null; items: NavItem[] }[] = [
       { to: '/utilisateurs', label: 'Utilisateurs', icon: Users, permission: 'users.manage' },
       { to: '/roles', label: 'Rôles et droits', icon: ShieldCheck, permission: 'users.manage' },
       { to: '/activite', label: "Journal d'activité", icon: ScrollText, permission: 'audit.view' },
+      { to: '/sauvegardes', label: 'Sauvegardes', icon: DatabaseBackup, permission: 'backups.manage' },
       { to: '/parametres', label: 'Paramètres', icon: Settings, permission: 'settings.manage' }
     ]
   }
@@ -57,7 +58,7 @@ function SideLink({ to, label, icon: Icon, compact = false }: NavItem & { compac
       title={label}
       className={({ isActive }) =>
         cn(
-          'relative flex h-9 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold',
+          'relative flex h-8.5 items-center gap-3 rounded-lg px-3 text-sm outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-gold',
           isActive && 'bg-sidebar-accent font-medium text-sidebar-accent-foreground [&_svg]:text-gold'
         )
       }
@@ -84,7 +85,7 @@ export function AppShell() {
         className="flex w-60 shrink-0 flex-col bg-sidebar px-3 pt-5 pb-3 text-sidebar-foreground max-lg:w-17"
       >
         {/* The boutique's own logo when it has one, otherwise the Misk wordmark. */}
-        <div className="mb-4 grid justify-items-center" title={state?.boutique?.name}>
+        <div className="mb-3 grid justify-items-center" title={state?.boutique?.name}>
           {state?.boutique?.logo ? (
             <img src={state.boutique.logo} alt={state.boutique.name} className="max-h-24 max-w-full rounded-lg bg-card object-contain p-1.5" />
           ) : (
@@ -94,12 +95,12 @@ export function AppShell() {
             </>
           )}
         </div>
-        <div className="-mx-3 grid min-h-0 flex-1 content-start gap-3 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
+        <div className="-mx-3 grid min-h-0 flex-1 content-start gap-2 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
           {NAVIGATION.map((group) => {
             const items = group.items.filter((item) => !item.permission || [item.permission].flat().some(user.can))
             if (items.length === 0) return null
             return (
-              <div key={group.label ?? 'main'} className="grid gap-0.5">
+              <div key={group.label ?? 'main'} className="grid gap-px">
                 {group.label && <p className="px-3 pb-1 text-xs opacity-65 max-lg:sr-only">{group.label}</p>}
                 {items.map((item) => (
                   <SideLink key={item.to} {...item} label={item.to === '/' && user.can('dashboard.view') ? 'Tableau de bord' : item.label} />

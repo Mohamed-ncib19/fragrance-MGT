@@ -9,10 +9,10 @@ Version 0.1.0, in development. **Not ready for daily use.**
 
 Available: point of sale with receipts and refunds, perfumes and bottle sizes,
 stock with preparations and suppliers, customers, loyalty, dashboard, finances,
-cash drawer, reports with PDF and Excel export, users and permissions, activity
-log, settings, first-launch setup and recovery screens. The interface is in French.
+cash drawer, reports with PDF and Excel export, backups and restoration, users and
+permissions, activity log, settings, first-launch setup and recovery screens. The interface is in French.
 
-Not built yet: imports, backups, automatic updates. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+Not built yet: imports, automatic updates. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Start
 

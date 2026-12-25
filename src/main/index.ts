@@ -27,6 +27,10 @@ const logger = fileLogger(paths.logs)
 process.on('uncaughtException', (error) => logger.error('Uncaught exception', error))
 process.on('unhandledRejection', (error) => logger.error('Unhandled rejection', error))
 
+/** Soon after the start, then regularly: a day is saved even if the till stays on. */
+const FIRST_BACKUP_MS = 30_000
+const BACKUP_CHECK_MS = 15 * 60_000
+
 let window: BrowserWindow | null = null
 let application: Application | null = null
 
@@ -63,6 +67,10 @@ async function boot(): Promise<void> {
     application?.endSession(windowId)
     window = null
   })
+
+  const backUp = (): void => void application?.runScheduled()
+  setTimeout(backUp, FIRST_BACKUP_MS)
+  setInterval(backUp, BACKUP_CHECK_MS)
 }
 
 /** Without a window, the process would keep the lock and block later starts. */

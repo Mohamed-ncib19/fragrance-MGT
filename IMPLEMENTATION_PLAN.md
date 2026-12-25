@@ -25,8 +25,6 @@ a commit on `main`. `[x]` means built **and** verified.
 
 Not verified yet: the installer was built but not run, and the "copy the code"
 button is not covered by a test (it would overwrite the tester's clipboard).
-The automatic backup preference is saved but has no effect before Phase 5; the
-screens say so.
 
 ## Phase 3 — Core business operations
 - [x] Products, volumes, prices
@@ -49,11 +47,23 @@ on screen only, in the 80 mm format.
 - [x] PDF and Excel exports
 - [ ] Confirm the detail rules of `BUSINESS_RULES.md`, section 3, with the boutique
 
-## Phase 5 — Import and portability — *needs sample files, Q11*
+## Phase 5 — Import and portability
+
+### Backup and restoration
+- [x] `.miskbackup` format: versioned, every file checked by SHA-256
+- [x] Backups by hand, every day or every week, with a second folder
+- [x] Restoration: preview, safety copy, return to the current data on failure
+- [x] Restoration on a new computer and from the recovery screen
+- [ ] Try with a real USB key and a real network folder
+
+The process was killed before each file operation of a restoration (42 points, and
+29 when replacing a damaged database): the data was each time either the old or the
+restored one. A real power cut was not tried.
+
+### Import — *needs sample files, Q11*
 - [ ] Readers (XLSX, CSV, text PDF), scanned-PDF detection
 - [ ] Mapping profiles, transformations, validation, duplicates
 - [ ] Preview, confirmation, report, undo
-- [ ] `.miskbackup` format, scheduled backups, verified restore
 
 ## Phase 6 — Updates and deployment — *needs a public GitHub repository*
 - [ ] `production` branch workflow, version checks, release

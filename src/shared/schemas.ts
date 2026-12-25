@@ -57,6 +57,11 @@ export const preferencesSchema = z.object({
     .max(100_000, 'Seuil trop élevé')
 })
 
+export const backupPlanSchema = preferencesSchema.pick({ autoBackup: true })
+/** A backup already chosen and checked, named by its token and never by a path. */
+export const restoreSchema = z.object({ token: z.uuid() })
+export const confirmedRestoreSchema = restoreSchema.extend({ password: z.string().min(1, 'Saisissez votre mot de passe').max(128) })
+
 /** Selling rules left to the administrator. Not asked by the setup wizard. */
 export const salesRulesSchema = z.object({
   /** For people without "sales.discount". 0: they cannot give any discount. */

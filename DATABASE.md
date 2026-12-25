@@ -109,18 +109,29 @@ revenue, cost and profit, used by the dashboard, finances, reports and exports.
 Five years at 40 sales a day (73,000 sales) take 41 MB; the monthly dashboard then
 takes about 30 ms and a yearly report 240 ms on the development computer.
 
+### Phase 5 — Backups
+
+- **backups** — every backup written, or attempted: date, kind, folder, file, size,
+  error, author's name. Names and folders are text, not references, because this
+  history survives a restoration. `removed_at` marks the old automatic backups the
+  application deleted.
+- **business_settings.backup_folder** — second place for the automatic backups.
+
+A backup is taken with `VACUUM INTO`: a complete, compact copy, even while the shop
+is selling. Five years at 40 sales a day give a 7.6 MB file, written and checked in
+2 seconds; restoring takes 2.5 seconds. The window pauses 0.6 second at most.
+
 ## 4. Designed, created with their phase
 
 These are the working design and may change before the migration is written.
 
-### Phase 5 — Import and backup
+### Phase 5 — Import
 
 - **import_profiles** — reusable mapping: target, columns, transformations.
 - **import_runs** — file name, SHA-256 (detects the same file imported twice),
   profile, counts, status, author.
 - **import_rows** — every source row with its raw content, result and errors, and
   the record it created. Nothing is dropped silently, and a run can be undone.
-- **backup_history** — date, destination, size, checksum, trigger, verification.
 
 ## 5. Migrations
 
