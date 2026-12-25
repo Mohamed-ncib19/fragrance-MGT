@@ -5,7 +5,7 @@ perfumes. It works without Internet, and all data stays on the computer.
 
 ## Status
 
-Version 0.1.0: **for discovery and trials, not for daily use yet.**
+Version 0.2.0: **for discovery and trials, not for daily use yet.**
 
 **[Download the Windows installer](https://github.com/Mohamed-ncib19/fragrance-MGT/releases/latest)**.
 Installation steps, in French, are on that page.
@@ -13,7 +13,7 @@ Installation steps, in French, are on that page.
 Available: point of sale with receipts and refunds, perfumes and bottle sizes,
 stock with preparations and suppliers, customers, loyalty, dashboard, finances,
 cash drawer, reports with PDF and Excel export, backups and restoration, users and
-permissions, activity log, settings, first-launch setup, recovery screens and automatic
+permissions, activity log, settings, first-launch setup, a guide at the first sign-in, recovery screens and automatic
 updates. The interface is in French.
 
 Not built yet: imports. See [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
