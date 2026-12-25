@@ -18,7 +18,9 @@ const checks = []
 const check = (name, ok) => checks.push([name, ok])
 
 check('no sample application left', !fs.existsSync(path.join(folder, 'resources', 'default_app.asar')))
-check('knows where updates are published', fs.existsSync(path.join(folder, 'resources', 'app-update.yml')))
+// Written only when an installer is built, beside its latest.yml.
+const hasInstaller = fs.existsSync(path.join(folder, '..', 'latest.yml'))
+check('knows where updates are published', !hasInstaller || fs.existsSync(path.join(folder, 'resources', 'app-update.yml')))
 
 const { page, close } = await launch(exe, data)
 try {
