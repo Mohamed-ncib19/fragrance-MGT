@@ -1,22 +1,23 @@
 import { useMemo, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { queryOptions, useMutation, useQuery } from '@tanstack/react-query'
-import { MoreHorizontal, Plus, Search } from 'lucide-react'
+import { MoreHorizontal, Plus } from 'lucide-react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-import { formatDateTime } from '@shared/dates'
 import type { PermissionKey } from '@shared/permissions'
 import { createUserSchema, newPassword, updateUserSchema, type PermissionOverride } from '@shared/schemas'
 import { nameKey } from '@shared/text'
 import type { RoleSummary, UserSummary } from '@shared/types'
 import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
-import { queryClient, settingsQuery, useUser } from '@/lib/session'
+import { useFormat } from '@/lib/format'
+import { queryClient, useUser } from '@/lib/session'
 import { EditSheet } from '@/components/edit-sheet'
 import { ConfirmDialog, EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge, SubmitButton } from '@/components/feedback'
 import { Field, FormError, PasswordInput } from '@/components/form'
 import { PermissionEditor } from '@/components/permission-editor'
 import { SelectField } from '@/components/select-field'
+import { SearchInput } from '@/components/shop'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -43,7 +44,7 @@ export function UsersPage() {
   const me = useUser()
   const users = useQuery(usersQuery)
   const roles = useQuery(rolesQuery)
-  const settings = useQuery(settingsQuery)
+  const { recent } = useFormat()
   const [open, setOpen] = useState<Open>(null)
   const [search, setSearch] = useState('')
   const close = (): void => setOpen(null)
@@ -68,12 +69,8 @@ export function UsersPage() {
         actions={<Button onClick={() => setOpen({ kind: 'create' })}><Plus />Ajouter un utilisateur</Button>}
       />
       <Panel>
-        <div className="relative border-b p-3">
-          <Search className="absolute top-1/2 left-6 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search" value={search} onChange={(event) => setSearch(event.target.value)} className="max-w-xs pl-9"
-            aria-label="Rechercher un utilisateur" placeholder="Nom, identifiant ou rôle"
-          />
+        <div className="border-b px-5 py-3">
+          <SearchInput value={search} onChange={setSearch} label="Rechercher un utilisateur" placeholder="Nom, identifiant ou rôle" />
         </div>
         {users.isPending && <ListSkeleton />}
         {users.isError && <ErrorState error={users.error} onRetry={() => void users.refetch()} />}
@@ -108,7 +105,7 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell><UserStatus user={user} /></TableCell>
                   <TableCell>
-                    {user.lastLoginAt ? formatDateTime(new Date(user.lastLoginAt), settings.data?.dateFormat) : 'Jamais'}
+                    {user.lastLoginAt ? recent(user.lastLoginAt) : 'Jamais'}
                   </TableCell>
                   <TableCell>
                     {user.canEdit && (

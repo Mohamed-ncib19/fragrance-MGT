@@ -1,9 +1,12 @@
-# Version 0.3.1
+# Version 0.4.0
 
-La fidélité dit maintenant clairement ce qu'elle compte.
+L'application est plus claire et demande moins de clics.
 
-- **À la caisse** : « 2 parfums différents sur 4 ». Si un client reprend le même parfum, l'écran explique pourquoi le compte n'avance pas.
-- **Dans « Clients »** : le nombre de flacons achetés, le nombre de ventes et l'avancement de la fidélité.
-- **Dans « Fidélité »** : un avertissement quand une règle demande plus de parfums différents que vous n'en vendez. Pour que chaque flacon compte, modifiez la règle et désactivez « Parfums tous différents ».
+- **Nouvelle vente** : vos parfums en liste, une colonne par volume. Vous en voyez plus à la fois, et ce que vous avez choisi se reconnaît tout de suite. Au clavier : tapez le nom, puis Entrée deux fois.
+- **Le menu** tient en entier sur un ordinateur portable. Il rappelle combien de flacons attendent dans le panier.
+- **Ventes passées** : aujourd'hui, hier ou les 7 derniers jours en un clic. Cliquez n'importe où sur une ligne pour l'ouvrir.
+- **Clients** : « Vendre à ce client », directement depuis sa page.
+- **Parfums et stock** : un bouton montre seulement ceux qui vont manquer.
+- **Fidélité** : l'écran dit ce qu'il compte (« 2 parfums différents sur 4 ») et pourquoi un même parfum repris n'avance pas.
 
 Vos données sont conservées.

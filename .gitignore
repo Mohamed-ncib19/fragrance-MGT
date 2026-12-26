@@ -27,3 +27,10 @@ playwright-report/
 Thumbs.db
 .idea/
 .vscode/
+
+# Project map, rebuilt with graphify
+graphify-out/
+
+# Claude Code settings of this computer (they hold local paths)
+.claude/
+CLAUDE.md

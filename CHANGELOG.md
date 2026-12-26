@@ -2,6 +2,29 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.4.0] — 2026-12-26
+
+### Added
+- The sale screen works from the keyboard: the search is ready to type in, Enter reaches
+  the first size found, Enter again adds it.
+- *Vendre à ce client* on the page of a customer.
+- The menu shows how many bottles wait in the cart while another screen is open.
+- Past sales by day in one click: today, yesterday, the last seven days.
+- A filter for the perfumes that run low.
+
+### Changed
+- The sale screen is a price list, one line per perfume and one column per bottle size.
+  Eight perfumes and all their sizes fit on a laptop, where six were cut off. A chosen
+  size no longer looks like one the mouse is over.
+- The whole menu fits on a laptop screen and in the smallest window, without scrolling.
+- A click anywhere on a line opens the sale or the customer.
+- Lists say "Aujourd'hui" and "Hier", and mark a sale only when it was refunded.
+- On the home page, what to reorder comes before the best sellers.
+- The settings can be saved from anywhere on their page.
+
+### Fixed
+- The activity log named a cash drawer by a raw date.
+
 ## [0.3.1] — 2026-12-26
 
 ### Fixed

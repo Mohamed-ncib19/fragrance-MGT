@@ -45,7 +45,7 @@ export function MovementsPage() {
       <Button variant="ghost" size="sm" className="-mb-3 -ml-2 justify-self-start text-muted-foreground" asChild><Link to={stockScreen(can)}><ArrowLeft />Stock</Link></Button>
       <PageHeader title="Historique du stock" description="Tout ce qui est entré et sorti. Un mouvement ne se modifie pas : une erreur se corrige par un nouveau mouvement." />
       <Panel>
-        <div className="flex flex-wrap gap-4 border-b p-4">
+        <div className="flex flex-wrap gap-4 border-b px-5 py-3">
           <Field label="Article" className="w-56">
             {(props) => (
               <Select value={itemId ? String(itemId) : 'all'} onValueChange={(value) => setParams(value === 'all' ? {} : { article: value }, { replace: true })}>

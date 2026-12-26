@@ -2,6 +2,9 @@
 @import 'tw-animate-css';
 @import './shadcn.css';
 
+/* A laptop of 1366×768 once Windows has taken its bars: the menu tightens. */
+@custom-variant short (@media (height < 46rem));
+
 /*
  * Every colour and typeface of the application is defined here.
  * Taken from the Misk visual board: warm ivory ground, black for structure and

@@ -3,6 +3,8 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Printer, Undo2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
+import { businessDate } from '@shared/dates'
+import { addDays } from '@shared/period'
 import { refundAmount } from '@shared/pricing'
 import type { SaleDetail, SaleSummary } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
@@ -11,9 +13,10 @@ import { useUser } from '@/lib/session'
 import { newRef, refreshShop } from '@/lib/shop'
 import { EditSheet } from '@/components/edit-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
+import { Views } from '@/components/figures'
 import { Field } from '@/components/form'
 import { PrintReceipt } from '@/components/receipt'
-import { SaleBadge, SearchInput } from '@/components/shop'
+import { RowLink, SaleBadge, SearchInput } from '@/components/shop'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,10 +24,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
+const PERIODS = [
+  { value: 'all', label: 'Toutes' }, { value: 'today', label: "Aujourd'hui" }, { value: 'yesterday', label: 'Hier' },
+  { value: 'week', label: '7 derniers jours' }, { value: 'custom', label: 'Dates au choix' }
+] as const
+
 export function SalesPage() {
   const [search, setSearch] = useState('')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]['value']>('all')
+  const [dates, setDates] = useState({ from: '', to: '' })
+  const today = businessDate(new Date())
+  const yesterday = addDays(today, -1)
+  const { from, to } = {
+    all: { from: '', to: '' }, today: { from: today, to: today }, yesterday: { from: yesterday, to: yesterday },
+    week: { from: addDays(today, -6), to: today }, custom: dates
+  }[period]
   const sales = useInfiniteQuery({
     queryKey: ['sales', search, from, to],
     initialPageParam: null as number | null,
@@ -37,17 +51,18 @@ export function SalesPage() {
   return (
     <>
       <PageHeader
-        title="Ventes passées" description="Toutes les ventes enregistrées, avec leur reçu."
+        title="Ventes passées" description="Ouvrez une vente pour revoir son détail ou réimprimer son reçu."
       />
       <Panel guide="sales-list">
-        <div className="flex flex-wrap items-end gap-4 border-b p-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b px-5 py-3">
           <SearchInput value={search} onChange={setSearch} label="Rechercher une vente" placeholder="Numéro de reçu ou client" />
-          <Field label="Du">
-            {(props) => <Input {...props} type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />}
-          </Field>
-          <Field label="Au">
-            {(props) => <Input {...props} type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />}
-          </Field>
+          <Views label="Période" value={period} options={PERIODS} onChange={setPeriod} />
+          {period === 'custom' && (
+            <div className="flex gap-2">
+              <Input type="date" aria-label="Du" className="w-38" value={from} max={to || today} onChange={(e) => setDates({ from: e.target.value, to })} />
+              <Input type="date" aria-label="Au" className="w-38" value={to} min={from || undefined} max={today} onChange={(e) => setDates({ from, to: e.target.value })} />
+            </div>
+          )}
         </div>
         {sales.isPending && <ListSkeleton rows={8} />}
         {sales.isError && <ErrorState error={sales.error} onRetry={() => void sales.refetch()} />}
@@ -69,7 +84,7 @@ export function SalesPage() {
 }
 
 export function SalesTable({ sales, showCustomer = true }: { sales: SaleSummary[]; showCustomer?: boolean }) {
-  const { money, moment } = useFormat()
+  const { money, recent } = useFormat()
   const canOpen = useUser().can('sales.view')
   return (
     <Table>
@@ -80,22 +95,22 @@ export function SalesTable({ sales, showCustomer = true }: { sales: SaleSummary[
           {showCustomer && <TableHead>Client</TableHead>}
           <TableHead>Vendeur</TableHead>
           <TableHead className="text-right">Flacons</TableHead>
-          <TableHead className="text-right">Total</TableHead>
-          <TableHead className="pr-5 text-right">Statut</TableHead>
+          <TableHead className="pr-5 text-right">Total</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {sales.map((sale) => (
-          <TableRow key={sale.id}>
+          <TableRow key={sale.id} className="relative">
             <TableCell className="py-3 pl-5 font-medium">
-              {canOpen ? <Link to={`/ventes/${sale.id}`} className="underline-offset-4 hover:underline">{sale.number}</Link> : sale.number}
+              {canOpen ? <RowLink to={`/ventes/${sale.id}`}>{sale.number}</RowLink> : sale.number}
+              {/* Paid is the rule: only the exception is worth a mark. */}
+              {sale.status !== 'completed' && <span className="ml-2.5"><SaleBadge status={sale.status} /></span>}
             </TableCell>
-            <TableCell>{moment(sale.at)}</TableCell>
+            <TableCell>{recent(sale.at)}</TableCell>
             {showCustomer && <TableCell className={sale.customerName ? '' : 'text-muted-foreground'}>{sale.customerName ?? 'Client de passage'}</TableCell>}
             <TableCell>{sale.userName}</TableCell>
             <TableCell className="text-right">{sale.bottles}</TableCell>
-            <TableCell className="text-right font-medium">{money(sale.totalMillimes)}</TableCell>
-            <TableCell className="pr-5 text-right"><SaleBadge status={sale.status} /></TableCell>
+            <TableCell className="pr-5 text-right font-medium">{money(sale.totalMillimes)}</TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -107,7 +122,7 @@ export function SalePage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const user = useUser()
-  const { money, moment } = useFormat()
+  const { money, moment, recent } = useFormat()
   const sale = useQuery({ queryKey: ['sales', id], queryFn: () => call(api.sales.get({ id })) })
   const [printing, setPrinting] = useState(false)
   const [refunding, setRefunding] = useState(false)
@@ -116,13 +131,14 @@ export function SalePage() {
   if (sale.isPending) return <Panel><ListSkeleton /></Panel>
   if (sale.isError) return <Panel><ErrorState error={sale.error} onRetry={() => void sale.refetch()} /></Panel>
   const { data } = sale
+  const hasReduction = data.items.some((item) => item.isReward || item.discount > 0)
   return (
     <>
       <Button variant="ghost" size="sm" className="-mb-3 -ml-2 justify-self-start text-muted-foreground" onClick={() => navigate(-1)}>
         <ArrowLeft />Retour
       </Button>
       <PageHeader
-        title={`Vente ${data.number}`} description={`${moment(data.at)}, par ${data.userName}`}
+        title={`Vente ${data.number}`} description={`${recent(data.at)}, par ${data.userName}`}
         actions={
           <>
             <Button variant="outline" disabled={printing} onClick={() => setPrinting(true)}><Printer />Imprimer le reçu</Button>
@@ -135,7 +151,7 @@ export function SalePage() {
       {user.can('sales.cancel') && data.refundBlocked && data.status !== 'refunded' && (
         <p className="text-sm text-muted-foreground">{data.refundBlocked}</p>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Panel>
           <Table>
             <TableHeader>
@@ -143,7 +159,7 @@ export function SalePage() {
                 <TableHead className="pl-5">Parfum</TableHead>
                 <TableHead className="text-right">Prix</TableHead>
                 <TableHead className="text-right">Quantité</TableHead>
-                <TableHead className="text-right">Remise</TableHead>
+                {hasReduction && <TableHead className="text-right">Remise</TableHead>}
                 <TableHead className="pr-5 text-right">Payé</TableHead>
               </TableRow>
             </TableHeader>
@@ -158,7 +174,7 @@ export function SalePage() {
                   </TableCell>
                   <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
                   <TableCell className="text-right">{item.quantity}</TableCell>
-                  <TableCell className="text-right">{item.isReward ? <StatusBadge tone="gold">Offert</StatusBadge> : item.discount > 0 ? `−${money(item.discount)}` : '—'}</TableCell>
+                  {hasReduction && <TableCell className="text-right">{item.isReward ? <StatusBadge tone="gold">Offert</StatusBadge> : item.discount > 0 && `−${money(item.discount)}`}</TableCell>}
                   <TableCell className="pr-5 text-right font-medium">{money(item.net)}</TableCell>
                 </TableRow>
               ))}
@@ -174,11 +190,11 @@ export function SalePage() {
           </div>
           <dl className="grid gap-2">
             {[
-              ['Sous-total', data.subtotal, true], ['Fidélité', -data.rewards, data.rewards > 0], ['Remise', -data.discount, data.discount > 0]
+              ['Sous-total', data.subtotal, data.subtotal !== data.totalMillimes], ['Fidélité', -data.rewards, data.rewards > 0], ['Remise', -data.discount, data.discount > 0]
             ].map(([label, value, shown]) => shown && (
               <div key={String(label)} className="flex justify-between"><dt className="text-muted-foreground">{label}</dt><dd>{money(Number(value))}</dd></div>
             ))}
-            <div className="flex items-baseline justify-between border-t pt-2">
+            <div className="flex items-baseline justify-between border-t pt-2 first:border-0 first:pt-0">
               <dt className="font-semibold">Total</dt><dd className="text-xl font-semibold">{money(data.totalMillimes)}</dd>
             </div>
             {data.refundedMillimes > 0 && (

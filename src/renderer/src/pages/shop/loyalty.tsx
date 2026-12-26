@@ -76,7 +76,7 @@ export function LoyaltyPage() {
           {canManage && <Button onClick={() => setEditing(undecided)}>Choisir et activer</Button>}
         </section>
       )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
         <Panel guide="loyalty-members">
           <h2 className="border-b px-5 py-4 text-lg font-semibold">Clients en cours</h2>
           {members.isPending && <ListSkeleton />}

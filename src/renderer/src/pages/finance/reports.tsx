@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Download, Repeat2, ShoppingBag, SprayCan, TrendingUp, UserPlus, Users } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { formatQuantity } from '@shared/quantity'
@@ -13,7 +13,7 @@ import { useUser } from '@/lib/session'
 import { reportQuery } from '@/lib/shop'
 import { RevenueBars, SizeShare } from '@/components/charts'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
-import { Delta, Stat, Views } from '@/components/figures'
+import { Delta, Stat, Stats, Views } from '@/components/figures'
 import { usePeriod } from '@/components/period'
 import { PerfumeImage, StockBadge } from '@/components/shop'
 import { Button } from '@/components/ui/button'
@@ -81,12 +81,12 @@ function Sales({ report }: { report: Report }) {
   const basket = average(sales)
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Stat icon={TrendingUp} label="Chiffre d'affaires" value={money(sales.revenueMillimes)} delta={<Delta now={sales.revenueMillimes} before={before.revenueMillimes} />} note={report.hasVat ? 'TVA comprise' : undefined} />
-        <Stat icon={ShoppingBag} label="Ventes" value={String(sales.saleCount)} delta={<Delta now={sales.saleCount} before={before.saleCount} />} note={plural(sales.bottles, 'flacon')} />
-        <Stat icon={SprayCan} label="Vente moyenne" value={basket === null ? '—' : money(basket)} delta={<Delta now={basket} before={average(before)} />} />
-      </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <Stats>
+        <Stat label="Chiffre d'affaires" value={money(sales.revenueMillimes)} delta={<Delta now={sales.revenueMillimes} before={before.revenueMillimes} />} note={report.hasVat ? 'TVA comprise' : undefined} />
+        <Stat label="Ventes" value={String(sales.saleCount)} delta={<Delta now={sales.saleCount} before={before.saleCount} />} note={plural(sales.bottles, 'flacon')} />
+        <Stat label="Vente moyenne" value={basket === null ? '—' : money(basket)} delta={<Delta now={basket} before={average(before)} />} />
+      </Stats>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <RevenueBars report={report} />
         <Panel>
           <h2 className="px-5 pt-4 pb-4 text-lg font-semibold">Volumes vendus</h2>
@@ -138,14 +138,14 @@ function Customers({ report }: { report: Report }) {
   const c = report.customers
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-3">
-        <Stat icon={Users} label="Clients venus" value={String(c.active)} delta={<Delta now={c.active} before={c.previousActive} />} note={c.anonymousSales > 0 ? plural(c.anonymousSales, 'vente sans client', 'ventes sans client') : undefined} />
-        <Stat icon={UserPlus} label="Nouveaux clients" value={String(c.added)} note="Premier achat sur la période" />
+      <Stats>
+        <Stat label="Clients venus" value={String(c.active)} delta={<Delta now={c.active} before={c.previousActive} />} note={c.anonymousSales > 0 ? plural(c.anonymousSales, 'vente sans client', 'ventes sans client') : undefined} />
+        <Stat label="Nouveaux clients" value={String(c.added)} note="Premier achat sur la période" />
         <Stat
-          icon={Repeat2} label="Clients revenus" value={c.previousActive === 0 ? '—' : `${Math.round((c.retained / c.previousActive) * 100)}\u00a0%`}
+          label="Clients revenus" value={c.previousActive === 0 ? '—' : `${Math.round((c.retained / c.previousActive) * 100)}\u00a0%`}
           note={c.previousActive === 0 ? 'Aucun client sur la période précédente' : `${c.retained} sur ${c.previousActive} de la période précédente`}
         />
-      </div>
+      </Stats>
       <Panel>
         <h2 className="border-b px-5 py-4 text-lg font-semibold">Meilleurs clients</h2>
         {c.ranking.length === 0 && <EmptyState title="Aucun client sur cette période" description="Choisissez le client à la caisse pour suivre ses achats et sa fidélité." />}

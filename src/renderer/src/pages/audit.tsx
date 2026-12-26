@@ -1,13 +1,12 @@
 import { Fragment, useState } from 'react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { ChevronDown } from 'lucide-react'
 import { cn } from 'cn'
-import { formatDateTime } from '@shared/dates'
 import { PERMISSION_LABELS, type PermissionKey } from '@shared/permissions'
 import type { AuditEntry } from '@shared/types'
 import { api, call } from '@/lib/api'
+import { useFormat } from '@/lib/format'
 import { AUDIT_DOMAINS, actionLabel } from '@/lib/labels'
-import { settingsQuery } from '@/lib/session'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel } from '@/components/feedback'
 import { Field } from '@/components/form'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,7 @@ export function AuditPage() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [openId, setOpenId] = useState<number | null>(null)
-  const settings = useQuery(settingsQuery)
+  const { day, recent } = useFormat()
   const audit = useInfiniteQuery({
     queryKey: ['audit', domain, from, to],
     initialPageParam: null as number | null,
@@ -39,7 +38,7 @@ export function AuditPage() {
     <>
       <PageHeader title="Journal d'activité" description="Les actions sensibles, avec leur auteur. Ce journal ne peut être ni modifié ni effacé." />
       <Panel>
-        <div className="flex flex-wrap gap-4 border-b p-4">
+        <div className="flex flex-wrap gap-4 border-b px-5 py-3">
           <Field label="Activité" className="w-56">
             {(props) => (
               <Select value={domain} onValueChange={setDomain}>
@@ -80,9 +79,10 @@ export function AuditPage() {
                 return (
                   <Fragment key={entry.id}>
                     <TableRow>
-                      <TableCell className="py-2.5 pl-5">{formatDateTime(new Date(entry.at), settings.data?.dateFormat)}</TableCell>
+                      <TableCell className="py-2.5 pl-5">{recent(entry.at)}</TableCell>
                       <TableCell className="font-medium">{actionLabel(entry.action)}</TableCell>
-                      <TableCell>{entry.entityLabel ?? '—'}</TableCell>
+                      {/* A drawer is known by its day. */}
+                      <TableCell>{/^\d{4}-\d{2}-\d{2}$/.test(entry.entityLabel ?? '') ? day(entry.entityLabel!) : entry.entityLabel}</TableCell>
                       <TableCell>{entry.actorName}</TableCell>
                       <TableCell className="text-right">
                         {hasDetail && (

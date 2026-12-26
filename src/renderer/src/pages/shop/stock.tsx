@@ -53,7 +53,7 @@ export function StockPage() {
       />
       <Panel>
         {!!listed?.length && (
-          <div className="border-b p-4">
+          <div className="border-b px-5 py-3">
             <SearchInput value={search} onChange={setSearch} label="Rechercher un article" placeholder="Nom ou type" />
           </div>
         )}

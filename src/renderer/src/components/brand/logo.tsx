@@ -20,3 +20,16 @@ export function Logo({ className }: { className?: string }) {
     </div>
   )
 }
+
+/** On one line, for the top of the menu. */
+export function MenuLogo({ className }: { className?: string }) {
+  return (
+    <div className={cn('flex items-center gap-2.5', className)} role="img" aria-label="Misk Fragrance">
+      <Flame className="h-9" />
+      <div aria-hidden="true">
+        <p className="font-display text-2xl leading-none">Misk</p>
+        <p className="mt-1 text-[0.55rem] leading-none tracking-[0.3em] opacity-80">FRAGRANCE</p>
+      </div>
+    </div>
+  )
+}

@@ -72,17 +72,17 @@ export function tour({ fullName, can }: Person): GuideStep[] {
 const SCREENS: Record<string, GuideStep[]> = {
   '/': [
     { target: ['next-step'], title: 'La prochaine étape', text: 'Ce qui manque encore pour vendre. Chaque étape ouvre directement le bon écran.' },
-    { target: ['figures'], title: 'Vos chiffres', text: "Les ventes d'aujourd'hui et de la période choisie en haut à droite, les clients et le stock à surveiller." },
+    { target: ['figures'], title: 'Vos chiffres', text: "Les ventes d'aujourd'hui et de la période choisie en haut à droite, et vos clients." },
     { target: ['later'], title: 'Quand vous aurez le temps', text: "Rien d'obligatoire ici : ces réglages rendent l'application plus utile." }
   ],
   '/vente': [
     { target: ['search'], title: 'Trouver un parfum', text: 'Tapez une partie du nom. Vos catégories, si vous en avez, filtrent la liste juste en dessous.' },
-    { target: ['catalogue'], title: 'Choisir un volume', text: 'Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
+    { target: ['catalogue'], title: 'Choisir un volume', text: 'Une ligne par parfum, une colonne par volume. Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
     { target: ['customer'], title: 'Le client, si vous le connaissez', text: "Facultatif. Sans client, l'achat ne compte pas pour la fidélité." },
     { target: ['cart'], title: 'Le panier', text: "Changez les quantités, accordez une remise si vous y avez droit, puis encaissez. Rien n'est enregistré avant." }
   ],
   '/ventes': [
-    { target: ['sales-list'], title: 'Toutes les ventes', text: "Cliquez sur un numéro pour revoir la vente, réimprimer son reçu ou la rembourser si vous y avez droit." }
+    { target: ['sales-list'], title: 'Toutes les ventes', text: "Cliquez sur une vente pour la revoir, réimprimer son reçu ou la rembourser si vous y avez droit." }
   ],
   '/caisse': [
     { target: ['cash'], title: 'Le tiroir', text: 'Ouvrez la caisse avec les espèces comptées le matin. « Compter et fermer » apparaît en haut dès qu\'elle est ouverte.' },
@@ -99,7 +99,7 @@ const SCREENS: Record<string, GuideStep[]> = {
     { target: ['stock-row'], title: 'Agir sur un article', text: '« Changer le stock » pour en ajouter, en retirer ou corriger la quantité. La corbeille le supprime.' }
   ],
   '/clients': [
-    { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un nom pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }
+    { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un client pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }
   ],
   '/fidelite': [
     { target: ['loyalty-rules'], title: 'La règle', text: 'Combien de parfums acheter, et lequel peut être offert. Une règle inactive ne compte rien.' },

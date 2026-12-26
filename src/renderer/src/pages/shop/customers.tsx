@@ -1,24 +1,25 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Gift, Plus } from 'lucide-react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { nameKey } from '@shared/text'
 import type { CustomerSummary } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
+import { useCart } from '@/lib/cart'
 import { plural, useFormat, volume } from '@/lib/format'
 import { useUser } from '@/lib/session'
 import { customersQuery, refreshShop } from '@/lib/shop'
 import { CustomerSheet } from '@/components/customer-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
-import { LoyaltyDots, SearchInput } from '@/components/shop'
+import { LoyaltyDots, RowLink, SearchInput } from '@/components/shop'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { SalesTable } from './sales'
 
 export function CustomersPage() {
   const user = useUser()
-  const { day, money } = useFormat()
+  const { money, recentDay } = useFormat()
   const customers = useQuery(customersQuery)
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
@@ -26,12 +27,14 @@ export function CustomersPage() {
   const shown = customers.data?.filter(
     (c) => nameKey(c.fullName).includes(nameKey(search)) || (digits.length > 1 && c.phone.replace(/\D/g, '').includes(digits))
   )
+  // Without an active rule there is nothing to say about loyalty.
+  const hasLoyalty = !!customers.data?.some((c) => c.loyalty.length > 0 || c.rewards > 0)
   const add = user.can('customers.manage') && <Button onClick={() => setCreating(true)}><Plus />Nouveau client</Button>
   return (
     <>
       <PageHeader title="Clients" description="Classés par montant dépensé, remboursements déduits." actions={add} />
       <Panel guide="customers">
-        <div className="border-b p-4">
+        <div className="border-b px-5 py-3">
           <SearchInput value={search} onChange={setSearch} label="Rechercher un client" placeholder="Nom ou téléphone" />
         </div>
         {customers.isPending && <ListSkeleton rows={8} />}
@@ -45,28 +48,27 @@ export function CustomersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className="pl-5">Client</TableHead>
-                <TableHead>Téléphone</TableHead>
-                <TableHead className="text-right">Flacons achetés</TableHead>
                 <TableHead>Dernière visite</TableHead>
-                <TableHead className="text-right">Total dépensé</TableHead>
-                <TableHead className="pr-5">Fidélité</TableHead>
+                {hasLoyalty && <TableHead>Fidélité</TableHead>}
+                <TableHead className="text-right">Flacons achetés</TableHead>
+                <TableHead className="pr-5 text-right">Total dépensé</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {shown.map((customer) => (
-                <TableRow key={customer.id}>
-                  <TableCell className="py-3 pl-5 font-medium">
-                    <Link to={`/clients/${customer.id}`} className="underline-offset-4 hover:underline">{customer.fullName}</Link>
+                <TableRow key={customer.id} className="relative">
+                  <TableCell className="py-2.5 pl-5">
+                    <span className="font-medium"><RowLink to={`/clients/${customer.id}`}>{customer.fullName}</RowLink></span>
                     {!customer.isActive && <span className="ml-2"><StatusBadge tone="neutral">Inactif</StatusBadge></span>}
+                    {customer.phone && <span className="block text-xs text-muted-foreground">{customer.phone}</span>}
                   </TableCell>
-                  <TableCell>{customer.phone || '—'}</TableCell>
+                  <TableCell className={customer.lastSaleDate ? '' : 'text-muted-foreground'}>{customer.lastSaleDate ? recentDay(customer.lastSaleDate) : 'Pas encore venu'}</TableCell>
+                  {hasLoyalty && <TableCell><CustomerLoyalty customer={customer} /></TableCell>}
                   <TableCell className="text-right">
                     <span className="block font-medium">{customer.bottles}</span>
                     {customer.saleCount > 0 && <span className="block text-xs text-muted-foreground">en {plural(customer.saleCount, 'vente')}</span>}
                   </TableCell>
-                  <TableCell>{customer.lastSaleDate ? day(customer.lastSaleDate) : '—'}</TableCell>
-                  <TableCell className="text-right font-medium">{money(customer.spentMillimes)}</TableCell>
-                  <TableCell className="pr-5"><CustomerLoyalty customer={customer} /></TableCell>
+                  <TableCell className="pr-5 text-right font-medium">{money(customer.spentMillimes)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -82,14 +84,15 @@ export function CustomersPage() {
 function CustomerLoyalty({ customer }: { customer: CustomerSummary }) {
   if (customer.rewards > 0) return <StatusBadge tone="gold">{plural(customer.rewards, 'parfum offert', 'parfums offerts')}</StatusBadge>
   const [closest] = [...customer.loyalty].sort((a, b) => b.progress / b.required - a.progress / a.required)
-  return closest ? <LoyaltyDots progress={closest} /> : '—'
+  return closest && <LoyaltyDots progress={closest} />
 }
 
 export function CustomerPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const user = useUser()
-  const { day, money, moment } = useFormat()
+  const { money, moment, recentDay } = useFormat()
+  const { setCustomer } = useCart()
   const customer = useQuery({ queryKey: ['customers', id], queryFn: () => call(api.customers.get({ id })) })
   const [editing, setEditing] = useState(false)
   const setActive = useMutation({
@@ -112,17 +115,31 @@ export function CustomerPage() {
       </Button>
       <PageHeader
         title={data.fullName} description={contact || 'Aucune coordonnée enregistrée'}
-        actions={user.can('customers.manage') && (
+        actions={
           <>
-            <Button variant="ghost" disabled={setActive.isPending} onClick={() => setActive.mutate(!data.isActive)}>
-              {data.isActive ? 'Désactiver' : 'Réactiver'}
-            </Button>
-            <Button variant="outline" onClick={() => setEditing(true)}>Modifier</Button>
+            {user.can('customers.manage') && (
+              <>
+                <Button variant="ghost" disabled={setActive.isPending} onClick={() => setActive.mutate(!data.isActive)}>
+                  {data.isActive ? 'Désactiver' : 'Réactiver'}
+                </Button>
+                <Button variant="outline" onClick={() => setEditing(true)}>Modifier</Button>
+              </>
+            )}
+            {user.can('sales.create') && data.isActive && (
+              <Button
+                onClick={() => {
+                  setCustomer(id)
+                  void navigate('/vente')
+                }}
+              >
+                <Plus />Vendre à ce client
+              </Button>
+            )}
           </>
-        )}
+        }
       />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="grid min-w-0 gap-6">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="grid min-w-0 gap-5">
           {data.loyalty.length > 0 && (
             <Panel className="grid gap-5 p-6">
               <h2 className="text-lg font-semibold">Fidélité</h2>
@@ -146,7 +163,7 @@ export function CustomerPage() {
             <div><dt className="text-muted-foreground">Total dépensé</dt><dd className="text-2xl font-semibold tracking-tight">{money(data.spentMillimes)}</dd></div>
             <div className="flex justify-between"><dt className="text-muted-foreground">Flacons achetés</dt><dd>{data.bottles}</dd></div>
             <div className="flex justify-between"><dt className="text-muted-foreground">Ventes</dt><dd>{data.saleCount}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">Dernière visite</dt><dd>{data.lastSaleDate ? day(data.lastSaleDate) : '—'}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Dernière visite</dt><dd>{data.lastSaleDate ? recentDay(data.lastSaleDate) : 'Pas encore venu'}</dd></div>
           </dl>
           {data.favorites.length > 0 && (
             <div className="grid gap-2 border-t pt-4">

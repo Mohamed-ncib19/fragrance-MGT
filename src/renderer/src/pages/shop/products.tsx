@@ -47,6 +47,7 @@ export function ProductsPage() {
   const products = useQuery(productsQuery)
   const stock = useQuery({ ...stockQuery, enabled: seesStock })
   const [search, setSearch] = useState('')
+  const [onlyLow, setOnlyLow] = useState(false)
   // The home page and the point of sale open the right form directly.
   const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState<Open | null>(canManage && params.has('nouveau') ? { kind: 'edit' } : null)
@@ -63,7 +64,12 @@ export function ProductsPage() {
   })
   const setActive = useMutation({ mutationFn: ({ id, isActive }: ProductSummary) => call(api.products.setActive({ id, isActive: !isActive })) })
   const remove = useMutation({ mutationFn: ({ id }: ProductSummary) => call(api.products.remove({ id })) })
-  const shown = products.data?.filter((p) => nameKey(`${p.name} ${p.code} ${p.brand} ${p.category}`).includes(nameKey(search)))
+  const isLow = (p: ProductSummary): boolean => p.isActive && p.status !== 'ok'
+  const low = products.data?.filter(isLow).length ?? 0
+  const filtersLow = onlyLow && low > 0
+  const shown = products.data?.filter((p) => (!filtersLow || isLow(p)) && nameKey(`${p.name} ${p.code} ${p.brand} ${p.category}`).includes(nameKey(search)))
+  // A drawing repeated on every line says nothing: pictures show once there is one.
+  const hasPictures = !!products.data?.some((p) => p.imageId !== null)
   const add = canManage && <Button onClick={() => setOpen({ kind: 'edit' })}><Plus />Ajouter un parfum</Button>
   const itemOf = (product: ProductSummary): StockItem | undefined => stock.data?.find((item) => item.productId === product.id)
   // Nothing to blend with, nothing to offer.
@@ -89,8 +95,13 @@ export function ProductsPage() {
         }
       />
       <Panel>
-        <div className="border-b p-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b px-5 py-3">
           <SearchInput value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code, marque ou catégorie" />
+          {low > 0 && (
+            <Button size="sm" variant={filtersLow ? 'default' : 'outline'} aria-pressed={filtersLow} onClick={() => setOnlyLow(!filtersLow)}>
+              À réapprovisionner ({low})
+            </Button>
+          )}
         </div>
         {products.isPending && <ListSkeleton rows={8} />}
         {products.isError && <ErrorState error={products.error} onRetry={() => void products.refetch()} />}
@@ -111,25 +122,36 @@ export function ProductsPage() {
             <TableBody>
               {shown.map((product) => (
                 <TableRow key={product.id}>
-                  <TableCell className="py-3 pl-5">
+                  <TableCell className="py-2.5 pl-5">
                     <div className="flex items-center gap-3">
-                      <PerfumeImage imageId={product.imageId} className={cn(!product.isActive && 'opacity-50')} />
+                      {hasPictures && <PerfumeImage imageId={product.imageId} className={cn(!product.isActive && 'opacity-50')} />}
                       <div>
-                        <p className="text-base font-medium">{product.name}</p>
-                        <p className="text-muted-foreground">{[product.code, product.brand, product.category].filter(Boolean).join(', ')}</p>
+                        <p className="text-base leading-snug font-medium">{product.name}</p>
+                        <p className="text-xs text-muted-foreground">{[product.code, product.brand, product.category].filter(Boolean).join(', ')}</p>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell>
                     {product.prices.length === 0
                       ? <span className="text-warning">Aucun prix</span>
-                      : <ul>{product.prices.map((p) => <li key={p.variantId}><span className="inline-block min-w-14 text-muted-foreground">{volume(p.volumeMilli)}</span>{money(p.priceMillimes)}</li>)}</ul>}
-                    {canManage && seesCosts && product.isActive && product.prices.some((p) => p.costMillimes === null) && (
-                      <button type="button" className="text-[0.8rem] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Indiquer le coût de ${product.name}`} onClick={() => setOpen({ kind: 'edit', product, costs: true })}>Indiquer le coût</button>
-                    )}
+                      : (
+                        <ul className="flex flex-wrap max-w-104 gap-x-5 gap-y-1 max-lg:max-w-68">
+                          {product.prices.map((p) => (
+                            <li key={p.variantId} className="min-w-18">
+                              <span className="block text-xs text-muted-foreground">{volume(p.volumeMilli)}</span>
+                              <span className="block leading-snug">{money(p.priceMillimes)}</span>
+                            </li>
+                          ))}
+                          {canManage && seesCosts && product.isActive && product.prices.some((p) => p.costMillimes === null) && (
+                            <li className="self-end">
+                              <button type="button" className="text-[0.8rem] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Indiquer le coût de ${product.name}`} onClick={() => setOpen({ kind: 'edit', product, costs: true })}>Indiquer le coût</button>
+                            </li>
+                          )}
+                        </ul>
+                      )}
                   </TableCell>
                   <TableCell>
-                    <p className="text-base font-medium">{volume(product.stockMilli)}</p>
+                    <p className="text-base leading-snug font-medium">{volume(product.stockMilli)}</p>
                     {!product.isActive ? <StatusBadge tone="neutral">Retiré de la vente</StatusBadge> : product.status !== 'ok' && <StockBadge status={product.status} />}
                   </TableCell>
                   <TableCell className="pr-4">

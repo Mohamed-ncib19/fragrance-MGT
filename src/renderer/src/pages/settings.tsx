@@ -42,7 +42,7 @@ function Form({ settings: { logo, ...values } }: { settings: SettingsView }) {
   const fields = { register: shared.register, control: shared.control, errors }
   return (
     <form
-      noValidate className="grid gap-6"
+      noValidate className="grid gap-5"
       onSubmit={form.handleSubmit((input) => {
         setError(null)
         save.mutate(input)
@@ -65,9 +65,10 @@ function Form({ settings: { logo, ...values } }: { settings: SettingsView }) {
         <SalesRuleFields register={form.register} control={form.control} errors={errors} />
       </Panel>
       <FormError message={error} />
-      <div className="flex gap-2">
-        <SubmitButton pending={save.isPending} disabled={!isDirty}>Enregistrer les paramètres</SubmitButton>
+      {/* Always at hand on this long page, on the right where the notifications never are. */}
+      <div className="sticky bottom-0 -mx-8 flex justify-end gap-2 border-t bg-background px-8 py-3 max-lg:-mx-5 max-lg:px-5">
         {isDirty && <Button type="button" variant="ghost" onClick={() => form.reset()}>Annuler les modifications</Button>}
+        <SubmitButton pending={save.isPending} disabled={!isDirty}>Enregistrer les paramètres</SubmitButton>
       </div>
     </form>
   )

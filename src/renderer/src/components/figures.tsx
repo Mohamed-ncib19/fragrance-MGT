@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from 'cn'
-import { ArrowDown, ArrowUp, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /** Change against the previous period, coloured by whether it is good news. */
@@ -18,15 +18,17 @@ export function Delta({ now, before, upIsGood = true }: { now: number | null; be
   )
 }
 
-export function Stat({ icon: Icon, label, value, delta, note }: { icon: LucideIcon; label: string; value: string; delta?: ReactNode; note?: ReactNode }) {
+/** Figures side by side on one surface; when they wrap, the last line fills it. */
+export function Stats({ guide, children }: { guide?: string; children: ReactNode }) {
+  return <div data-guide={guide} className="flex flex-wrap gap-px overflow-hidden rounded-xl border bg-border">{children}</div>
+}
+
+export function Stat({ label, value, delta, note }: { label: string; value: string; delta?: ReactNode; note?: ReactNode }) {
   return (
-    <section aria-label={label} className="flex min-w-0 items-start gap-4 rounded-xl border bg-card p-5">
-      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-accent text-gold-deep"><Icon className="size-5" /></span>
-      <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="truncate text-xl leading-tight font-semibold tracking-tight [font-variant-numeric:proportional-nums]" title={value}>{value}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">{delta}{note}</div>
-      </div>
+    <section aria-label={label} className="min-w-0 flex-1 basis-52 bg-card px-5 py-4">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="mt-0.5 truncate text-2xl leading-tight font-semibold tracking-tight [font-variant-numeric:proportional-nums]" title={value}>{value}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">{delta}{note}</div>
     </section>
   )
 }

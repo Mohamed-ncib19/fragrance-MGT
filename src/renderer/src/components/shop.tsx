@@ -1,5 +1,7 @@
+import type { ComponentProps, ReactNode } from 'react'
 import { Search } from 'lucide-react'
 import { cn } from 'cn'
+import { Link } from 'react-router-dom'
 import type { LoyaltyProgress, SaleStatus, StockStatus } from '@shared/types'
 import { imageUrl, plural } from '@/lib/format'
 import { StatusBadge } from '@/components/feedback'
@@ -21,17 +23,25 @@ export function PerfumeImage({ imageId, className }: { imageId: number | null; c
   )
 }
 
-export function SearchInput({ value, onChange, label, placeholder, className }: {
+/** Link of a table row that is "relative": the whole row opens it. */
+export function RowLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
+      {children}
+    </Link>
+  )
+}
+
+export function SearchInput({ value, onChange, label, className, ...input }: {
   value: string
   onChange: (value: string) => void
   label: string
   placeholder: string
-  className?: string
-}) {
+} & Omit<ComponentProps<typeof Input>, 'value' | 'onChange'>) {
   return (
     <div className={cn('relative w-full max-w-xs', className)}>
       <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input type="search" value={value} onChange={(event) => onChange(event.target.value)} className="pl-9" aria-label={label} placeholder={placeholder} />
+      <Input type="search" value={value} onChange={(event) => onChange(event.target.value)} className="pl-9" aria-label={label} {...input} />
     </div>
   )
 }
@@ -48,8 +58,10 @@ export function SaleBadge({ status }: { status: SaleStatus }) {
   return <StatusBadge tone="success">Payée</StatusBadge>
 }
 
-/** One dot per purchase needed; the last, hollow one is the free bottle. */
-/** `explain` says why bottles just bought may not move the count. */
+/**
+ * One dot per purchase needed; the last, hollow one is the free bottle.
+ * `explain` says why bottles just bought may not move the count.
+ */
 export function LoyaltyDots({ progress, explain = false }: { progress: LoyaltyProgress; explain?: boolean }) {
   const { required, available, distinct } = progress
   const filled = available > 0 ? required : progress.progress
