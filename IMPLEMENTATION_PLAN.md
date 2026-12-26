@@ -69,7 +69,7 @@ restored one. A real power cut was not tried.
 - [x] Version rules, checked before building and before publishing
 - [x] Update screen: progress, notes, confirmation, deferral, never during a sale
 - [x] Backup before installing; update possible from the recovery screen
-- [x] `production` workflow and releases on GitHub: 0.1.0, 0.2.0
+- [x] `production` workflow and releases on GitHub: 0.1.0, 0.2.0, 0.3.0
 - [x] Installation, update and removal on GitHub's Windows computers, at each push
 - [x] An older copy finds and downloads the published release
 - [ ] Installation on the boutique's own computer, with its antivirus

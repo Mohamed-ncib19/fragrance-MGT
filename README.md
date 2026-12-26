@@ -5,7 +5,7 @@ perfumes. It works without Internet, and all data stays on the computer.
 
 ## Status
 
-Version 0.2.0: **for discovery and trials, not for daily use yet.**
+Version 0.3.0: **for discovery and trials, not for daily use yet.**
 
 **[Download the Windows installer](https://github.com/Mohamed-ncib19/fragrance-MGT/releases/latest)**.
 Installation steps, in French, are on that page.
