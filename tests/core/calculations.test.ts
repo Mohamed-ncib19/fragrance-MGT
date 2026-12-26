@@ -86,14 +86,14 @@ describe('loyalty count', () => {
   const four = { required: 4, distinct: true }
 
   it('needs four different perfumes', () => {
-    expect(countRewards(stamps(1, 2, 3), four)).toEqual({ available: 0, progress: 3 })
-    expect(countRewards(stamps(1, 1, 1, 1, 1), four)).toEqual({ available: 0, progress: 1 })
-    expect(countRewards(stamps(1, 2, 3, 4), four)).toEqual({ available: 1, progress: 0 })
+    expect(countRewards(stamps(1, 2, 3), four)).toEqual({ available: 0, progress: 3, repeats: 0 })
+    expect(countRewards(stamps(1, 1, 1, 1, 1), four)).toEqual({ available: 0, progress: 1, repeats: 4 })
+    expect(countRewards(stamps(1, 2, 3, 4), four)).toEqual({ available: 1, progress: 0, repeats: 0 })
   })
 
   it('keeps extra bottles for the next reward', () => {
-    expect(countRewards(stamps(1, 1, 2, 3, 4), four)).toEqual({ available: 1, progress: 1 })
-    expect(countRewards(stamps(1, 1, 2, 2, 3, 3, 4, 4), four)).toEqual({ available: 2, progress: 0 })
+    expect(countRewards(stamps(1, 1, 2, 3, 4), four)).toEqual({ available: 1, progress: 1, repeats: 0 })
+    expect(countRewards(stamps(1, 1, 2, 2, 3, 3, 4, 4), four)).toEqual({ available: 2, progress: 0, repeats: 0 })
   })
 
   it('uses repeated perfumes first, so no reward is lost', () => {
@@ -101,7 +101,7 @@ describe('loyalty count', () => {
   })
 
   it('counts every bottle when perfumes may repeat', () => {
-    expect(countRewards(stamps(1, 1, 1, 1, 1), { required: 4, distinct: false })).toEqual({ available: 1, progress: 1 })
+    expect(countRewards(stamps(1, 1, 1, 1, 1), { required: 4, distinct: false })).toEqual({ available: 1, progress: 1, repeats: 0 })
     expect(stampsForReward(stamps(1, 1, 1, 1, 1), { required: 4, distinct: false })!.map((s) => s.id)).toEqual([1, 2, 3, 4])
   })
 })

@@ -18,11 +18,14 @@ export function phoneKey(phone: string): string | null {
 
 export function customerService({ db, now }: ServiceContext) {
   const read = (q: Queryable, id?: number): CustomerSummary[] => {
-    const rewards = progressByCustomer(q, now().getTime())
+    const progress = progressByCustomer(q, now().getTime())
     return q
       .select({
         customer: customers,
         saleCount: sql<number>`count(${sales.id})`,
+        bottles: sql<number>`coalesce(sum((
+          select sum(i.quantity - (select coalesce(sum(l.quantity), 0) from sale_refund_lines l where l.sale_item_id = i.id))
+          from sale_items i where i.sale_id = sales.id and i.is_reward = 0)), 0)`,
         lastSaleDate: sql<string | null>`max(${sales.businessDate})`,
         spent: sql<number>`coalesce(sum(${sales.total}), 0) - coalesce(sum((select sum(amount_millimes) from sale_refunds r where r.sale_id = sales.id)), 0)`
       })
@@ -31,10 +34,11 @@ export function customerService({ db, now }: ServiceContext) {
       .where(id === undefined ? undefined : eq(customers.id, id))
       .groupBy(customers.id)
       .all()
-      .map(({ customer, saleCount, lastSaleDate, spent }) => ({
+      .map(({ customer, saleCount, bottles, lastSaleDate, spent }) => ({
         id: customer.id, fullName: customer.fullName, phone: customer.phone, email: customer.email, notes: customer.notes,
-        isActive: customer.isActive, createdAt: customer.createdAt, spentMillimes: spent, saleCount, lastSaleDate,
-        rewards: (rewards.get(customer.id) ?? []).reduce((n, p) => n + p.available, 0)
+        isActive: customer.isActive, createdAt: customer.createdAt, spentMillimes: spent, saleCount, bottles, lastSaleDate,
+        loyalty: progress.get(customer.id) ?? [],
+        rewards: (progress.get(customer.id) ?? []).reduce((n, p) => n + p.available, 0)
       }))
       .sort((a, b) => Number(b.isActive) - Number(a.isActive) || b.spentMillimes - a.spentMillimes || a.fullName.localeCompare(b.fullName, 'fr'))
   }

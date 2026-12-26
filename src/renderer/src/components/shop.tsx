@@ -49,13 +49,14 @@ export function SaleBadge({ status }: { status: SaleStatus }) {
 }
 
 /** One dot per purchase needed; the last, hollow one is the free bottle. */
-export function LoyaltyDots({ progress }: { progress: LoyaltyProgress }) {
-  const { required, available } = progress
+/** `explain` says why bottles just bought may not move the count. */
+export function LoyaltyDots({ progress, explain = false }: { progress: LoyaltyProgress; explain?: boolean }) {
+  const { required, available, distinct } = progress
   const filled = available > 0 ? required : progress.progress
-  const label = available > 0 ? plural(available, 'parfum offert', 'parfums offerts') : `${filled} sur ${required}`
+  const label = available > 0 ? plural(available, 'parfum offert', 'parfums offerts') : `${distinct ? plural(filled, 'parfum différent', 'parfums différents') : plural(filled, 'flacon')} sur ${required}`
   if (required > 12) return <span className={cn('text-sm', available > 0 && 'font-medium text-gold-deep')}>{label}</span>
   return (
-    <span className="inline-flex items-center gap-3">
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="inline-flex items-center gap-1.5" aria-hidden="true">
         {Array.from({ length: required }, (_, i) => (
           <span key={i} className={cn('size-2.5 rounded-full', i < filled ? 'bg-gold' : 'bg-input')} />
@@ -63,6 +64,9 @@ export function LoyaltyDots({ progress }: { progress: LoyaltyProgress }) {
         <span className={cn('ml-0.5 size-3.5 rounded-full border-2', available > 0 ? 'border-gold bg-gold' : 'border-input')} />
       </span>
       <span className={cn('text-sm', available > 0 ? 'font-medium text-gold-deep' : 'text-muted-foreground')}>{label}</span>
+      {explain && available === 0 && progress.repeats > 0 && (
+        <span className="basis-full text-xs">Un même parfum ne compte qu'une fois : il en faut un autre pour avancer.</span>
+      )}
     </span>
   )
 }

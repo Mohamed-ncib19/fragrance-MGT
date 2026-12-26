@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import type { z } from 'zod'
 import { loyaltyRuleSchema } from '@shared/schemas'
-import type { LoyaltyRule } from '@shared/types'
+import type { ListedRule, LoyaltyRule } from '@shared/types'
 import { api, call, showFieldErrors } from '@/lib/api'
 import { plural, useFormat, volume } from '@/lib/format'
 import { useUser } from '@/lib/session'
@@ -53,7 +53,7 @@ export function LoyaltyPage() {
   const text = useRuleText()
   const rules = useQuery(rulesQuery)
   const members = useQuery({ queryKey: ['loyalty-members'], queryFn: () => call(api.loyalty.members()) })
-  const [editing, setEditing] = useState<LoyaltyRule | 'new' | null>(null)
+  const [editing, setEditing] = useState<ListedRule | 'new' | null>(null)
   const undecided = rules.data?.find((rule) => rule.rewardLimit === 'undecided')
   const isRunning = rules.data?.some((rule) => rule.isActive)
   return (
@@ -116,6 +116,12 @@ export function LoyaltyPage() {
                 </div>
                 <p>{text(rule).earn}</p>
                 <p className="text-muted-foreground">{text(rule).reward}</p>
+                {canManage && rule.isActive && rule.distinctPerfumes && rule.perfumesForSale < rule.requiredCount && (
+                  <p className="rounded-lg bg-accent px-3 py-2 text-warning">
+                    Il faut {rule.requiredCount} parfums différents et vous n'en vendez {rule.perfumesForSale === 0 ? 'aucun' : `que ${rule.perfumesForSale}`} :
+                    un client ne peut pas y arriver. Ajoutez des parfums, ou modifiez la règle pour que chaque flacon compte.
+                  </p>
+                )}
                 {canManage && <Button variant="outline" size="sm" className="mt-1 justify-self-start" aria-label={`Modifier la règle ${rule.name}`} onClick={() => setEditing(rule)}>Modifier</Button>}
               </li>
             ))}
@@ -130,9 +136,9 @@ export function LoyaltyPage() {
 type RuleForm = z.input<typeof loyaltyRuleSchema>
 const integer = (value: string): number | null => (value === '' ? null : Number(value))
 
-function RuleSheet({ rule, onClose }: { rule?: LoyaltyRule; onClose: () => void }) {
+function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }) {
   const categories = useQuery({ queryKey: ['loyalty-categories'], queryFn: () => call(api.loyalty.categories()) })
-  const { categoryName: _name, ...values } = rule ?? { categoryName: null }
+  const { categoryName: _name, perfumesForSale: _count, ...values } = rule ?? { categoryName: null, perfumesForSale: 0 }
   const form = useForm<RuleForm>({
     resolver: zodResolver(loyaltyRuleSchema),
     defaultValues: {
@@ -162,7 +168,7 @@ function RuleSheet({ rule, onClose }: { rule?: LoyaltyRule; onClose: () => void 
   const { errors } = form.formState
   return (
     <EditSheet
-      title={rule?.name ?? 'Nouvelle règle'} description="Un changement s'applique aux prochaines ventes. Les achats déjà comptés le restent."
+      title={rule?.name ?? 'Nouvelle règle'} description="Les flacons déjà comptés le restent. Le nombre demandé s'applique tout de suite."
       error={error} pending={save.isPending} submitLabel="Enregistrer la règle" onClose={onClose}
       onSubmit={form.handleSubmit((input) => {
         setError(null)
@@ -177,7 +183,7 @@ function RuleSheet({ rule, onClose }: { rule?: LoyaltyRule; onClose: () => void 
         <Field label="Nombre de parfums à acheter" hint="Le suivant est offert." error={errors.requiredCount?.message}>
           {(props) => <Input {...props} type="number" min={1} max={100} className="max-w-28" {...form.register('requiredCount', { valueAsNumber: true })} />}
         </Field>
-        <ToggleField control={form.control} name="distinctPerfumes" label="Parfums tous différents" hint="Deux flacons du même parfum comptent alors une seule fois par récompense." />
+        <ToggleField control={form.control} name="distinctPerfumes" label="Parfums tous différents" hint="Activé : le même parfum acheté deux fois compte une fois. Désactivé : chaque flacon compte." />
       </div>
       <div className="grid gap-5 border-t pt-5">
         <h3 className="font-semibold">Ce qui est offert</h3>

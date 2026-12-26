@@ -2,6 +2,17 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.3.1] — 2026-12-26
+
+### Fixed
+- Loyalty progress did not say what it counts. It now reads "2 parfums différents sur 4",
+  and explains why a perfume bought again does not move it.
+- The list of customers showed the number of sales as purchases, and no progress before
+  a reward was earned. It now shows bottles, sales and progress.
+
+### Added
+- A warning on a loyalty rule that asks for more different perfumes than the shop sells.
+
 ## [0.3.0] — 2026-12-26
 
 ### Added

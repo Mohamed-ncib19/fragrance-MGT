@@ -4,11 +4,12 @@ import { countRewards, stampsForReward, type Stamp } from '@shared/loyalty'
 import { formatMoney } from '@shared/money'
 import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
-import type { LoyaltyEvent, LoyaltyMember, LoyaltyProgress, LoyaltyRule } from '@shared/types'
+import type { ListedRule, LoyaltyEvent, LoyaltyMember, LoyaltyProgress, LoyaltyRule } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
 import { categories, customers, loyaltyRedemptions, loyaltyRules, loyaltyStamps, saleItems, sales } from '../db/schema'
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
+import { readProducts } from './catalog'
 import type { ServiceContext } from './context'
 import { readSettings } from './settings'
 
@@ -175,9 +176,17 @@ export function loyaltyService({ db, now }: ServiceContext) {
   })
 
   return {
-    listRules(actor: Actor): LoyaltyRule[] {
+    listRules(actor: Actor): ListedRule[] {
       requirePermission(actor, 'customers.view')
-      return readRules(db.orm)
+      const products = readProducts(db.orm, false).filter((p) => p.isActive && p.loyaltyEligible)
+      return readRules(db.orm).map((rule) => ({
+        ...rule,
+        perfumesForSale: products.filter(
+          (p) =>
+            (rule.categoryName === null || rule.categoryName === p.category) &&
+            p.prices.some((price) => rule.minVolumeMilli === null || price.volumeMilli >= rule.minVolumeMilli)
+        ).length
+      }))
     },
 
     /** Purchases already counted stay counted; new conditions apply from now on. */

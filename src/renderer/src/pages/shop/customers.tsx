@@ -4,6 +4,7 @@ import { ArrowLeft, Gift, Plus } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { nameKey } from '@shared/text'
+import type { CustomerSummary } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
 import { plural, useFormat, volume } from '@/lib/format'
 import { useUser } from '@/lib/session'
@@ -45,10 +46,10 @@ export function CustomersPage() {
               <TableRow>
                 <TableHead className="pl-5">Client</TableHead>
                 <TableHead>Téléphone</TableHead>
-                <TableHead className="text-right">Achats</TableHead>
+                <TableHead className="text-right">Flacons achetés</TableHead>
                 <TableHead>Dernière visite</TableHead>
                 <TableHead className="text-right">Total dépensé</TableHead>
-                <TableHead className="pr-5 text-right">Fidélité</TableHead>
+                <TableHead className="pr-5">Fidélité</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -59,12 +60,13 @@ export function CustomersPage() {
                     {!customer.isActive && <span className="ml-2"><StatusBadge tone="neutral">Inactif</StatusBadge></span>}
                   </TableCell>
                   <TableCell>{customer.phone || '—'}</TableCell>
-                  <TableCell className="text-right">{customer.saleCount}</TableCell>
+                  <TableCell className="text-right">
+                    <span className="block font-medium">{customer.bottles}</span>
+                    {customer.saleCount > 0 && <span className="block text-xs text-muted-foreground">en {plural(customer.saleCount, 'vente')}</span>}
+                  </TableCell>
                   <TableCell>{customer.lastSaleDate ? day(customer.lastSaleDate) : '—'}</TableCell>
                   <TableCell className="text-right font-medium">{money(customer.spentMillimes)}</TableCell>
-                  <TableCell className="pr-5 text-right">
-                    {customer.rewards > 0 ? <StatusBadge tone="gold">{plural(customer.rewards, 'parfum offert', 'parfums offerts')}</StatusBadge> : '—'}
-                  </TableCell>
+                  <TableCell className="pr-5"><CustomerLoyalty customer={customer} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -74,6 +76,13 @@ export function CustomersPage() {
       {creating && <CustomerSheet name={search.trim()} onClose={() => setCreating(false)} />}
     </>
   )
+}
+
+/** What can be claimed, otherwise the rule closest to its reward. */
+function CustomerLoyalty({ customer }: { customer: CustomerSummary }) {
+  if (customer.rewards > 0) return <StatusBadge tone="gold">{plural(customer.rewards, 'parfum offert', 'parfums offerts')}</StatusBadge>
+  const [closest] = [...customer.loyalty].sort((a, b) => b.progress / b.required - a.progress / a.required)
+  return closest ? <LoyaltyDots progress={closest} /> : '—'
 }
 
 export function CustomerPage() {
@@ -120,7 +129,7 @@ export function CustomerPage() {
               {data.loyalty.map((progress) => (
                 <div key={progress.ruleId} className="grid gap-2">
                   <p className="text-sm text-muted-foreground">{progress.ruleName}</p>
-                  <LoyaltyDots progress={progress} />
+                  <LoyaltyDots progress={progress} explain />
                 </div>
               ))}
             </Panel>
@@ -135,7 +144,8 @@ export function CustomerPage() {
         <Panel className="grid gap-5 p-6 text-sm">
           <dl className="grid gap-3">
             <div><dt className="text-muted-foreground">Total dépensé</dt><dd className="text-2xl font-semibold tracking-tight">{money(data.spentMillimes)}</dd></div>
-            <div className="flex justify-between"><dt className="text-muted-foreground">Achats</dt><dd>{data.saleCount}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Flacons achetés</dt><dd>{data.bottles}</dd></div>
+            <div className="flex justify-between"><dt className="text-muted-foreground">Ventes</dt><dd>{data.saleCount}</dd></div>
             <div className="flex justify-between"><dt className="text-muted-foreground">Dernière visite</dt><dd>{data.lastSaleDate ? day(data.lastSaleDate) : '—'}</dd></div>
           </dl>
           {data.favorites.length > 0 && (

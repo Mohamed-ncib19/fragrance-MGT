@@ -135,7 +135,8 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
       }, file)
       await page.getByRole('button', { name: 'Exporter' }).click()
       await page.getByRole('menuitem', { name: choice }).click()
-      await expect(page.getByText(`${name} enregistré`)).toBeVisible()
+      // The PDF starts a second window: slow when several applications run at once.
+      await expect(page.getByText(`${name} enregistré`)).toBeVisible({ timeout: 20_000 })
       expect(fs.readFileSync(file).subarray(0, signature.length).toString()).toBe(signature)
     }
     // The hidden window that drew the PDF is gone.

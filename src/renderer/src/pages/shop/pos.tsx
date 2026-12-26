@@ -274,7 +274,7 @@ function CartContent({ quote, error, catalog, stale, onDiscount, onPay }: {
         {quote?.loyalty.map((progress) => (
           <div key={progress.ruleId} className="grid gap-1.5 rounded-lg bg-accent px-3 py-2.5">
             <p className="text-xs text-muted-foreground">{progress.ruleName}, après cette vente</p>
-            <LoyaltyDots progress={progress} />
+            <LoyaltyDots progress={progress} explain />
           </div>
         ))}
         <dl className="grid gap-1.5 text-sm">

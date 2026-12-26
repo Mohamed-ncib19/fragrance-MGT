@@ -306,6 +306,78 @@ test('prepare, count, lose, and manage sizes and suppliers', async ({ boutique }
   expect(errors).toEqual([])
 })
 
+test('a customer who buys the same perfumes again sees what counts', async ({ boutique }) => {
+  const { app, page } = await boutique.open()
+  const errors = watchErrors(page)
+  await boutique.configure(page)
+  await login(page)
+  await stockShop(page, ['Musk Velvet', 'Floral Dream'])
+  const warning = page.getByText("Il faut 4 parfums différents et vous n'en vendez que 2")
+
+  await test.step('a rule nobody can reach is said to be so', async () => {
+    await go(page, 'Fidélité')
+    await expect(warning).toHaveCount(0)
+    await page.getByRole('button', { name: 'Choisir et activer' }).click()
+    await page.getByLabel('Parfum offert', { exact: true }).click()
+    await page.getByRole('option', { name: "N'importe quel parfum et volume" }).click()
+    await page.getByRole('button', { name: 'Enregistrer la règle' }).click()
+    await expect(warning).toBeVisible()
+    await shot(page, '75-loyalty-unreachable')
+  })
+
+  const buy = async (names: string[]): Promise<void> => {
+    for (const name of names) await page.getByRole('button', { name: nbsp(`Ajouter ${name} 30_ml`) }).click()
+  }
+  const pay = async (): Promise<void> => {
+    await page.getByRole('button', { name: 'Encaisser la vente' }).click()
+    await page.getByRole('button', { name: 'Valider la vente' }).click()
+    await page.getByRole('button', { name: 'Nouvelle vente' }).click()
+  }
+  const cart = page.getByRole('complementary', { name: 'Panier' })
+  await test.step('two sales of the same two perfumes', async () => {
+    await go(page, 'Nouvelle vente')
+    await page.getByRole('button', { name: 'Client (facultatif)' }).click()
+    await page.getByLabel('Rechercher un client').fill('Sarah Démo')
+    await page.getByRole('button', { name: 'Nouveau client' }).click()
+    await page.getByRole('button', { name: 'Ajouter le client' }).click()
+    await buy(['Musk Velvet', 'Floral Dream'])
+    await expect(cart).toContainText('2 parfums différents sur 4')
+    await expect(cart).not.toContainText("Un même parfum ne compte qu'une fois")
+    await buy(['Musk Velvet'])
+    await expect(cart).toContainText("Un même parfum ne compte qu'une fois : il en faut un autre pour avancer.")
+    await shot(page, '76-pos-repeat')
+    await pay()
+    await page.getByRole('button', { name: 'Client (facultatif)' }).click()
+    await page.getByRole('button', { name: /Sarah Démo/ }).click()
+    await buy(['Musk Velvet'])
+    await pay()
+  })
+
+  const row = page.getByRole('row', { name: /Sarah Démo/ })
+  await test.step('the list says bottles, sales and progress', async () => {
+    await go(page, 'Clients')
+    await expect(row).toContainText('4en 2 ventes')
+    await expect(row).toContainText('2 parfums différents sur 4')
+    await shot(page, '77-customers')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
+    await shot(page, '78-customers-small')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 780))
+  })
+
+  await test.step('the administrator lets every bottle count', async () => {
+    await go(page, 'Fidélité')
+    await page.getByRole('button', { name: /^Modifier la règle/ }).click()
+    await page.getByRole('switch', { name: 'Parfums tous différents' }).click()
+    await shot(page, '79-rule-every-bottle')
+    await page.getByRole('button', { name: 'Enregistrer la règle' }).click()
+    await expect(warning).toHaveCount(0)
+    await expect(page.getByText('1 parfum offert')).toBeVisible()
+    await go(page, 'Clients')
+    await expect(row).toContainText('1 parfum offert')
+  })
+  expect(errors).toEqual([])
+})
+
 test('everything added by mistake can be deleted', async ({ boutique }) => {
   const { page } = await boutique.open()
   const errors = watchErrors(page)

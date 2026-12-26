@@ -30,7 +30,10 @@ sizes; 30, 50 and 80 ml are there at the start.
 
 **Q2, loyalty.** A customer who buys four *different* perfumes gets the fifth
 free, on all products. The administrator can define other rules; each active rule
-counts on its own.
+counts on its own. Under this rule the same perfume bought twice counts once; the other
+bottle waits for a later reward. The administrator can let every bottle count instead
+(*Parfums tous différents* switched off): bottles already counted and not yet used are
+then counted again at once.
 
 **Q3, refunds.** The boutique decides case by case: which bottles, back to stock
 or loss, with a reason. It needs the permission `sales.cancel`. The original sale

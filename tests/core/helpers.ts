@@ -11,7 +11,7 @@ import type { PermissionKey } from '@shared/permissions'
 import type { Discount } from '@shared/pricing'
 import type { AppErrorShape, Result } from '@shared/result'
 import type { Settings, SetupInput } from '@shared/schemas'
-import type { AvailableUpdate, LoyaltyRule, ProductSummary } from '@shared/types'
+import type { AvailableUpdate, ListedRule, LoyaltyRule, ProductSummary } from '@shared/types'
 
 export const MIGRATIONS = path.resolve('drizzle')
 export const OWNER = { username: 'amira', password: 'jasmin-de-nuit' }
@@ -210,7 +210,7 @@ export async function shop(names = ['Musk Velvet', 'Floral Dream', 'Amber Touch'
   }
   /** "4 different perfumes, the 5th free", activated by the administrator. */
   const activateLoyalty = async (changes: Partial<LoyaltyRule> = {}): Promise<LoyaltyRule> => {
-    const [{ categoryName: _name, ...rule }] = (await run('loyalty.rules', undefined)) as [LoyaltyRule]
+    const [{ categoryName: _name, perfumesForSale: _n, ...rule }] = (await run('loyalty.rules', undefined)) as [ListedRule]
     return run('loyalty.saveRule', { ...rule, rewardLimit: 'any', isActive: true, ...changes })
   }
   return { ...test, run, refused, products, size, itemOf, variant, quantity, cart, sell, customer, setRules, activateLoyalty }

@@ -34,8 +34,11 @@ export function stampsForReward(stamps: readonly Stamp[], { required, distinct }
   return [...stamps].sort((a, b) => a.earnedAt - b.earnedAt || a.id - b.id).slice(0, required)
 }
 
-/** Rewards that can be claimed now, and progress towards the following one. */
-export function countRewards(stamps: readonly Stamp[], rule: CountRule): { available: number; progress: number } {
+/**
+ * Rewards that can be claimed now, and progress towards the following one.
+ * `repeats` are bottles of a perfume already counted: they wait for a later reward.
+ */
+export function countRewards(stamps: readonly Stamp[], rule: CountRule): { available: number; progress: number; repeats: number } {
   let left = [...stamps]
   let available = 0
   for (;;) {
@@ -45,5 +48,6 @@ export function countRewards(stamps: readonly Stamp[], rule: CountRule): { avail
     const ids = new Set(used.map((s) => s.id))
     left = left.filter((s) => !ids.has(s.id))
   }
-  return { available, progress: rule.distinct ? new Set(left.map((s) => s.productId)).size : left.length }
+  const progress = rule.distinct ? new Set(left.map((s) => s.productId)).size : left.length
+  return { available, progress, repeats: left.length - progress }
 }

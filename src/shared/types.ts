@@ -218,9 +218,12 @@ export interface CustomerSummary {
   /** Paid minus refunded. */
   spentMillimes: number
   saleCount: number
+  /** Paid for and not returned. Offered bottles are not bought. */
+  bottles: number
   lastSaleDate: string | null
   /** Free bottles that can be claimed now. */
   rewards: number
+  loyalty: LoyaltyProgress[]
 }
 
 export interface LoyaltyProgress {
@@ -229,6 +232,8 @@ export interface LoyaltyProgress {
   required: number
   distinct: boolean
   progress: number
+  /** Bottles that do not move the count: their perfume is already in it. */
+  repeats: number
   available: number
 }
 
@@ -244,7 +249,6 @@ export interface LoyaltyEvent {
 
 export interface CustomerDetail extends CustomerSummary {
   favorites: { productId: number; name: string; bottles: number }[]
-  loyalty: LoyaltyProgress[]
   rewardHistory: LoyaltyEvent[]
   sales: SaleSummary[]
 }
@@ -252,6 +256,11 @@ export interface CustomerDetail extends CustomerSummary {
 export interface LoyaltyRule extends Omit<LoyaltyRuleInput, 'id'> {
   id: number
   categoryName: string | null
+}
+
+/** With what the shop sells today, so a rule nobody can reach is noticed. */
+export interface ListedRule extends LoyaltyRule {
+  perfumesForSale: number
 }
 
 export interface LoyaltyMember {

@@ -5,13 +5,55 @@ import { DT, ML, ref, shop } from './helpers'
 describe('four different perfumes, the fifth free', () => {
   it('waits for the administrator to say what may be given away', async () => {
     const { run, refused, sell, customer, variant } = await shop()
-    const [{ categoryName: _name, ...rule }] = await run('loyalty.rules', undefined) as [Awaited<ReturnType<typeof run<'loyalty.rules'>>>[number]]
+    const [{ categoryName: _name, perfumesForSale: _n, ...rule }] = await run('loyalty.rules', undefined) as [Awaited<ReturnType<typeof run<'loyalty.rules'>>>[number]]
     expect(rule).toMatchObject({ requiredCount: 4, distinctPerfumes: true, categoryId: null, rewardLimit: 'undecided', isActive: false })
     expect((await refused('loyalty.saveRule', { ...rule, isActive: true })).fields).toHaveProperty('rewardLimit')
     expect((await refused('loyalty.saveRule', { ...rule, rewardLimit: 'limited' })).fields).toHaveProperty('rewardLimit')
     const customerId = await customer()
     await sell([0, 1, 2, 3].map((i) => ({ variantId: variant(i) })), customerId)
     expect(await run('loyalty.members', undefined)).toEqual([])
+  })
+
+  it('says what was bought, and why the count does not move', async () => {
+    const { run, sell, customer, variant, activateLoyalty } = await shop()
+    const { categoryName: _name, ...rule } = await activateLoyalty()
+    const customerId = await customer()
+    const listed = async () => (await run('customers.list', undefined)).find((c) => c.id === customerId)!
+    expect(await listed()).toMatchObject({ saleCount: 0, bottles: 0, loyalty: [] })
+
+    // Six bottles in three sales, but only two perfumes.
+    await sell([{ variantId: variant(0), quantity: 2 }, { variantId: variant(1) }], customerId)
+    await sell([{ variantId: variant(0) }, { variantId: variant(1) }], customerId)
+    const last = await sell([{ variantId: variant(0) }], customerId)
+    expect(await listed()).toMatchObject({
+      saleCount: 3, bottles: 6, rewards: 0, loyalty: [{ required: 4, distinct: true, progress: 2, repeats: 4, available: 0 }]
+    })
+    expect((await run('customers.get', { id: customerId })).bottles).toBe(6)
+
+    // The administrator lets every bottle count: what was bought is counted again at once.
+    await run('loyalty.saveRule', { ...rule, distinctPerfumes: false })
+    expect(await listed()).toMatchObject({ rewards: 1, loyalty: [{ distinct: false, progress: 2, repeats: 0, available: 1 }] })
+
+    // A bottle offered is not bought, a bottle returned no longer is.
+    await sell([{ variantId: variant(2), rewardRuleId: rule.id }], customerId)
+    expect(await listed()).toMatchObject({ saleCount: 4, bottles: 6, rewards: 0 })
+    await run('sales.refund', {
+      saleId: last.id, clientRef: ref(), reason: 'Allergie', lines: [{ saleItemId: last.items[0]!.id, quantity: 1, restock: false }]
+    })
+    expect(await listed()).toMatchObject({ saleCount: 4, bottles: 5, loyalty: [{ progress: 1 }] })
+  })
+
+  it('knows how many perfumes for sale can count', async () => {
+    const { run, activateLoyalty, products } = await shop()
+    const { categoryName: _name, ...rule } = await activateLoyalty()
+    const forSale = async () => (await run('loyalty.rules', undefined))[0]!.perfumesForSale
+    const all = products.length
+    expect(await forSale()).toBe(all)
+    await run('products.setActive', { id: products[0]!.id, isActive: false })
+    await run('products.remove', { id: products[1]!.id })
+    expect(await forSale()).toBe(all - 2)
+    await run('loyalty.saveRule', { ...rule, minVolumeMilli: 5000 * ML })
+    expect(await forSale()).toBe(0)
   })
 
   it('gives the fifth over several visits, once', async () => {
