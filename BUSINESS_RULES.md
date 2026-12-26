@@ -28,12 +28,17 @@ boutique has answered.
 bottle sizes. Selling a 50 ml bottle removes 50 ml. The administrator defines the
 sizes; 30, 50 and 80 ml are there at the start.
 
-**Q2, loyalty.** A customer who buys four *different* perfumes gets the fifth
-free, on all products. The administrator can define other rules; each active rule
-counts on its own. Under this rule the same perfume bought twice counts once; the other
-bottle waits for a later reward. The administrator can let every bottle count instead
-(*Parfums tous différents* switched off): bottles already counted and not yet used are
-then counted again at once.
+**Q2, loyalty.** The owner defines the rules. The one the boutique uses: four bottles
+bought, any of them, and the fifth is free (changed on 26 December 2026; it was four
+*different* perfumes before). Another rule can be limited to chosen perfumes, chosen
+bottle volumes, or both, and can keep the free bottle within that same choice.
+
+- *Parfums tous différents*, off by default, makes a rule count each perfume once; the
+  other bottles wait for a later reward. Switching it recounts at once the bottles
+  already counted and not yet used.
+- Each active rule counts on its own: one bottle counts for every rule it concerns.
+- New conditions apply from then on. What was already counted stays counted.
+- Deleting a perfume never widens a rule that was limited to it.
 
 **Q3, refunds.** The boutique decides case by case: which bottles, back to stock
 or loss, with a reason. It needs the permission `sales.cancel`. The original sale

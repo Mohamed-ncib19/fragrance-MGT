@@ -82,6 +82,8 @@ Effective permissions = role permissions + `allow` − `deny`. The owner has all
 - **sale_refunds**, **sale_refund_lines** — with return to stock or loss.
 - **payments** — cash `in` and `out`.
 - **loyalty_rules**
+- **loyalty_rule_products**, **loyalty_rule_volumes** — the only perfumes and volumes a rule
+  counts. No row means all of them.
 - **loyalty_stamps** — one per rule and bottle bought, used by one redemption or
   cancelled by a return.
 - **loyalty_redemptions** — one per free bottle.

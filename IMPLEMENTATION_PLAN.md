@@ -78,7 +78,7 @@ restored one. A real power cut was not tried.
 - [x] Menu grouped by subject, settings behind one entry
 - [x] Guide at the first sign-in, skippable, seen again from *Aide*, explanation of each screen
 - [x] 0.3.0: perfumes and stock on one screen, one window to change a quantity, deletion
-- [x] 0.4.0: sale screen as a price list, keyboard sale, menu that always fits, quieter lists
+- [x] 0.4.0: loyalty rules by perfume and volume, menu that always fits, past sales by day
 - [x] First perfume, price and stock in one form; next step on the home page; actions visible on each line
 
 ## Phase 7 — Final QA
@@ -98,12 +98,10 @@ orange and red status badges.
 
 - **Gilda Display** for the wordmark only. **Hanken Grotesk** for titles and the
   interface, with tabular figures for amounts.
-- The sale screen is the price list on the wall of a perfume shop: one line per
-  perfume, one column per bottle size. The rest stays quiet around it.
-- A badge marks an exception, never the normal case. A picture is shown when there
-  is one, never a drawing repeated on every line.
-- Reference size: 1366×768, less the bars of Windows. The menu and eight perfumes
-  must fit (`tests/e2e/layout.spec.ts`).
+- The owner chose (26 December 2026) to keep the sale screen as cards with a picture and
+  the home page with its framed figures. A denser version of both was tried and refused.
+- Reference size: 1366×768, less the bars of Windows. The whole menu must fit
+  (`tests/e2e/layout.spec.ts`).
 - The logo and the login picture are drawn in SVG: the board is too small to be
   cut up. A high-resolution photo can replace the login picture.
 - The boutique's own logo, once chosen in the settings, replaces the Misk one.

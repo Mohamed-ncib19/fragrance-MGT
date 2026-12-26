@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, go, login, menu, nbsp, shot, stockShop, test } from './launch'
+import { expect, go, login, menu, shot, stockShop, test } from './launch'
 
 const SCREENS = [
   'Accueil', 'Nouvelle vente', 'Ventes passées', 'Caisse', 'Parfums et stock', 'Fournitures', 'Clients', 'Fidélité', 'Finances', 'Rapports', 'Boutique',
@@ -41,12 +41,10 @@ test('no screen can push the menu out of the window', async ({ boutique }) => {
   await expect(menu(page)).toBeInViewport({ ratio: 1 })
 })
 
-test('everything one needs is on the screen of an ordinary laptop', async ({ boutique }) => {
+test('the whole menu and the save button are on the screen of an ordinary laptop', async ({ boutique }) => {
   const { app, page } = await boutique.open()
   await boutique.configure(page)
   await login(page)
-  const names = ['Musk Velvet', 'Floral Dream', 'Amber Touch', 'Royal Oud', 'Pure Rose', 'Ocean Breeze', 'Vanilla Night', 'Jasmin Blanc']
-  await stockShop(page, names)
   const resize = (width: number, height: number) =>
     app.evaluate(({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(...size), [width, height] as [number, number])
 
@@ -58,10 +56,6 @@ test('everything one needs is on the screen of an ordinary laptop', async ({ bou
   }
 
   await resize(1366, 690)
-  await go(page, 'Nouvelle vente')
-  for (const name of names) await expect(page.getByRole('button', { name: nbsp(`Ajouter ${name} 50_ml`) })).toBeInViewport({ ratio: 1 })
-  await expect(page.getByLabel('Rechercher un parfum')).toBeFocused()
-
   // The settings can be saved from anywhere on their long page.
   await go(page, 'Boutique')
   await expect(page.getByRole('button', { name: 'Enregistrer les paramètres' })).toBeInViewport({ ratio: 1 })

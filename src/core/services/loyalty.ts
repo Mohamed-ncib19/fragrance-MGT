@@ -4,9 +4,12 @@ import { countRewards, stampsForReward, type Stamp } from '@shared/loyalty'
 import { formatMoney } from '@shared/money'
 import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
-import type { ListedRule, LoyaltyEvent, LoyaltyMember, LoyaltyProgress, LoyaltyRule } from '@shared/types'
+import type { ListedRule, LoyaltyChoices, LoyaltyEvent, LoyaltyMember, LoyaltyProgress, LoyaltyRule } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
-import { categories, customers, loyaltyRedemptions, loyaltyRules, loyaltyStamps, saleItems, sales } from '../db/schema'
+import {
+  bottleSizes, categories, customers, loyaltyRedemptions, loyaltyRuleProducts, loyaltyRules, loyaltyRuleVolumes, loyaltyStamps, products,
+  saleItems, sales
+} from '../db/schema'
 import { requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import { readProducts } from './catalog'
@@ -16,6 +19,13 @@ import { readSettings } from './settings'
 const DAY = 86_400_000
 
 export function readRules(q: Queryable, id?: number): LoyaltyRule[] {
+  const perfumes = q
+    .select({ ruleId: loyaltyRuleProducts.ruleId, id: products.id, name: products.name, deletedAt: products.deletedAt })
+    .from(loyaltyRuleProducts)
+    .innerJoin(products, eq(products.id, loyaltyRuleProducts.productId))
+    .orderBy(products.nameKey)
+    .all()
+  const volumes = q.select().from(loyaltyRuleVolumes).orderBy(loyaltyRuleVolumes.volumeMilli).all()
   return q
     .select({ rule: loyaltyRules, categoryName: categories.name })
     .from(loyaltyRules)
@@ -23,7 +33,18 @@ export function readRules(q: Queryable, id?: number): LoyaltyRule[] {
     .where(id === undefined ? undefined : eq(loyaltyRules.id, id))
     .orderBy(sql`${loyaltyRules.isActive} desc`, loyaltyRules.id)
     .all()
-    .map(({ rule: { updatedAt: _updatedAt, ...rule }, categoryName }) => ({ ...rule, categoryName }))
+    .map(({ rule: { updatedAt: _updatedAt, ...rule }, categoryName }) => {
+      const chosen = perfumes.filter((p) => p.ruleId === rule.id)
+      // A deleted perfume leaves the list but not the rule, which would otherwise
+      // read as "all perfumes" once its last one is gone.
+      const left = chosen.filter((p) => p.deletedAt === null)
+      const sizes = volumes.filter((v) => v.ruleId === rule.id)
+      return {
+        ...rule, categoryName,
+        productIds: chosen.length === 0 ? null : left.map((p) => p.id), productNames: chosen.length === 0 ? null : left.map((p) => p.name),
+        volumes: sizes.length === 0 ? null : sizes.map((v) => v.volumeMilli)
+      }
+    })
 }
 
 export const activeRules = (q: Queryable): LoyaltyRule[] => readRules(q).filter((rule) => rule.isActive)
@@ -38,14 +59,23 @@ export interface Purchase {
   discounted: boolean
 }
 
+type Bottle = Pick<Purchase, 'productId' | 'categoryId' | 'volumeMilli'>
+
+/** Whether the rule is about this perfume in this volume. */
+const inSelection = (rule: LoyaltyRule, bottle: Bottle): boolean =>
+  (rule.categoryId === null || rule.categoryId === bottle.categoryId) &&
+  (rule.productIds === null || rule.productIds.includes(bottle.productId)) &&
+  (rule.minVolumeMilli === null || bottle.volumeMilli >= rule.minVolumeMilli) &&
+  (rule.volumes === null || rule.volumes.includes(bottle.volumeMilli))
+
 export const earnsStamp = (rule: LoyaltyRule, bottle: Purchase): boolean =>
   bottle.loyaltyEligible &&
-  (rule.categoryId === null || rule.categoryId === bottle.categoryId) &&
-  (rule.minVolumeMilli === null || bottle.volumeMilli >= rule.minVolumeMilli) &&
+  inSelection(rule, bottle) &&
   (rule.countsDiscounted || !bottle.discounted)
 
 /** Null when this bottle may be given away, otherwise the reason. */
-export function rewardRefusal(rule: LoyaltyRule, bottle: Pick<Purchase, 'volumeMilli' | 'unitPrice'>, q: Queryable): string | null {
+export function rewardRefusal(rule: LoyaltyRule, bottle: Bottle & Pick<Purchase, 'unitPrice'>, q: Queryable): string | null {
+  if (rule.rewardInSelection && !inSelection(rule, bottle)) return `Ce parfum ou ce volume ne peut pas être offert avec « ${rule.name} ».`
   if (rule.rewardLimit === 'any') return null
   if (rule.rewardMaxVolumeMilli !== null && bottle.volumeMilli > rule.rewardMaxVolumeMilli) {
     return `Le parfum offert ne peut pas dépasser ${formatQuantity(rule.rewardMaxVolumeMilli, 'ml')}.`
@@ -165,26 +195,28 @@ export function rewardHistory(q: Queryable, customerId: number): LoyaltyEvent[] 
 
 export function loyaltyService({ db, now }: ServiceContext) {
   const trace = (tx: Tx, r: LoyaltyRule) => ({
-    nom: r.name, achats: r.requiredCount, differents: r.distinctPerfumes, categorie: r.categoryName ?? 'Tous les parfums',
+    nom: r.name, achats: r.requiredCount, differents: r.distinctPerfumes, categorie: r.categoryName ?? 'Toutes',
+    parfums: r.productNames?.join(', ') ?? 'Tous', volumes: r.volumes?.map((v) => formatQuantity(v, 'ml')).join(', ') ?? 'Tous',
     volume_min: r.minVolumeMilli === null ? '' : formatQuantity(r.minVolumeMilli, 'ml'), remises_comptees: r.countsDiscounted,
     validite: r.validityDays ?? 'Sans limite',
     offert: r.rewardLimit === 'any' ? "N'importe quel flacon" : [
       r.rewardMaxVolumeMilli !== null && `${formatQuantity(r.rewardMaxVolumeMilli, 'ml')} maximum`,
       r.rewardMaxPriceMillimes !== null && `${formatMoney(r.rewardMaxPriceMillimes, readSettings(tx).currency)} maximum`
     ].filter(Boolean).join(', '),
+    offert_selection: r.rewardInSelection,
     actif: r.isActive
   })
 
   return {
     listRules(actor: Actor): ListedRule[] {
       requirePermission(actor, 'customers.view')
-      const products = readProducts(db.orm, false).filter((p) => p.isActive && p.loyaltyEligible)
+      const forSale = readProducts(db.orm, false).filter((p) => p.isActive && p.loyaltyEligible)
       return readRules(db.orm).map((rule) => ({
         ...rule,
-        perfumesForSale: products.filter(
-          (p) =>
-            (rule.categoryName === null || rule.categoryName === p.category) &&
-            p.prices.some((price) => rule.minVolumeMilli === null || price.volumeMilli >= rule.minVolumeMilli)
+        perfumesForSale: forSale.filter((p) =>
+          p.prices.some(({ volumeMilli }) =>
+            inSelection(rule, { productId: p.id, categoryId: p.category === rule.categoryName ? rule.categoryId : null, volumeMilli })
+          )
         ).length
       }))
     },
@@ -193,21 +225,33 @@ export function loyaltyService({ db, now }: ServiceContext) {
     saveRule(actor: Actor, input: ParsedInputOf<'loyalty.saveRule'>): LoyaltyRule {
       requirePermission(actor, 'loyalty.manage')
       return db.write((tx) => {
-        const { id: inputId, ...rest } = input
+        const { id: inputId, productIds, volumes, ...rest } = input
         const before = inputId === undefined ? null : readRules(tx, inputId)[0]
         if (before === undefined) throw new AppError('NOT_FOUND', "Cette règle n'existe plus.")
         if (rest.categoryId !== null && !tx.select({ id: categories.id }).from(categories).where(eq(categories.id, rest.categoryId)).get()) {
           throw new AppError('NOT_FOUND', "Cette catégorie n'existe plus.", { categoryId: 'Choisissez-en une autre' })
         }
+        if (productIds) {
+          const known = tx.select({ id: products.id }).from(products).where(and(inArray(products.id, productIds), isNull(products.deletedAt))).all()
+          if (known.length < new Set(productIds).size) {
+            throw new AppError('NOT_FOUND', "Un parfum choisi n'existe plus.", { productIds: 'Vérifiez votre choix' })
+          }
+        }
         const limited = rest.rewardLimit === 'limited'
+        const isNarrowed = !!productIds || !!volumes || rest.categoryId !== null || rest.minVolumeMilli !== null
         const values = {
           ...rest, updatedAt: now().getTime(),
           rewardMaxVolumeMilli: limited ? rest.rewardMaxVolumeMilli : null,
-          rewardMaxPriceMillimes: limited ? rest.rewardMaxPriceMillimes : null
+          rewardMaxPriceMillimes: limited ? rest.rewardMaxPriceMillimes : null,
+          rewardInSelection: rest.rewardInSelection && isNarrowed
         }
         const id = before
           ? (tx.update(loyaltyRules).set(values).where(eq(loyaltyRules.id, before.id)).run(), before.id)
           : tx.insert(loyaltyRules).values(values).returning({ id: loyaltyRules.id }).get().id
+        tx.delete(loyaltyRuleProducts).where(eq(loyaltyRuleProducts.ruleId, id)).run()
+        for (const productId of new Set(productIds)) tx.insert(loyaltyRuleProducts).values({ ruleId: id, productId }).run()
+        tx.delete(loyaltyRuleVolumes).where(eq(loyaltyRuleVolumes.ruleId, id)).run()
+        for (const volumeMilli of new Set(volumes)) tx.insert(loyaltyRuleVolumes).values({ ruleId: id, volumeMilli }).run()
         const after = readRules(tx, id)[0]!
         recordAudit(tx, {
           at: now(), actor, action: before ? 'loyalty.rule_updated' : 'loyalty.rule_created',
@@ -218,9 +262,24 @@ export function loyaltyService({ db, now }: ServiceContext) {
       })
     },
 
-    listCategories(actor: Actor): { id: number; name: string }[] {
+    choices(actor: Actor): LoyaltyChoices {
       requirePermission(actor, 'loyalty.manage')
-      return db.orm.select({ id: categories.id, name: categories.name }).from(categories).orderBy(categories.nameKey).all()
+      return {
+        categories: db.orm.select({ id: categories.id, name: categories.name }).from(categories).orderBy(categories.nameKey).all(),
+        perfumes: db.orm
+          .select({ id: products.id, name: products.name, eligible: products.loyaltyEligible })
+          .from(products)
+          .where(isNull(products.deletedAt))
+          .orderBy(products.nameKey)
+          .all(),
+        volumes: db.orm
+          .select({ volumeMilli: bottleSizes.volumeMilli })
+          .from(bottleSizes)
+          .where(and(eq(bottleSizes.isActive, true), isNull(bottleSizes.deletedAt)))
+          .orderBy(bottleSizes.volumeMilli)
+          .all()
+          .map((size) => size.volumeMilli)
+      }
     },
 
     listMembers(actor: Actor): LoyaltyMember[] {

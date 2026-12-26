@@ -458,7 +458,7 @@ export class Application {
 
       'loyalty.rules': (_input, call) => this.services.loyalty.listRules(signedIn(call)),
       'loyalty.saveRule': (input, call) => this.services.loyalty.saveRule(signedIn(call), input),
-      'loyalty.categories': (_input, call) => this.services.loyalty.listCategories(signedIn(call)),
+      'loyalty.choices': (_input, call) => this.services.loyalty.choices(signedIn(call)),
       'loyalty.members': (_input, call) => this.services.loyalty.listMembers(signedIn(call)),
 
       'sales.catalog': (_input, call) => this.services.sales.catalog(signedIn(call)),

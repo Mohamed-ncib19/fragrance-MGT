@@ -72,12 +72,12 @@ export function tour({ fullName, can }: Person): GuideStep[] {
 const SCREENS: Record<string, GuideStep[]> = {
   '/': [
     { target: ['next-step'], title: 'La prochaine étape', text: 'Ce qui manque encore pour vendre. Chaque étape ouvre directement le bon écran.' },
-    { target: ['figures'], title: 'Vos chiffres', text: "Les ventes d'aujourd'hui et de la période choisie en haut à droite, et vos clients." },
+    { target: ['figures'], title: 'Vos chiffres', text: "Les ventes d'aujourd'hui et de la période choisie en haut à droite, les clients et le stock à surveiller." },
     { target: ['later'], title: 'Quand vous aurez le temps', text: "Rien d'obligatoire ici : ces réglages rendent l'application plus utile." }
   ],
   '/vente': [
     { target: ['search'], title: 'Trouver un parfum', text: 'Tapez une partie du nom. Vos catégories, si vous en avez, filtrent la liste juste en dessous.' },
-    { target: ['catalogue'], title: 'Choisir un volume', text: 'Une ligne par parfum, une colonne par volume. Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
+    { target: ['catalogue'], title: 'Choisir un volume', text: 'Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
     { target: ['customer'], title: 'Le client, si vous le connaissez', text: "Facultatif. Sans client, l'achat ne compte pas pour la fidélité." },
     { target: ['cart'], title: 'Le panier', text: "Changez les quantités, accordez une remise si vous y avez droit, puis encaissez. Rien n'est enregistré avant." }
   ],
@@ -102,7 +102,7 @@ const SCREENS: Record<string, GuideStep[]> = {
     { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un client pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }
   ],
   '/fidelite': [
-    { target: ['loyalty-rules'], title: 'La règle', text: 'Combien de parfums acheter, et lequel peut être offert. Une règle inactive ne compte rien.' },
+    { target: ['loyalty-rules'], title: 'Vos règles', text: 'Combien de flacons acheter, lesquels comptent, et ce qui est offert. Vous pouvez en créer plusieurs.' },
     { target: ['loyalty-members'], title: 'Où en sont vos clients', text: "Ceux qui approchent d'un parfum offert, et ceux qui peuvent le prendre." }
   ],
   '/finances': [

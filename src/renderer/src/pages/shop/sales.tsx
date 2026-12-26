@@ -83,8 +83,9 @@ export function SalesPage() {
   )
 }
 
-export function SalesTable({ sales, showCustomer = true }: { sales: SaleSummary[]; showCustomer?: boolean }) {
-  const { money, recent } = useFormat()
+/** `withStatus` gives every sale its state and full date, as on the home page. */
+export function SalesTable({ sales, showCustomer = true, withStatus = false }: { sales: SaleSummary[]; showCustomer?: boolean; withStatus?: boolean }) {
+  const { money, moment, recent } = useFormat()
   const canOpen = useUser().can('sales.view')
   return (
     <Table>
@@ -95,7 +96,8 @@ export function SalesTable({ sales, showCustomer = true }: { sales: SaleSummary[
           {showCustomer && <TableHead>Client</TableHead>}
           <TableHead>Vendeur</TableHead>
           <TableHead className="text-right">Flacons</TableHead>
-          <TableHead className="pr-5 text-right">Total</TableHead>
+          <TableHead className={withStatus ? 'text-right' : 'pr-5 text-right'}>Total</TableHead>
+          {withStatus && <TableHead className="pr-5 text-right">Statut</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -104,13 +106,14 @@ export function SalesTable({ sales, showCustomer = true }: { sales: SaleSummary[
             <TableCell className="py-3 pl-5 font-medium">
               {canOpen ? <RowLink to={`/ventes/${sale.id}`}>{sale.number}</RowLink> : sale.number}
               {/* Paid is the rule: only the exception is worth a mark. */}
-              {sale.status !== 'completed' && <span className="ml-2.5"><SaleBadge status={sale.status} /></span>}
+              {!withStatus && sale.status !== 'completed' && <span className="ml-2.5"><SaleBadge status={sale.status} /></span>}
             </TableCell>
-            <TableCell>{recent(sale.at)}</TableCell>
+            <TableCell>{withStatus ? moment(sale.at) : recent(sale.at)}</TableCell>
             {showCustomer && <TableCell className={sale.customerName ? '' : 'text-muted-foreground'}>{sale.customerName ?? 'Client de passage'}</TableCell>}
             <TableCell>{sale.userName}</TableCell>
             <TableCell className="text-right">{sale.bottles}</TableCell>
-            <TableCell className="pr-5 text-right font-medium">{money(sale.totalMillimes)}</TableCell>
+            <TableCell className={withStatus ? 'text-right font-medium' : 'pr-5 text-right font-medium'}>{money(sale.totalMillimes)}</TableCell>
+            {withStatus && <TableCell className="pr-5 text-right"><SaleBadge status={sale.status} /></TableCell>}
           </TableRow>
         ))}
       </TableBody>

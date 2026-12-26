@@ -31,8 +31,6 @@ export function PosPage() {
   const customers = useQuery({ ...customersQuery, enabled: user.can('customers.view') })
   const [dialog, setDialog] = useState<Dialogs | null>(null)
   const [done, setDone] = useState<SaleDetail | null>(null)
-  // Counts the sales of this visit: each one starts from a clean search.
-  const [round, setRound] = useState(0)
   const quote = useQuery({
     queryKey: ['quote', cart],
     queryFn: () => call(api.sales.quote(cart)),
@@ -43,9 +41,9 @@ export function PosPage() {
 
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_23rem] max-lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <PriceBoard key={round} catalog={catalog} />
+      <ProductGrid catalog={catalog} />
       <aside aria-label="Panier" data-guide="cart" className="flex min-h-0 flex-col border-l bg-card">
-        <div className="flex items-center gap-2 border-b px-4 py-3">
+        <div className="flex items-center gap-2 border-b p-4">
           {user.can('customers.view') && (
             <Button data-guide="customer" variant="outline" className="min-w-0 flex-1 justify-start" onClick={() => setDialog({ kind: 'customer' })}>
               <UserRound />
@@ -102,24 +100,12 @@ export function PosPage() {
           }}
         />
       )}
-      {done && (
-        <DoneDialog
-          sale={done}
-          onClose={() => {
-            setDone(null)
-            setRound((n) => n + 1)
-          }}
-        />
-      )}
+      {done && <DoneDialog sale={done} onClose={() => setDone(null)} />}
     </div>
   )
 }
 
-/** Up to this many sizes, each has its own column; beyond, they follow one another. */
-const COLUMNS = 4
-
-/** The price list of the boutique: one line per perfume, one column per size. */
-function PriceBoard({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>> }) {
+function ProductGrid({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>> }) {
   const { add, cart } = useCart()
   const { money } = useFormat()
   const { can } = useUser()
@@ -131,27 +117,10 @@ function PriceBoard({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>>
   const shown = products?.filter(
     (p) => (!category || p.category === category) && nameKey(`${p.name} ${p.code} ${p.brand}`).includes(nameKey(search))
   )
-  const sizes = [...new Set(products?.flatMap((p) => p.prices.map((price) => price.volumeMilli)))].sort((a, b) => a - b)
-  const hasPictures = !!products?.some((p) => p.imageId !== null)
-  const list = useRef<HTMLUListElement>(null)
   return (
     <section className="flex min-h-0 min-w-0 flex-col" aria-label="Parfums en vente">
-      <header className="grid gap-3 px-6 pt-5 pb-3 max-lg:px-4">
-        <div className="flex items-center justify-between gap-6">
-          <h1 className="shrink-0 text-2xl leading-tight font-semibold tracking-tight">Nouvelle vente</h1>
-          <div data-guide="search" className="w-full max-w-sm">
-            <SearchInput
-              value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code ou marque" className="max-w-none" autoFocus
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                // Enter goes to the first size found, Enter again adds it. Left to
-                // itself, the same key press would also click what it just reached.
-                event.preventDefault()
-                list.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus()
-              }}
-            />
-          </div>
-        </div>
+      <header className="grid gap-4 px-6 pt-6 pb-4">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight">Nouvelle vente</h1>
         {cash.data && !cash.data.open && (
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gold/40 bg-accent px-3 py-2 text-sm">
             <Banknote className="size-4 text-gold-deep" />
@@ -159,6 +128,9 @@ function PriceBoard({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>>
             <Link to="/caisse" className="font-medium underline underline-offset-4">Ouvrir la caisse</Link>
           </p>
         )}
+        <div data-guide="search">
+          <SearchInput value={search} onChange={setSearch} label="Rechercher un parfum" placeholder="Nom, code ou marque" className="max-w-none" />
+        </div>
         {categories.length > 1 && (
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Catégories">
             {['', ...categories].map((name) => (
@@ -172,7 +144,7 @@ function PriceBoard({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>>
           </div>
         )}
       </header>
-      <div data-guide="catalogue" className="min-h-0 flex-1 overflow-y-auto px-6 pb-5 max-lg:px-4">
+      <div data-guide="catalogue" className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
         {catalog.isPending && <ListSkeleton rows={6} />}
         {catalog.isError && <ErrorState error={catalog.error} onRetry={() => void catalog.refetch()} />}
         {products?.length === 0 && (
@@ -184,37 +156,34 @@ function PriceBoard({ catalog }: { catalog: ReturnType<typeof useQuery<Catalog>>
         {products && products.length > 0 && shown?.length === 0 && (
           <EmptyState title="Aucun parfum trouvé" description="Vérifiez l'orthographe ou choisissez une autre catégorie." />
         )}
-        {!!shown?.length && (
-          <ul ref={list} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,30rem),1fr))] overflow-hidden rounded-xl border bg-card">
-            {shown.map((product) => (
-              <li key={product.id} className="-mr-px -mb-px flex items-center gap-3 border-r border-b py-1.5 pr-3 pl-4">
-                {hasPictures && <PerfumeImage imageId={product.imageId} />}
-                <div className="min-w-24 flex-1">
-                  <p className="line-clamp-2 leading-snug font-medium" title={product.name}>{product.name}</p>
-                  <p className="text-xs text-muted-foreground">{volume(product.stockMilli)} en stock</p>
-                </div>
-                <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(COLUMNS, sizes.length)}, minmax(5.25rem, 6.5rem))` }}>
-                  {product.prices.map((price) => {
-                    const chosen = cart.lines.reduce((sum, line) => sum + (line.variantId === price.variantId ? line.quantity : 0), 0)
-                    return (
-                      <Button
-                        key={price.variantId} variant="outline"
-                        className={cn('relative h-11 flex-col gap-1 px-1 font-normal hover:border-foreground/50 hover:bg-card', chosen > 0 && 'border-gold bg-accent hover:border-gold hover:bg-accent')}
-                        style={sizes.length <= COLUMNS ? { gridColumn: sizes.indexOf(price.volumeMilli) + 1 } : undefined}
-                        disabled={price.available === 0} onClick={() => add(price.variantId)}
-                        aria-label={`Ajouter ${product.name} ${volume(price.volumeMilli)}`}
-                      >
-                        <span className="text-xs leading-none text-muted-foreground">{volume(price.volumeMilli)}</span>
-                        <span className="leading-none font-semibold">{price.available === 0 ? 'Épuisé' : money(price.priceMillimes)}</span>
-                        {chosen > 0 && <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-semibold text-sidebar">{chosen}</span>}
-                      </Button>
-                    )
-                  })}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] gap-3">
+          {shown?.map((product) => (
+            <li key={product.id} className="flex flex-col rounded-xl border bg-card p-3">
+              <PerfumeImage imageId={product.imageId} className="h-28 w-full" />
+              <p className="mt-2.5 truncate font-medium" title={product.name}>{product.name}</p>
+              <p className="truncate text-xs text-muted-foreground">{volume(product.stockMilli)} en stock</p>
+              <div className="mt-2.5 grid gap-1.5">
+                {product.prices.map((price) => {
+                  const chosen = cart.lines.reduce((sum, line) => sum + (line.variantId === price.variantId ? line.quantity : 0), 0)
+                  return (
+                    <Button
+                      key={price.variantId} variant="outline"
+                      className={cn('justify-between px-2.5 font-normal hover:border-gold hover:bg-accent', chosen > 0 && 'border-gold bg-accent')}
+                      disabled={price.available === 0} onClick={() => add(price.variantId)}
+                      aria-label={`Ajouter ${product.name} ${volume(price.volumeMilli)}`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        {volume(price.volumeMilli)}
+                        {chosen > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-semibold text-sidebar">{chosen}</span>}
+                      </span>
+                      <span className="font-semibold">{price.available === 0 ? 'Épuisé' : money(price.priceMillimes)}</span>
+                    </Button>
+                  )
+                })}
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   )
@@ -255,26 +224,23 @@ function CartContent({ quote, error, catalog, stale, onDiscount, onPay }: {
           const isReward = line.rewardRuleId !== null
           const name = variant?.product.name ?? priced?.productName ?? 'Parfum'
           return (
-            <li key={`${line.variantId}-${line.rewardRuleId}`} className="grid gap-0.5 py-2 pr-2.5 pl-4">
-              <div className="flex items-baseline gap-3 pr-1.5 text-sm">
-                <p className="min-w-0 flex-1 truncate font-medium" title={name}>{name}</p>
-                {isReward ? <StatusBadge tone="gold">Offert</StatusBadge> : (
-                  <p className="font-medium">{priced ? money(priced.gross - (line.discount ? priced.discount : 0)) : '…'}</p>
-                )}
+            <li key={`${line.variantId}-${line.rewardRuleId}`} className="grid gap-1.5 px-4 py-2.5">
+              <div className="flex items-start gap-3">
+                <PerfumeImage imageId={variant?.product.imageId ?? null} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {variant && `${volume(variant.price.volumeMilli)}, ${money(variant.price.priceMillimes)}`}
+                  </p>
+                </div>
+                <div className="text-right text-sm">
+                  {isReward ? <StatusBadge tone="gold">Offert</StatusBadge> : (
+                    <p className="font-medium">{priced ? money(priced.gross - (line.discount ? priced.discount : 0)) : '…'}</p>
+                  )}
+                  {!isReward && line.discount && priced && <p className="text-xs text-success">−{money(priced.discount)}</p>}
+                </div>
               </div>
               <div className="flex items-center gap-1">
-                <p className="mr-auto min-w-0 truncate text-xs text-muted-foreground">
-                  {variant && volume(variant.price.volumeMilli)}
-                  {!isReward && line.discount && priced && <span className="text-success">, −{money(priced.discount)}</span>}
-                </p>
-                {priced?.rewardRuleId && (
-                  <Button variant="ghost" size="sm" className="h-7 text-gold-deep" aria-label={`Offrir ${name}`} onClick={() => offer(index, priced.rewardRuleId!)}>
-                    <Gift />Offrir
-                  </Button>
-                )}
-                {!isReward && canDiscount('line') && (
-                  <Button variant="ghost" size="sm" className="h-7 text-muted-foreground" aria-label={`Remise sur ${name}`} onClick={() => onDiscount(index)}>Remise</Button>
-                )}
                 {!isReward && (
                   <div className="flex items-center rounded-lg border">
                     <Button
@@ -288,7 +254,15 @@ function CartContent({ quote, error, catalog, stale, onDiscount, onPay }: {
                     ><Plus /></Button>
                   </div>
                 )}
-                <Button variant="ghost" size="icon-sm" className="text-muted-foreground hover:text-destructive" aria-label={`Retirer ${name}`} title="Retirer du panier" onClick={() => remove(index)}>
+                {!isReward && canDiscount('line') && (
+                  <Button variant="ghost" size="sm" aria-label={`Remise sur ${name}`} onClick={() => onDiscount(index)}><Percent />Remise</Button>
+                )}
+                {priced?.rewardRuleId && (
+                  <Button variant="ghost" size="sm" className="text-gold-deep" aria-label={`Offrir ${name}`} onClick={() => offer(index, priced.rewardRuleId!)}>
+                    <Gift />Offrir
+                  </Button>
+                )}
+                <Button variant="ghost" size="icon-sm" className="ml-auto text-destructive" aria-label={`Retirer ${name}`} onClick={() => remove(index)}>
                   <Trash2 />
                 </Button>
               </div>
@@ -296,7 +270,7 @@ function CartContent({ quote, error, catalog, stale, onDiscount, onPay }: {
           )
         })}
       </ul>
-      <div className="grid gap-3 border-t px-4 pt-3 pb-3">
+      <div className="grid gap-3 border-t p-4">
         {quote?.loyalty.map((progress) => (
           <div key={progress.ruleId} className="grid gap-1.5 rounded-lg bg-accent px-3 py-2.5">
             <p className="text-xs text-muted-foreground">{progress.ruleName}, après cette vente</p>
@@ -304,10 +278,10 @@ function CartContent({ quote, error, catalog, stale, onDiscount, onPay }: {
           </div>
         ))}
         <dl className="grid gap-1.5 text-sm">
-          {!!quote && quote.subtotal !== quote.total && <Row label="Sous-total" value={money(quote.subtotal)} />}
+          <Row label="Sous-total" value={quote ? money(quote.subtotal) : '…'} />
           {!!quote?.rewards && <Row label="Fidélité" value={`−${money(quote.rewards)}`} tone="text-gold-deep" />}
           {!!quote?.discount && <Row label="Remise" value={`−${money(quote.discount)}`} tone="text-success" />}
-          <div className="flex items-baseline justify-between">
+          <div className="mt-1 flex items-baseline justify-between border-t pt-2.5">
             <dt className="font-semibold">Total</dt>
             <dd className="text-2xl font-semibold tracking-tight" data-testid="total">{quote ? money(quote.total) : '…'}</dd>
           </div>
@@ -489,9 +463,9 @@ function PayDialog({ total, onPaid, onClose }: { total: number; onPaid: (sale: S
               >
                 {(props) => <AmountInput {...props} autoFocus kind="money" className="h-11 text-lg" value={received} onChange={setReceived} />}
               </Field>
-              <div className="grid auto-cols-fr grid-flow-col gap-2" role="group" aria-label="Billets donnés">
+              <div className="flex flex-wrap gap-2">
                 {notes.map((note) => (
-                  <Button key={note} type="button" variant="outline" className={cn('h-11 px-1', received === note && 'border-gold bg-accent hover:bg-accent')} aria-pressed={received === note} onClick={() => setReceived(note)}>{money(note)}</Button>
+                  <Button key={note} type="button" variant="outline" size="sm" onClick={() => setReceived(note)}>{money(note)}</Button>
                 ))}
               </div>
               {received !== null && !missing && !unreadable && received > total && (

@@ -4,7 +4,7 @@ import type { Result } from '../result'
 import * as s from '../schemas'
 import type {
   AppInfo, AppState, AuditPage, BackupPreview, BackupState, BottleSize, CashSessionPage, CashState, Catalog, CustomerDetail, CustomerSummary, Dashboard,
-  ExpenseList, ExportedFile, FinanceSummary, JournalPage, ListedRule, LogoFile, LoyaltyMember, LoyaltyRule, MovementPage, ProductSummary, Quote,
+  ExpenseList, ExportedFile, FinanceSummary, JournalPage, ListedRule, LogoFile, LoyaltyChoices, LoyaltyMember, LoyaltyRule, MovementPage, ProductSummary, Quote,
   Report, RoleSummary, SaleDetail, SalePage, SessionUser, SettingsView, StockItem, Supplier, UpdateState, UserSummary
 } from '../types'
 
@@ -116,7 +116,7 @@ export const contract = {
 
   'loyalty.rules': op<ListedRule[]>()('customers.view', nothing),
   'loyalty.saveRule': op<LoyaltyRule>()('loyalty.manage', s.loyaltyRuleSchema),
-  'loyalty.categories': op<{ id: number; name: string }[]>()('loyalty.manage', nothing),
+  'loyalty.choices': op<LoyaltyChoices>()('loyalty.manage', nothing),
   'loyalty.members': op<LoyaltyMember[]>()('customers.view', nothing),
 
   'sales.catalog': op<Catalog>()('sales.create', nothing),

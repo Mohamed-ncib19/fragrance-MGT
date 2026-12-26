@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { cn } from 'cn'
-import { Plus } from 'lucide-react'
+import { Plus, ReceiptText, TrendingUp, Wallet } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -19,7 +19,7 @@ import { blank, useSave } from '@/lib/use-save'
 import { AmountField } from '@/components/amount-field'
 import { EditSheet } from '@/components/edit-sheet'
 import { ConfirmDialog, EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
-import { Delta, RankedBars, Stat, Stats, Views } from '@/components/figures'
+import { Delta, RankedBars, Stat, Views } from '@/components/figures'
 import { Field } from '@/components/form'
 import { longKey, usePeriod } from '@/components/period'
 import { ToggleField } from '@/components/toggle-field'
@@ -64,21 +64,21 @@ function Result({ query, onShowAll }: { query: PeriodQuery; onShowAll: () => voi
   const { current, previous, expensesByCategory, purchases } = summary.data
   return (
     <>
-      <Stats guide="finance-result">
+      <div data-guide="finance-result" className="grid gap-4 md:grid-cols-3">
         <Stat
-          label="Chiffre d'affaires" value={money(current.revenueMillimes)}
+          icon={TrendingUp} label="Chiffre d'affaires" value={money(current.revenueMillimes)}
           delta={<Delta now={current.revenueMillimes} before={previous.revenueMillimes} />} note={plural(current.saleCount, 'vente')}
         />
         <Stat
-          label="Dépenses" value={money(current.expensesMillimes)}
+          icon={ReceiptText} label="Dépenses" value={money(current.expensesMillimes)}
           delta={<Delta now={current.expensesMillimes} before={previous.expensesMillimes} upIsGood={false} />}
           note={current.expensesMillimes === 0 ? 'Aucune enregistrée' : undefined}
         />
         <Stat
-          label="Bénéfice net" value={current.netProfitMillimes === null ? 'À compléter' : money(current.netProfitMillimes)}
+          icon={Wallet} label="Bénéfice net" value={current.netProfitMillimes === null ? 'À compléter' : money(current.netProfitMillimes)}
           delta={<Delta now={current.netProfitMillimes} before={previous.netProfitMillimes} />} note={current.netProfitMillimes === null ? 'Il manque des coûts' : undefined}
         />
-      </Stats>
+      </div>
       {current.uncostedBottles > 0 && (
         <p className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gold/40 bg-accent px-5 py-3.5 text-sm">
           <span className="min-w-64 flex-1">
@@ -87,8 +87,8 @@ function Result({ query, onShowAll }: { query: PeriodQuery; onShowAll: () => voi
           {canFix && <Button size="sm" variant="outline" asChild><Link to="/parfums">Indiquer les coûts</Link></Button>}
         </p>
       )}
-      <div className="grid items-start gap-5 lg:grid-cols-2">
-        <div className="grid gap-5">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid gap-6">
           <Statement summary={summary.data} />
           {expensesByCategory.length > 0 && (
             <Panel className="grid gap-4 p-5">

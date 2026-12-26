@@ -614,6 +614,8 @@ export const loyaltyRules = sqliteTable(
     rewardLimit: text('reward_limit').$type<LoyaltyRuleInput['rewardLimit']>().notNull(),
     rewardMaxVolumeMilli: integer('reward_max_volume_milli'),
     rewardMaxPriceMillimes: integer('reward_max_price_millimes'),
+    /** The free bottle must itself be one that counts under the rule. */
+    rewardInSelection: bool('reward_in_selection').notNull().default(false),
     isActive: bool('is_active').notNull(),
     updatedAt: integer('updated_at').notNull()
   },
@@ -621,6 +623,26 @@ export const loyaltyRules = sqliteTable(
     check('loyalty_rules_count', sql`${t.requiredCount} > 0`),
     check('loyalty_rules_decided', sql`${t.isActive} = 0 or ${t.rewardLimit} <> 'undecided'`)
   ]
+)
+
+/** The only perfumes that count under a rule. No row: all of them. */
+export const loyaltyRuleProducts = sqliteTable(
+  'loyalty_rule_products',
+  {
+    ruleId: integer('rule_id').notNull().references(() => loyaltyRules.id, { onDelete: 'restrict' }),
+    productId: integer('product_id').notNull().references(() => products.id, { onDelete: 'restrict' })
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.productId] })]
+)
+
+/** The only bottle volumes that count under a rule. No row: all of them. */
+export const loyaltyRuleVolumes = sqliteTable(
+  'loyalty_rule_volumes',
+  {
+    ruleId: integer('rule_id').notNull().references(() => loyaltyRules.id, { onDelete: 'restrict' }),
+    volumeMilli: integer('volume_milli').notNull()
+  },
+  (t) => [primaryKey({ columns: [t.ruleId, t.volumeMilli] })]
 )
 
 /** One free bottle given. */

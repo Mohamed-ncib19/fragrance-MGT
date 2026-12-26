@@ -320,6 +320,9 @@ test('a customer who buys the same perfumes again sees what counts', async ({ bo
     await page.getByRole('button', { name: 'Choisir et activer' }).click()
     await page.getByLabel('Parfum offert', { exact: true }).click()
     await page.getByRole('option', { name: "N'importe quel parfum et volume" }).click()
+    const different = page.getByRole('switch', { name: 'Parfums tous différents' })
+    await expect(different, 'any bottle counts unless the owner says otherwise').not.toBeChecked()
+    await different.click()
     await page.getByRole('button', { name: 'Enregistrer la règle' }).click()
     await expect(warning).toBeVisible()
     await shot(page, '75-loyalty-unreachable')
@@ -374,6 +377,79 @@ test('a customer who buys the same perfumes again sees what counts', async ({ bo
     await expect(page.getByText('1 parfum offert')).toBeVisible()
     await go(page, 'Clients')
     await expect(row).toContainText('1 parfum offert')
+  })
+  expect(errors).toEqual([])
+})
+
+test('a second rule for one perfume in one volume', async ({ boutique }) => {
+  const { page } = await boutique.open()
+  const errors = watchErrors(page)
+  await boutique.configure(page)
+  await login(page)
+  await stockShop(page, ['Musk Velvet', 'Floral Dream'])
+  const save = page.getByRole('button', { name: 'Enregistrer la règle' })
+  const chooseReward = async (name: string): Promise<void> => {
+    await page.getByLabel('Parfum offert', { exact: true }).click()
+    await page.getByRole('option', { name }).click()
+  }
+
+  await test.step('the general rule, any bottle', async () => {
+    await go(page, 'Fidélité')
+    await page.getByRole('button', { name: 'Choisir et activer' }).click()
+    await chooseReward("N'importe quel parfum et volume")
+    await save.click()
+    await expect(page.getByText('4 flacons achetés', { exact: true })).toBeVisible()
+  })
+
+  await test.step('the special one', async () => {
+    await page.getByRole('button', { name: 'Nouvelle règle' }).click()
+    await page.getByLabel('Nom de la règle').fill('Musk en grand')
+    await page.getByLabel('Nombre de flacons à acheter').fill('2')
+    await page.getByLabel('Parfums qui comptent').click()
+    await page.getByRole('option', { name: 'Seulement certains parfums' }).click()
+    await page.getByLabel('Flacons qui comptent').click()
+    await page.getByRole('option', { name: 'Seulement certains volumes' }).click()
+    await chooseReward('Sans volume ni prix maximum')
+    // Nothing ticked is a mistake to correct, not a rule for everything.
+    await save.click()
+    await expect(page.getByText('Cochez au moins un parfum')).toBeVisible()
+    await expect(page.getByText('Cochez au moins un volume')).toBeVisible()
+    await page.getByRole('checkbox', { name: 'Musk Velvet' }).click()
+    await page.getByRole('checkbox', { name: nbsp('50_ml') }).click()
+    await expect(page.getByText('Cochez au moins')).toHaveCount(0)
+    await page.getByRole('switch', { name: 'Offert dans la même sélection' }).click()
+    await shot(page, '90-rule-choice')
+    await save.click()
+    await expect(page.getByText(nbsp('2 flacons achetés, parmi Musk Velvet, en 50_ml'))).toBeVisible()
+    await expect(page.getByText('Le suivant offert, dans la même sélection')).toBeVisible()
+    await expect(page.getByText('Un même flacon compte pour chaque règle active')).toBeVisible()
+    await shot(page, '91-rules')
+  })
+
+  await test.step('it opens again as it was saved', async () => {
+    await page.getByRole('button', { name: 'Modifier la règle Musk en grand' }).click()
+    await expect(page.getByRole('checkbox', { name: 'Musk Velvet' })).toBeChecked()
+    await expect(page.getByRole('checkbox', { name: 'Floral Dream' })).not.toBeChecked()
+    await expect(page.getByRole('checkbox', { name: nbsp('50_ml') })).toBeChecked()
+    await page.keyboard.press('Escape')
+  })
+
+  await test.step('each rule counts what concerns it', async () => {
+    await go(page, 'Nouvelle vente')
+    await page.getByRole('button', { name: 'Client (facultatif)' }).click()
+    await page.getByLabel('Rechercher un client').fill('Sarah Démo')
+    await page.getByRole('button', { name: 'Nouveau client' }).click()
+    await page.getByRole('button', { name: 'Ajouter le client' }).click()
+    const add = (name: string) => page.getByRole('button', { name: nbsp(`Ajouter ${name}`) }).click()
+    await add('Musk Velvet 50_ml')
+    await add('Musk Velvet 30_ml')
+    await add('Floral Dream 50_ml')
+    const cart = page.getByRole('complementary', { name: 'Panier' })
+    await expect(cart).toContainText('3 flacons sur 4')
+    await expect(cart).toContainText('1 flacon sur 2')
+    await add('Musk Velvet 50_ml')
+    await expect(cart.getByText('1 parfum offert')).toHaveCount(2)
+    await shot(page, '92-two-rules')
   })
   expect(errors).toEqual([])
 })
@@ -556,24 +632,18 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
   expect(errors.filter((text) => !text.includes('403'))).toEqual([])
 })
 
-test('selling and finding again take few gestures', async ({ boutique }) => {
+test('finding again takes few gestures', async ({ boutique }) => {
   const { page } = await boutique.open()
   const errors = watchErrors(page)
   await boutique.configure(page)
   await login(page)
   await stockShop(page, ['Musk Velvet', 'Floral Dream', 'Amber Touch'])
   const cart = page.getByRole('complementary', { name: 'Panier' })
-  const search = page.getByLabel('Rechercher un parfum')
 
-  await test.step('with the keyboard alone', async () => {
+  await test.step('a sale is started', async () => {
     await go(page, 'Nouvelle vente')
-    await expect(search).toBeFocused()
-    await page.keyboard.type('amb')
-    await expect(page.getByRole('button', { name: /^Ajouter/ })).toHaveCount(2)
-    await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: nbsp('Ajouter Amber Touch 30_ml') })).toBeFocused()
-    await page.keyboard.press('Enter')
-    await page.keyboard.press('Enter')
+    await page.getByRole('button', { name: nbsp('Ajouter Amber Touch 30_ml') }).click()
+    await page.getByRole('button', { name: nbsp('Ajouter Amber Touch 30_ml') }).click()
     await expect(page.getByTestId('total')).toHaveText(nbsp('110,000_DT'))
   })
 
@@ -591,16 +661,10 @@ test('selling and finding again take few gestures', async ({ boutique }) => {
     await expect(page.getByTestId('total')).toHaveText(nbsp('110,000_DT'))
   })
 
-  await test.step('the next sale starts from a clean search', async () => {
-    await search.fill('amb')
+  await test.step('it is paid', async () => {
     await cart.getByRole('button', { name: 'Encaisser la vente' }).click()
-    await page.getByRole('button', { name: nbsp('120,000_DT') }).click()
-    await expect(page.getByRole('dialog')).toContainText(nbsp('10,000_DT'))
     await page.getByRole('button', { name: 'Valider la vente' }).click()
     await page.getByRole('button', { name: 'Nouvelle vente' }).click()
-    await expect(search).toHaveValue('')
-    await expect(search).toBeFocused()
-    await expect(page.getByRole('button', { name: /^Ajouter/ })).toHaveCount(6)
   })
 
   await test.step('find it again by its day', async () => {

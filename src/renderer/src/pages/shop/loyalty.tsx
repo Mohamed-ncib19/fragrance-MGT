@@ -13,6 +13,7 @@ import { plural, useFormat, volume } from '@/lib/format'
 import { useUser } from '@/lib/session'
 import { refreshShop, rulesQuery } from '@/lib/shop'
 import { AmountField } from '@/components/amount-field'
+import { ChoiceList } from '@/components/choice-list'
 import { EditSheet } from '@/components/edit-sheet'
 import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } from '@/components/feedback'
 import { Field } from '@/components/form'
@@ -22,13 +23,26 @@ import { LoyaltyDots } from '@/components/shop'
 import { ToggleField } from '@/components/toggle-field'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+
+const LISTED = 3
+/** "Musk Velvet, Royal Oud et 4 autres": long choices stay readable. */
+const some = (names: readonly string[], last: 'et' | 'ou'): string => {
+  if (names.length > LISTED + 1) return `${names.slice(0, LISTED).join(', ')} et ${names.length - LISTED} autres`
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} ${last} ${names.at(-1)}`
+}
 
 /** The rule in one sentence, as it would be explained to a customer. */
 function useRuleText(): (rule: LoyaltyRule) => { earn: string; reward: string } {
   const { money } = useFormat()
   return (rule) => {
-    const kind = rule.distinctPerfumes ? ` ${rule.requiredCount > 1 ? 'différents' : ''}`.trimEnd() : ''
+    const many = rule.requiredCount > 1
+    const bought = rule.distinctPerfumes
+      ? `${plural(rule.requiredCount, 'parfum')}${many ? ' différents achetés' : ' acheté'}`
+      : `${plural(rule.requiredCount, 'flacon')} ${many ? 'achetés' : 'acheté'}`
     const conditions = [
+      rule.productNames && (rule.productNames.length === 0 ? 'parfums supprimés' : `parmi ${some(rule.productNames, 'et')}`),
+      rule.volumes && `en ${some(rule.volumes.map(volume), 'ou')}`,
       rule.categoryName && `catégorie ${rule.categoryName}`,
       rule.minVolumeMilli !== null && `à partir de ${volume(rule.minVolumeMilli)}`,
       !rule.countsDiscounted && 'hors articles remisés',
@@ -39,11 +53,10 @@ function useRuleText(): (rule: LoyaltyRule) => { earn: string; reward: string } 
       rule.rewardMaxPriceMillimes !== null && `${money(rule.rewardMaxPriceMillimes)} maximum`
     ].filter(Boolean)
     return {
-      earn: `${plural(rule.requiredCount, 'parfum')}${kind} acheté${rule.requiredCount > 1 ? 's' : ''}${conditions.length ? `, ${conditions.join(', ')}` : ''}`,
+      earn: [bought, ...conditions].join(', '),
       reward:
         rule.rewardLimit === 'undecided' ? 'Parfum offert à définir'
-        : rule.rewardLimit === 'any' ? 'Le suivant offert, au choix du client'
-        : `Le suivant offert, ${limits.join(', ')}`
+        : `Le suivant offert, ${[rule.rewardInSelection ? 'dans la même sélection' : limits.length === 0 && 'au choix du client', ...limits].filter(Boolean).join(', ')}`
     }
   }
 }
@@ -104,7 +117,12 @@ export function LoyaltyPage() {
           </ul>
         </Panel>
         <Panel guide="loyalty-rules">
-          <h2 className="border-b px-5 py-4 text-lg font-semibold">Règles</h2>
+          <div className="border-b px-5 py-4">
+            <h2 className="text-lg font-semibold">Règles</h2>
+            {(rules.data?.filter((rule) => rule.isActive).length ?? 0) > 1 && (
+              <p className="mt-0.5 text-sm text-muted-foreground">Un même flacon compte pour chaque règle active qui le concerne.</p>
+            )}
+          </div>
           {rules.isPending && <ListSkeleton rows={2} />}
           {rules.isError && <ErrorState error={rules.error} onRetry={() => void rules.refetch()} />}
           <ul className="divide-y">
@@ -116,6 +134,9 @@ export function LoyaltyPage() {
                 </div>
                 <p>{text(rule).earn}</p>
                 <p className="text-muted-foreground">{text(rule).reward}</p>
+                {canManage && rule.isActive && !rule.distinctPerfumes && rule.perfumesForSale === 0 && (
+                  <p className="rounded-lg bg-accent px-3 py-2 text-warning">Aucun parfum en vente ne compte pour cette règle.</p>
+                )}
                 {canManage && rule.isActive && rule.distinctPerfumes && rule.perfumesForSale < rule.requiredCount && (
                   <p className="rounded-lg bg-accent px-3 py-2 text-warning">
                     Il faut {rule.requiredCount} parfums différents et vous n'en vendez {rule.perfumesForSale === 0 ? 'aucun' : `que ${rule.perfumesForSale}`} :
@@ -137,18 +158,25 @@ type RuleForm = z.input<typeof loyaltyRuleSchema>
 const integer = (value: string): number | null => (value === '' ? null : Number(value))
 
 function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }) {
-  const categories = useQuery({ queryKey: ['loyalty-categories'], queryFn: () => call(api.loyalty.categories()) })
-  const { categoryName: _name, perfumesForSale: _count, ...values } = rule ?? { categoryName: null, perfumesForSale: 0 }
+  const choices = useQuery({ queryKey: ['loyalty-choices'], queryFn: () => call(api.loyalty.choices()) })
+  const { categoryName: _name, productNames: _names, perfumesForSale: _count, ...values } = rule ?? { categoryName: null, productNames: null, perfumesForSale: 0 }
   const form = useForm<RuleForm>({
     resolver: zodResolver(loyaltyRuleSchema),
     defaultValues: {
-      name: '', requiredCount: 4, distinctPerfumes: true, categoryId: null, minVolumeMilli: null, countsDiscounted: true, validityDays: null,
-      rewardLimit: 'undecided', rewardMaxVolumeMilli: null, rewardMaxPriceMillimes: null, isActive: true, ...values,
+      name: '', requiredCount: 4, distinctPerfumes: false, categoryId: null, productIds: null, minVolumeMilli: null, volumes: null, countsDiscounted: true, validityDays: null,
+      rewardLimit: 'undecided', rewardMaxVolumeMilli: null, rewardMaxPriceMillimes: null, rewardInSelection: false, isActive: true, ...values,
       // Opened from the banner: the only thing missing is the choice below.
       ...(rule?.rewardLimit === 'undecided' && { isActive: true })
     }
   })
   const [limit, maxVolume, maxPrice] = useWatch({ control: form.control, name: ['rewardLimit', 'rewardMaxVolumeMilli', 'rewardMaxPriceMillimes'] })
+  const [distinct, categoryId, productIds, minVolume, volumes] = useWatch({
+    control: form.control, name: ['distinctPerfumes', 'categoryId', 'productIds', 'minVolumeMilli', 'volumes']
+  })
+  // What is shown follows from the values themselves: a hidden list can never still apply.
+  const perfumes = productIds !== null ? 'chosen' : categoryId !== null ? String(categoryId) : 'all'
+  const sizes = volumes !== null ? 'chosen' : minVolume !== null ? 'minimum' : 'all'
+  const isNarrowed = perfumes !== 'all' || sizes !== 'all'
   // The message about a missing limit sits on the choice, but typing the limit answers it.
   const { trigger } = form
   const { isSubmitted } = form.formState
@@ -163,7 +191,7 @@ function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }
       toast.success(saved.isActive ? `Règle « ${saved.name} » active` : `Règle « ${saved.name} » enregistrée, inactive`)
       onClose()
     },
-    onError: (failure) => setError(showFieldErrors(failure, form.setError, ['name', 'requiredCount', 'rewardLimit', 'categoryId', 'validityDays']))
+    onError: (failure) => setError(showFieldErrors(failure, form.setError, ['name', 'requiredCount', 'rewardLimit', 'categoryId', 'productIds', 'volumes', 'validityDays']))
   })
   const { errors } = form.formState
   return (
@@ -180,17 +208,70 @@ function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }
       </Field>
       <div className="grid gap-5 border-t pt-5">
         <h3 className="font-semibold">Ce que le client achète</h3>
-        <Field label="Nombre de parfums à acheter" hint="Le suivant est offert." error={errors.requiredCount?.message}>
+        <Field label={distinct ? 'Nombre de parfums à acheter' : 'Nombre de flacons à acheter'} hint="Le suivant est offert." error={errors.requiredCount?.message}>
           {(props) => <Input {...props} type="number" min={1} max={100} className="max-w-28" {...form.register('requiredCount', { valueAsNumber: true })} />}
         </Field>
-        <ToggleField control={form.control} name="distinctPerfumes" label="Parfums tous différents" hint="Activé : le même parfum acheté deux fois compte une fois. Désactivé : chaque flacon compte." />
+        <ToggleField control={form.control} name="distinctPerfumes" label="Parfums tous différents" hint="Désactivé : chaque flacon compte. Activé : le même parfum acheté deux fois compte une fois." />
+        <Field label="Parfums qui comptent">
+          {(props) => (
+            <Select
+              value={perfumes}
+              onValueChange={(value) => {
+                form.setValue('productIds', value === 'chosen' ? (rule?.productIds ?? []) : null)
+                form.setValue('categoryId', value === 'chosen' || value === 'all' ? null : Number(value))
+                form.clearErrors(['productIds', 'categoryId'])
+              }}
+            >
+              <SelectTrigger {...props}><SelectValue /></SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value="all">Tous les parfums</SelectItem>
+                <SelectItem value="chosen">Seulement certains parfums</SelectItem>
+                {choices.data?.categories.map((c) => <SelectItem key={c.id} value={String(c.id)}>Catégorie {c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+        {perfumes === 'chosen' && choices.data && (
+          <ChoiceList
+            control={form.control} name="productIds" label="Parfums choisis" empty="Aucun parfum pour le moment."
+            choices={choices.data.perfumes.map((p) => ({ value: p.id, label: p.name, ...(!p.eligible && { note: 'Exclu de la fidélité' }) }))}
+          />
+        )}
+        <Field label="Flacons qui comptent">
+          {(props) => (
+            <Select
+              value={sizes}
+              onValueChange={(value) => {
+                form.setValue('volumes', value === 'chosen' ? (rule?.volumes ?? []) : null)
+                form.setValue('minVolumeMilli', value === 'minimum' ? (rule?.minVolumeMilli ?? null) : null)
+                form.clearErrors(['volumes', 'minVolumeMilli'])
+              }}
+            >
+              <SelectTrigger {...props}><SelectValue /></SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value="all">Tous les volumes</SelectItem>
+                <SelectItem value="chosen">Seulement certains volumes</SelectItem>
+                {/* A rule from before volumes could be ticked keeps its minimum until it is changed. */}
+                {rule && rule.minVolumeMilli !== null && <SelectItem value="minimum">À partir de {volume(rule.minVolumeMilli)}</SelectItem>}
+              </SelectContent>
+            </Select>
+          )}
+        </Field>
+        {sizes === 'chosen' && choices.data && (
+          <ChoiceList
+            control={form.control} name="volumes" label="Volumes choisis" empty="Aucun volume pour le moment."
+            choices={[...new Set([...choices.data.volumes, ...(rule?.volumes ?? [])])].sort((a, b) => a - b).map((value) => ({ value, label: volume(value) }))}
+          />
+        )}
       </div>
       <div className="grid gap-5 border-t pt-5">
         <h3 className="font-semibold">Ce qui est offert</h3>
         <SelectField
           control={form.control} name="rewardLimit" label="Parfum offert"
           options={[
-            { value: 'undecided', label: 'À décider (règle inactive)' }, { value: 'any', label: "N'importe quel parfum et volume" },
+            { value: 'undecided', label: 'À décider (règle inactive)' },
+            // "Any perfume" would contradict the switch shown below for a narrowed rule.
+            { value: 'any', label: isNarrowed ? 'Sans volume ni prix maximum' : "N'importe quel parfum et volume" },
             { value: 'limited', label: 'Avec un volume ou un prix maximum' }
           ]}
         />
@@ -200,24 +281,19 @@ function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }
             <AmountField control={form.control} name="rewardMaxPriceMillimes" kind="money" label="Prix maximum" optional />
           </div>
         )}
+        {isNarrowed && (
+          <ToggleField control={form.control} name="rewardInSelection" label="Offert dans la même sélection" hint="Activé : le flacon offert fait partie des parfums et volumes qui comptent." />
+        )}
       </div>
       <MoreFields
-        label="Autres conditions" hint="Remises, catégorie, volume minimum et durée de validité."
-        startOpen={!!rule && (!rule.countsDiscounted || rule.categoryId !== null || rule.minVolumeMilli !== null || rule.validityDays !== null)}
-        hasError={!!(errors.categoryId ?? errors.minVolumeMilli ?? errors.validityDays)}
+        label="Autres conditions" hint="Remises et durée de validité."
+        startOpen={!!rule && (!rule.countsDiscounted || rule.validityDays !== null)}
+        hasError={!!errors.validityDays}
       >
         <ToggleField control={form.control} name="countsDiscounted" label="Compter les parfums achetés avec une remise" />
-        <SelectField
-          control={form.control} name="categoryId" label="Catégorie" numeric none="Tous les parfums"
-          options={(categories.data ?? []).map((c) => ({ value: String(c.id), label: c.name }))}
-          {...(categories.data?.length === 0 && { disabled: true, hint: 'Aucune catégorie : tous les parfums comptent.' })}
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <AmountField control={form.control} name="minVolumeMilli" kind="ml" label="Volume minimum" optional />
-          <Field label="Validité, en jours" optional hint="Vide : les achats n'expirent pas." error={errors.validityDays?.message}>
-            {(props) => <Input {...props} type="number" min={1} {...form.register('validityDays', { setValueAs: (v) => (typeof v === 'string' ? integer(v) : v) })} />}
-          </Field>
-        </div>
+        <Field label="Validité, en jours" optional hint="Vide : les achats n'expirent pas." error={errors.validityDays?.message}>
+          {(props) => <Input {...props} type="number" min={1} className="max-w-28" {...form.register('validityDays', { setValueAs: (v) => (typeof v === 'string' ? integer(v) : v) })} />}
+        </Field>
       </MoreFields>
       <div className="border-t pt-5">
         <ToggleField control={form.control} name="isActive" label="Règle active" hint="Les achats comptent à partir du moment où la règle est active." />

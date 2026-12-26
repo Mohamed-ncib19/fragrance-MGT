@@ -141,6 +141,35 @@ describe('database protections', () => {
     db.close()
   })
 
+  it.each([
+    ['in use since 0.3.0', "is_active = 1, reward_limit = 'any', updated_at = 5", 0, 1],
+    ['never touched', 'updated_at = 0', 0, 0],
+    ['renamed by the owner', "name = 'Quatre parfums différents', updated_at = 5", 1, 0]
+  ])('lets any bottle count under the first loyalty rule, %s', (_name, state, distinct, traces) => {
+    const paths = tempPaths()
+    fs.mkdirSync(paths.dataDir, { recursive: true })
+    const old = path.join(paths.root, 'migrations-0.3.0')
+    fs.cpSync(MIGRATIONS, old, { recursive: true })
+    const journalFile = path.join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+    journal.entries = journal.entries.slice(0, 9)
+    fs.writeFileSync(journalFile, JSON.stringify(journal))
+
+    const db = connect(paths.database)
+    migrate(db.sqlite, { migrationsDir: old, backupsDir: paths.backups, now: new Date() })
+    db.sqlite.exec(`update loyalty_rules set ${state}`)
+    const before = db.sqlite.prepare('select * from loyalty_rules').get() as Record<string, unknown>
+    migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
+    // Nothing else of the rule moves, and what the update changed is written down.
+    expect(db.sqlite.prepare('select * from loyalty_rules').get()).toEqual({ ...before, distinct_perfumes: distinct, reward_in_selection: 0 })
+    const logs = db.sqlite.prepare('select action, actor_id, actor_name, entity_type, entity_id, before, after from audit_logs').all()
+    expect(logs).toEqual(Array(traces).fill({
+      action: 'loyalty.rule_updated', actor_id: null, actor_name: 'Mise à jour', entity_type: 'loyalty_rule', entity_id: 1,
+      before: '{"differents":true}', after: '{"differents":false}'
+    }))
+    db.close()
+  })
+
   it('keeps the sales of the version without finances, and counts them', async () => {
     const paths = tempPaths()
     fs.mkdirSync(paths.dataDir, { recursive: true })

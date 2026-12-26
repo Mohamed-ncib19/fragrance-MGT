@@ -256,6 +256,15 @@ export interface CustomerDetail extends CustomerSummary {
 export interface LoyaltyRule extends Omit<LoyaltyRuleInput, 'id'> {
   id: number
   categoryName: string | null
+  /** Names of `productIds`, for those who may not open the perfumes. */
+  productNames: string[] | null
+}
+
+/** What a rule can be limited to. */
+export interface LoyaltyChoices {
+  categories: { id: number; name: string }[]
+  perfumes: { id: number; name: string; eligible: boolean }[]
+  volumes: number[]
 }
 
 /** With what the shop sells today, so a rule nobody can reach is noticed. */

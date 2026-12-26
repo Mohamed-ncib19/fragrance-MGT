@@ -325,7 +325,10 @@ export const loyaltyRuleSchema = z
     distinctPerfumes: z.boolean(),
     /** Null: all perfumes. */
     categoryId: id.nullable(),
+    /** Null: all of them. An empty list is refused, so that it never reads as "all". */
+    productIds: z.array(id).min(1, 'Cochez au moins un parfum').max(1000).nullable(),
     minVolumeMilli: quantity.nullable(),
+    volumes: z.array(quantity).min(1, 'Cochez au moins un volume').max(50).nullable(),
     countsDiscounted: z.boolean(),
     /** Null: progress never expires. */
     validityDays: z.number('Indiquez un nombre').int('Nombre entier uniquement').min(1, 'Au moins 1 jour').max(3650, 'Durée trop longue').nullable(),
@@ -333,6 +336,8 @@ export const loyaltyRuleSchema = z
     rewardLimit: z.enum(['undecided', 'any', 'limited']),
     rewardMaxVolumeMilli: quantity.nullable(),
     rewardMaxPriceMillimes: amount.min(1, 'Indiquez un prix').nullable(),
+    /** The free bottle must be one that counts under the rule. */
+    rewardInSelection: z.boolean(),
     isActive: z.boolean()
   })
   .refine((r) => !r.isActive || r.rewardLimit !== 'undecided', {

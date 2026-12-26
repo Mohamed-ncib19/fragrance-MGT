@@ -20,7 +20,7 @@ export const CHANNELS = [
   'stock.withdraw', 'stock.movements',
   'suppliers.list', 'suppliers.save', 'suppliers.remove',
   'customers.list', 'customers.get', 'customers.save', 'customers.setActive',
-  'loyalty.rules', 'loyalty.saveRule', 'loyalty.categories', 'loyalty.members',
+  'loyalty.rules', 'loyalty.saveRule', 'loyalty.choices', 'loyalty.members',
   'sales.catalog', 'sales.quote', 'sales.create', 'sales.list', 'sales.get', 'sales.refund',
   'cash.state', 'cash.open', 'cash.close', 'cash.move', 'cash.sessions',
   'finance.summary', 'finance.journal',

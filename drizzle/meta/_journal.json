@@ -64,6 +64,13 @@
       "when": 1798241848452,
       "tag": "0008_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798325601386,
+      "tag": "0009_loyalty_selection",
+      "breakpoints": true
     }
   ]
 }
