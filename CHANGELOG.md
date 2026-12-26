@@ -6,7 +6,8 @@ Versions follow [semantic versioning](https://semver.org).
 
 ### Added
 - Loyalty rules for chosen perfumes, chosen bottle volumes, or both. The free bottle can be
-  kept within the same choice.
+  kept within the same choice. A bottle counts for every rule it concerns, unless the owner
+  has a rule keep its bottles to itself.
 - *Vendre à ce client* on the page of a customer.
 - The menu shows how many bottles wait in the cart while another screen is open.
 - Past sales by day in one click: today, yesterday, the last seven days.

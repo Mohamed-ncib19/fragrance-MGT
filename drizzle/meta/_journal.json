@@ -71,6 +71,13 @@
       "when": 1798325601386,
       "tag": "0009_loyalty_selection",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798326443055,
+      "tag": "0010_loyalty_stacking",
+      "breakpoints": true
     }
   ]
 }

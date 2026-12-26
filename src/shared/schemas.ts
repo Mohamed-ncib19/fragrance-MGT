@@ -338,6 +338,8 @@ export const loyaltyRuleSchema = z
     rewardMaxPriceMillimes: amount.min(1, 'Indiquez un prix').nullable(),
     /** The free bottle must be one that counts under the rule. */
     rewardInSelection: z.boolean(),
+    /** False: a bottle counted by this rule is not counted by the others. */
+    stacks: z.boolean(),
     isActive: z.boolean()
   })
   .refine((r) => !r.isActive || r.rewardLimit !== 'undecided', {

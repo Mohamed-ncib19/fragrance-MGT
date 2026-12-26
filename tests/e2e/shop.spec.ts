@@ -451,6 +451,22 @@ test('a second rule for one perfume in one volume', async ({ boutique }) => {
     await expect(cart.getByText('1 parfum offert')).toHaveCount(2)
     await shot(page, '92-two-rules')
   })
+
+  await test.step('unless the owner keeps its bottles for one rule', async () => {
+    await go(page, 'Fidélité')
+    await page.getByRole('button', { name: 'Modifier la règle Musk en grand' }).click()
+    const both = page.getByRole('switch', { name: 'Compter aussi pour les autres règles' })
+    await expect(both).toBeChecked()
+    await both.click()
+    await shot(page, '93-rule-alone')
+    await save.click()
+    await expect(page.getByText('Ses flacons ne comptent que pour elle')).toBeVisible()
+    await shot(page, '94-rules-alone')
+    await go(page, 'Nouvelle vente')
+    const cart = page.getByRole('complementary', { name: 'Panier' })
+    await expect(cart).toContainText('2 flacons sur 4')
+    await expect(cart.getByText('1 parfum offert')).toHaveCount(1)
+  })
   expect(errors).toEqual([])
 })
 

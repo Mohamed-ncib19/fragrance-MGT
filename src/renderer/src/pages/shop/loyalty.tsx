@@ -120,7 +120,9 @@ export function LoyaltyPage() {
           <div className="border-b px-5 py-4">
             <h2 className="text-lg font-semibold">Règles</h2>
             {(rules.data?.filter((rule) => rule.isActive).length ?? 0) > 1 && (
-              <p className="mt-0.5 text-sm text-muted-foreground">Un même flacon compte pour chaque règle active qui le concerne.</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">
+                Un même flacon compte pour chaque règle active qui le concerne{rules.data?.some((rule) => rule.isActive && !rule.stacks) ? ', sauf si une règle garde les siens' : ''}.
+              </p>
             )}
           </div>
           {rules.isPending && <ListSkeleton rows={2} />}
@@ -134,6 +136,7 @@ export function LoyaltyPage() {
                 </div>
                 <p>{text(rule).earn}</p>
                 <p className="text-muted-foreground">{text(rule).reward}</p>
+                {!rule.stacks && rules.data.length > 1 && <p className="text-muted-foreground">Ses flacons ne comptent que pour elle</p>}
                 {canManage && rule.isActive && !rule.distinctPerfumes && rule.perfumesForSale === 0 && (
                   <p className="rounded-lg bg-accent px-3 py-2 text-warning">Aucun parfum en vente ne compte pour cette règle.</p>
                 )}
@@ -149,7 +152,7 @@ export function LoyaltyPage() {
           </ul>
         </Panel>
       </div>
-      {editing && <RuleSheet {...(editing !== 'new' && { rule: editing })} onClose={() => setEditing(null)} />}
+      {editing && <RuleSheet {...(editing !== 'new' && { rule: editing })} hasOthers={!!rules.data?.some((rule) => editing === 'new' || rule.id !== editing.id)} onClose={() => setEditing(null)} />}
     </>
   )
 }
@@ -157,14 +160,14 @@ export function LoyaltyPage() {
 type RuleForm = z.input<typeof loyaltyRuleSchema>
 const integer = (value: string): number | null => (value === '' ? null : Number(value))
 
-function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }) {
+function RuleSheet({ rule, hasOthers, onClose }: { rule?: ListedRule; hasOthers: boolean; onClose: () => void }) {
   const choices = useQuery({ queryKey: ['loyalty-choices'], queryFn: () => call(api.loyalty.choices()) })
   const { categoryName: _name, productNames: _names, perfumesForSale: _count, ...values } = rule ?? { categoryName: null, productNames: null, perfumesForSale: 0 }
   const form = useForm<RuleForm>({
     resolver: zodResolver(loyaltyRuleSchema),
     defaultValues: {
       name: '', requiredCount: 4, distinctPerfumes: false, categoryId: null, productIds: null, minVolumeMilli: null, volumes: null, countsDiscounted: true, validityDays: null,
-      rewardLimit: 'undecided', rewardMaxVolumeMilli: null, rewardMaxPriceMillimes: null, rewardInSelection: false, isActive: true, ...values,
+      rewardLimit: 'undecided', rewardMaxVolumeMilli: null, rewardMaxPriceMillimes: null, rewardInSelection: false, stacks: true, isActive: true, ...values,
       // Opened from the banner: the only thing missing is the choice below.
       ...(rule?.rewardLimit === 'undecided' && { isActive: true })
     }
@@ -295,7 +298,10 @@ function RuleSheet({ rule, onClose }: { rule?: ListedRule; onClose: () => void }
           {(props) => <Input {...props} type="number" min={1} className="max-w-28" {...form.register('validityDays', { setValueAs: (v) => (typeof v === 'string' ? integer(v) : v) })} />}
         </Field>
       </MoreFields>
-      <div className="border-t pt-5">
+      <div className="grid gap-5 border-t pt-5">
+        {hasOthers && (
+          <ToggleField control={form.control} name="stacks" label="Compter aussi pour les autres règles" hint="Activé : un même flacon avance chaque règle qui le concerne. Désactivé : les flacons de cette règle ne comptent que pour elle." />
+        )}
         <ToggleField control={form.control} name="isActive" label="Règle active" hint="Les achats comptent à partir du moment où la règle est active." />
       </div>
     </EditSheet>

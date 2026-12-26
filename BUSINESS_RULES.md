@@ -36,7 +36,9 @@ bottle volumes, or both, and can keep the free bottle within that same choice.
 - *Parfums tous différents*, off by default, makes a rule count each perfume once; the
   other bottles wait for a later reward. Switching it recounts at once the bottles
   already counted and not yet used.
-- Each active rule counts on its own: one bottle counts for every rule it concerns.
+- One bottle counts for every active rule it concerns (confirmed on 27 December 2026).
+  The owner can switch this off on a rule (*Compter aussi pour les autres règles*): its
+  bottles then count for it alone. Between two such rules, the older one has the bottle.
 - New conditions apply from then on. What was already counted stays counted.
 - Deleting a perfume never widens a rule that was limited to it.
 

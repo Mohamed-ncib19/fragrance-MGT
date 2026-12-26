@@ -105,10 +105,10 @@ export function salesService({ db, now }: ServiceContext) {
   const purchaseOf = (line: Line, discount: number): Purchase => ({ ...line, discounted: discount > 0 })
 
   /** Rewards reachable with these lines: past purchases plus those being paid now. */
-  const count = (rule: LoyaltyRule, past: ReturnType<typeof openStamps>, lines: Line[], pricing: Pricing, at: number) => {
+  const count = (rules: LoyaltyRule[], rule: LoyaltyRule, past: ReturnType<typeof openStamps>, lines: Line[], pricing: Pricing, at: number) => {
     const stamps = [...past]
     lines.forEach((line, i) => {
-      if (line.rewardRuleId !== null || !earnsStamp(rule, purchaseOf(line, pricing.lines[i]!.discount))) return
+      if (line.rewardRuleId !== null || !earnsStamp(rules, rule, purchaseOf(line, pricing.lines[i]!.discount))) return
       for (let n = 0; n < line.quantity; n++) stamps.push({ id: -stamps.length - 1, productId: line.productId, earnedAt: at })
     })
     return stamps
@@ -170,7 +170,7 @@ export function salesService({ db, now }: ServiceContext) {
       ? rules.map((rule) => {
           const past = openStamps(q, rule, customer.id, at)
           const countRule = { required: rule.requiredCount, distinct: rule.distinctPerfumes }
-          const progress = progressOf(rule, count(rule, past, lines, pricing, at))
+          const progress = progressOf(rule, count(rules, rule, past, lines, pricing, at))
           const taken = claimed(rule, lines)
           if (taken > progress.available) problem(`Pas encore assez d'achats pour « ${rule.name} ».`)
           else {
@@ -179,7 +179,7 @@ export function salesService({ db, now }: ServiceContext) {
               if (line.rewardRuleId !== null || hints.has(i) || rewardRefusal(rule, line, q)) return
               const without = [...lines, { ...line, quantity: 1, rewardRuleId: rule.id }]
               without[i] = { ...line, quantity: line.quantity - 1 }
-              const stamps = count(rule, past, without, price(without, cart, settings), at)
+              const stamps = count(rules, rule, past, without, price(without, cart, settings), at)
               if (countRewards(stamps, countRule).available > taken) hints.set(i, rule.id)
             })
           }
@@ -353,7 +353,7 @@ export function salesService({ db, now }: ServiceContext) {
           for (const rule of rules) {
             if (line.rewardRuleId === rule.id) {
               for (let n = 0; n < line.quantity; n++) gifts.push({ rule, saleItemId })
-            } else if (line.rewardRuleId === null && earnsStamp(rule, purchaseOf(line, amounts.discount))) {
+            } else if (line.rewardRuleId === null && earnsStamp(rules, rule, purchaseOf(line, amounts.discount))) {
               for (let n = 0; n < line.quantity; n++) {
                 tx.insert(loyaltyStamps)
                   .values({ ruleId: rule.id, customerId: input.customerId, saleItemId, productId: line.productId, earnedAt: at })

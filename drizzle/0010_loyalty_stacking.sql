@@ -1,0 +1,1 @@
+ALTER TABLE `loyalty_rules` ADD `stacks` integer DEFAULT true NOT NULL;

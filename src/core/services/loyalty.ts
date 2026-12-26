@@ -68,10 +68,21 @@ const inSelection = (rule: LoyaltyRule, bottle: Bottle): boolean =>
   (rule.minVolumeMilli === null || bottle.volumeMilli >= rule.minVolumeMilli) &&
   (rule.volumes === null || rule.volumes.includes(bottle.volumeMilli))
 
-export const earnsStamp = (rule: LoyaltyRule, bottle: Purchase): boolean =>
+const qualifies = (rule: LoyaltyRule, bottle: Purchase): boolean =>
   bottle.loyaltyEligible &&
   inSelection(rule, bottle) &&
   (rule.countsDiscounted || !bottle.discounted)
+
+/**
+ * Whether a rule counts this bottle. All those it suits do, unless the owner has
+ * one keep its bottles to itself; between two such rules, the older one has it.
+ * `active` comes from `activeRules`, oldest first.
+ */
+export function earnsStamp(active: readonly LoyaltyRule[], rule: LoyaltyRule, bottle: Purchase): boolean {
+  if (!qualifies(rule, bottle)) return false
+  const keeper = active.find((other) => !other.stacks && qualifies(other, bottle))
+  return keeper === undefined || keeper.id === rule.id
+}
 
 /** Null when this bottle may be given away, otherwise the reason. */
 export function rewardRefusal(rule: LoyaltyRule, bottle: Bottle & Pick<Purchase, 'unitPrice'>, q: Queryable): string | null {
@@ -203,7 +214,7 @@ export function loyaltyService({ db, now }: ServiceContext) {
       r.rewardMaxVolumeMilli !== null && `${formatQuantity(r.rewardMaxVolumeMilli, 'ml')} maximum`,
       r.rewardMaxPriceMillimes !== null && `${formatMoney(r.rewardMaxPriceMillimes, readSettings(tx).currency)} maximum`
     ].filter(Boolean).join(', '),
-    offert_selection: r.rewardInSelection,
+    offert_selection: r.rewardInSelection, cumul: r.stacks,
     actif: r.isActive
   })
 
@@ -211,11 +222,16 @@ export function loyaltyService({ db, now }: ServiceContext) {
     listRules(actor: Actor): ListedRule[] {
       requirePermission(actor, 'customers.view')
       const forSale = readProducts(db.orm, false).filter((p) => p.isActive && p.loyaltyEligible)
-      return readRules(db.orm).map((rule) => ({
+      const categoryIds = new Map(db.orm.select().from(categories).all().map((c) => [c.name, c.id]))
+      const rules = readRules(db.orm)
+      const active = rules.filter((rule) => rule.isActive)
+      return rules.map((rule) => ({
         ...rule,
         perfumesForSale: forSale.filter((p) =>
-          p.prices.some(({ volumeMilli }) =>
-            inSelection(rule, { productId: p.id, categoryId: p.category === rule.categoryName ? rule.categoryId : null, volumeMilli })
+          p.prices.some(({ volumeMilli, priceMillimes }) =>
+            earnsStamp(active, rule, {
+              productId: p.id, categoryId: categoryIds.get(p.category) ?? null, volumeMilli, unitPrice: priceMillimes, loyaltyEligible: true, discounted: false
+            })
           )
         ).length
       }))

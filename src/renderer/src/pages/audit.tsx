@@ -126,7 +126,7 @@ const FIELD_LABELS: Record<string, string> = {
   code: 'Code', marque: 'Marque', categorie: 'Catégorie', description: 'Description', image: 'Photo', fidelite: 'Compte pour la fidélité',
   seuil: 'Alerte de stock bas', prix: 'Prix', volume: 'Volume', retire_flacon: 'Retire un flacon vide', stock_retire: 'Stock retiré', articles: 'Articles', date: 'Date',
   obtenu: 'Parfum obtenu', utilise: 'Ingrédients utilisés', quantite: 'Quantité', raison: 'Raison', unite: 'Unité', notes: 'Notes', note: 'Note',
-  total: 'Total', remise: 'Remise', offerts: 'Parfums offerts', montant: 'Montant rendu', achats: 'Flacons à acheter', parfums: 'Parfums qui comptent', volumes: 'Volumes qui comptent', offert_selection: 'Offert dans la même sélection',
+  total: 'Total', remise: 'Remise', offerts: 'Parfums offerts', montant: 'Montant rendu', achats: 'Flacons à acheter', parfums: 'Parfums qui comptent', volumes: 'Volumes qui comptent', offert_selection: 'Offert dans la même sélection', cumul: 'Compte aussi pour les autres règles',
   differents: 'Tous différents', volume_min: 'Volume minimum', remises_comptees: 'Compte les articles remisés', validite: 'Validité (jours)',
   offert: 'Parfum offert', dossier: 'Dossier', sauvegarde_du: 'Sauvegarde du', sauvegarde_de_securite: 'Copie des données remplacées'
 }

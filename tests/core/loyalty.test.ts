@@ -66,6 +66,38 @@ describe('a rule for chosen perfumes or bottles', () => {
     expect(await special({ name: 'Large', rewardInSelection: true })).toMatchObject({ rewardInSelection: false })
   })
 
+  it('counts a bottle for every rule, or keeps it, as the owner decides', async () => {
+    const { run, sell, cart, variant, products, special, progress, customerId } = await setup()
+    const rule = await special({ productIds: [products[0]!.id], countsDiscounted: false })
+    expect(rule.stacks).toBe(true)
+    await sell([{ variantId: variant(0) }], customerId)
+    expect(await progress()).toEqual({ 'Le 5e parfum offert': 1, Spéciale: 1 })
+
+    const { categoryName: _c, productNames: _p, ...same } = rule
+    await run('loyalty.saveRule', { ...same, stacks: false })
+    // The cart announces what the sale will record.
+    const lines = [{ variantId: variant(0) }, { variantId: variant(1) }]
+    expect((await run('sales.quote', cart(lines, customerId))).loyalty.map((l) => l.progress)).toEqual([2, 2])
+    await sell(lines, customerId)
+    expect(await progress()).toEqual({ 'Le 5e parfum offert': 2, Spéciale: 2 })
+    // A bottle the rule does not want, here a discounted one, is not kept from the others.
+    await sell([{ variantId: variant(0), discount: { kind: 'percent', value: 500 } }], customerId)
+    expect(await progress()).toEqual({ 'Le 5e parfum offert': 3, Spéciale: 2 })
+  })
+
+  it('gives a bottle two rules want to keep to the older one, and says when nothing is left', async () => {
+    const { run, sell, variant, products, special, general, progress, customerId } = await setup()
+    await special({ productIds: [products[0]!.id] })
+    const first = (await run('loyalty.rules', undefined)).find((r) => r.name === 'Le 5e parfum offert')!
+    await run('loyalty.saveRule', { ...general, id: first.id, stacks: false })
+    await sell([{ variantId: variant(0) }], customerId)
+    expect(await progress()).toEqual({ 'Le 5e parfum offert': 1, Spéciale: 0 })
+    const forSale = async () => Object.fromEntries((await run('loyalty.rules', undefined)).map((r) => [r.name, r.perfumesForSale]))
+    expect(await forSale()).toEqual({ 'Le 5e parfum offert': products.length, Spéciale: 0 })
+    await run('loyalty.saveRule', { ...general, id: first.id, stacks: false, isActive: false })
+    expect((await forSale()).Spéciale).toBe(1)
+  })
+
   it('never widens when its perfume is deleted', async () => {
     const { run, sell, variant, products, special, progress, customerId } = await setup()
     const rule = await special({ productIds: [products[0]!.id] })

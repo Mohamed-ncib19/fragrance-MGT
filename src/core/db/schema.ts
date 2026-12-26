@@ -616,6 +616,8 @@ export const loyaltyRules = sqliteTable(
     rewardMaxPriceMillimes: integer('reward_max_price_millimes'),
     /** The free bottle must itself be one that counts under the rule. */
     rewardInSelection: bool('reward_in_selection').notNull().default(false),
+    /** False: a bottle this rule counts is not counted by the others. */
+    stacks: bool('stacks').notNull().default(true),
     isActive: bool('is_active').notNull(),
     updatedAt: integer('updated_at').notNull()
   },

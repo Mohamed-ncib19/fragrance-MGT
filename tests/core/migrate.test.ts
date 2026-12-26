@@ -161,7 +161,7 @@ describe('database protections', () => {
     const before = db.sqlite.prepare('select * from loyalty_rules').get() as Record<string, unknown>
     migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
     // Nothing else of the rule moves, and what the update changed is written down.
-    expect(db.sqlite.prepare('select * from loyalty_rules').get()).toEqual({ ...before, distinct_perfumes: distinct, reward_in_selection: 0 })
+    expect(db.sqlite.prepare('select * from loyalty_rules').get()).toEqual({ ...before, distinct_perfumes: distinct, reward_in_selection: 0, stacks: 1 })
     const logs = db.sqlite.prepare('select action, actor_id, actor_name, entity_type, entity_id, before, after from audit_logs').all()
     expect(logs).toEqual(Array(traces).fill({
       action: 'loyalty.rule_updated', actor_id: null, actor_name: 'Mise à jour', entity_type: 'loyalty_rule', entity_id: 1,
