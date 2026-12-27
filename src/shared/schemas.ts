@@ -277,8 +277,7 @@ export const customerSchema = z.object({
   fullName: required(80, 'Le nom du client est obligatoire'),
   phone: z.string().trim().max(30, '30 caractères maximum').regex(/^[+\d\s().-]*$/, 'Numéro invalide'),
   email: z.union([z.literal(''), z.email('Adresse e-mail invalide').max(120)]),
-  notes: text(500),
-  isVip: z.boolean().default(false)
+  notes: text(500)
 })
 
 const discount = z

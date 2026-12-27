@@ -103,7 +103,7 @@ const SCREENS: Record<string, GuideStep[]> = {
   ],
   '/clients': [
     { target: ['customers'], title: 'Vos clients', text: 'Tapez un nom ou un numéro, puis cliquez sur la personne. Un client peut aussi être créé pendant une vente.' },
-    { target: ['customer-card'], title: 'Sa fiche', text: 'Sa fidélité, compté jusqu\'au parfum offert, et ses achats. « Modifier » permet aussi de le marquer VIP.' }
+    { target: ['customer-card'], title: 'Sa fiche', text: 'Sa fidélité, comptée jusqu\'au parfum offert, puis ses achats et ses parfums préférés.' }
   ],
   '/fidelite': [
     { target: ['loyalty-rules'], title: 'Vos règles', text: 'Combien de flacons acheter, lesquels comptent, et ce qui est offert. Vous pouvez en créer plusieurs.' },

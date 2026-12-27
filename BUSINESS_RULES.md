@@ -156,9 +156,6 @@ Cash drawer
 - **Copy by WhatsApp**: to the number typed by whoever manages the backups. Eight digits
   are taken as Tunisian; anything doubtful is refused, since a wrong number would open a
   stranger's conversation. The file is not protected by a password.
-- **VIP customers**: a mark the boutique puts on whoever it wants. No rule gives it, and
-  it changes neither prices nor loyalty. An automatic rule (an amount spent, a number of
-  bottles) needs a decision of the boutique first.
 
 - **Five permissions added** to those of the brief: importing data
   (`imports.manage`), reading the activity log (`audit.view`), exceeding the

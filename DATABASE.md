@@ -75,7 +75,7 @@ Effective permissions = role permissions + `allow` − `deny`. The owner has all
 ### Phase 3 — Customers, sales, loyalty
 
 - **customers** — `phone_key` holds the digits only and is unique, so a number is
-  recognised however it is written. `is_vip` is set by hand.
+  recognised however it is written.
 - **receipt_counters** — last number per year, incremented inside the sale.
 - **sales**, **sale_items** — amounts, copies of the name and price, and the empty
   bottle taken. The status is computed from the refunds.

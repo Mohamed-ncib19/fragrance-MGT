@@ -76,15 +76,6 @@ test('from one customer to the next without losing the list', async ({ boutique 
     await expect(card.getByRole('heading', { name: 'Ahmed Démo' })).toBeVisible()
   })
 
-  await test.step('the shop decides who is VIP', async () => {
-    await expect(card.getByText('VIP', { exact: true })).toHaveCount(0)
-    await card.getByRole('button', { name: 'Modifier' }).click()
-    await page.getByRole('switch', { name: 'Client VIP' }).click()
-    await page.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect(card.getByText('VIP', { exact: true })).toBeVisible()
-    await expect(person('Ahmed Démo')).toContainText('VIP')
-  })
-
   await test.step('the list stays where it was', async () => {
     await page.getByLabel('Rechercher un client').fill('client')
     await expect(list.getByRole('link')).toHaveCount(30)

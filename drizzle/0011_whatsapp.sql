@@ -1,0 +1,1 @@
+ALTER TABLE `business_settings` ADD `whatsapp_phone` text DEFAULT '' NOT NULL;

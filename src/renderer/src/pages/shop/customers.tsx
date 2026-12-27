@@ -84,10 +84,6 @@ function Avatar({ name, className }: { name: string; className?: string }) {
   return <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-full bg-gold/20 text-sm font-semibold text-gold-deep', className)}>{initials}</span>
 }
 
-const Vip = ({ className }: { className?: string }) => (
-  <span className={cn('inline-flex h-5 shrink-0 items-center rounded-md bg-gold px-1.5 text-xs font-semibold text-sidebar', className)}>VIP</span>
-)
-
 function Row({ customer, isCurrent }: { customer: CustomerSummary; isCurrent: boolean }) {
   const { money } = useFormat()
   const row = useRef<HTMLLIElement>(null)
@@ -103,7 +99,7 @@ function Row({ customer, isCurrent }: { customer: CustomerSummary; isCurrent: bo
       >
         <Avatar name={customer.fullName} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5"><span className="truncate font-medium">{customer.fullName}</span>{customer.isVip && <Vip className="h-4.5 px-1" />}</span>
+          <span className="block truncate font-medium">{customer.fullName}</span>
           <span className="block truncate text-xs text-muted-foreground">{customer.isActive ? customer.phone || 'Sans téléphone' : 'Inactif'}</span>
         </span>
         <span className="grid shrink-0 justify-items-end gap-0.5 text-xs text-muted-foreground">
@@ -146,7 +142,6 @@ function CustomerCard({ id }: { id: number }) {
           <div className="min-w-44 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl leading-tight font-semibold tracking-tight">{data.fullName}</h2>
-              {data.isVip && <Vip className="h-6 px-2" />}
               {!data.isActive && <StatusBadge tone="neutral">Inactif</StatusBadge>}
             </div>
             <p className="mt-1 text-muted-foreground">{data.phone || 'Sans téléphone'}</p>

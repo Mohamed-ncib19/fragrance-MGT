@@ -11,7 +11,6 @@ Versions follow [semantic versioning](https://semver.org).
   owner's number and selects the file, ready to be dragged into the conversation.
 - A backup can be dropped on the *Sauvegardes* screen to be restored, after the same
   checks and the same password as before.
-- Customers can be marked VIP by hand. It changes no price.
 
 ### Changed
 - Customers: the list on the left, the chosen person's card on the right, with their

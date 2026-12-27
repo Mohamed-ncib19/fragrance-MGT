@@ -374,8 +374,6 @@ export const customers = sqliteTable(
     phoneKey: text('phone_key'),
     email: text('email').notNull(),
     notes: text('notes').notNull(),
-    /** Decided by the boutique, never by a rule. Changes no price. */
-    isVip: bool('is_vip').notNull().default(false),
     isActive: bool('is_active').notNull(),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull()

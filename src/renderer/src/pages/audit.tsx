@@ -128,7 +128,7 @@ const FIELD_LABELS: Record<string, string> = {
   obtenu: 'Parfum obtenu', utilise: 'Ingrédients utilisés', quantite: 'Quantité', raison: 'Raison', unite: 'Unité', notes: 'Notes', note: 'Note',
   total: 'Total', remise: 'Remise', offerts: 'Parfums offerts', montant: 'Montant rendu', achats: 'Flacons à acheter', parfums: 'Parfums qui comptent', volumes: 'Volumes qui comptent', offert_selection: 'Offert dans la même sélection', cumul: 'Compte aussi pour les autres règles',
   differents: 'Tous différents', volume_min: 'Volume minimum', remises_comptees: 'Compte les articles remisés', validite: 'Validité (jours)',
-  offert: 'Parfum offert', vip: 'Client VIP', whatsapp: 'Numéro WhatsApp', fichier: 'Fichier', dossier: 'Dossier', sauvegarde_du: 'Sauvegarde du', sauvegarde_de_securite: 'Copie des données remplacées'
+  offert: 'Parfum offert', whatsapp: 'Numéro WhatsApp', fichier: 'Fichier', dossier: 'Dossier', sauvegarde_du: 'Sauvegarde du', sauvegarde_de_securite: 'Copie des données remplacées'
 }
 
 const permissionLabel = (key: string): string => PERMISSION_LABELS[key as PermissionKey] ?? key

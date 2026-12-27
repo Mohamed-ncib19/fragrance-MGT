@@ -170,7 +170,7 @@ describe('database protections', () => {
     db.close()
   })
 
-  it('upgrades 0.4.0: nobody is VIP and no number is known until someone says so', () => {
+  it('upgrades 0.4.0: nothing moves, and no WhatsApp number is known until someone types it', () => {
     const paths = tempPaths()
     fs.mkdirSync(paths.dataDir, { recursive: true })
     const old = path.join(paths.root, 'migrations-0.4.0')
@@ -189,7 +189,7 @@ describe('database protections', () => {
     const read = (table: string) => db.sqlite.prepare(`select * from ${table}`).get() as Record<string, unknown>
     const [customer, settings] = [read('customers'), read('business_settings')]
     migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
-    expect(read('customers')).toEqual({ ...customer, is_vip: 0 })
+    expect(read('customers')).toEqual(customer)
     expect(read('business_settings')).toEqual({ ...settings, whatsapp_phone: '' })
     expect(fs.readdirSync(paths.backups)).toHaveLength(1)
     db.close()

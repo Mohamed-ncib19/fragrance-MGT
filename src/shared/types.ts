@@ -213,8 +213,6 @@ export interface CustomerSummary {
   phone: string
   email: string
   notes: string
-  /** Decided by the boutique. */
-  isVip: boolean
   isActive: boolean
   createdAt: number
   /** Paid minus refunded. */

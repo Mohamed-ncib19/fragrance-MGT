@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "89a859d6-e8db-40ff-986b-d242aaccb368",
+  "id": "c4373a3e-f2d6-455e-84dc-a2177cd715b8",
   "prevId": "5b80d93f-a1e2-444c-a54b-5448b5936e4a",
   "tables": {
     "attachments": {
@@ -944,14 +944,6 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
-        },
-        "is_vip": {
-          "name": "is_vip",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "is_active": {
           "name": "is_active",

@@ -35,7 +35,7 @@ export function customerService({ db, now }: ServiceContext) {
       .groupBy(customers.id)
       .all()
       .map(({ customer, saleCount, bottles, lastSaleDate, spent }) => ({
-        id: customer.id, fullName: customer.fullName, phone: customer.phone, email: customer.email, notes: customer.notes, isVip: customer.isVip,
+        id: customer.id, fullName: customer.fullName, phone: customer.phone, email: customer.email, notes: customer.notes,
         isActive: customer.isActive, createdAt: customer.createdAt, spentMillimes: spent, saleCount, bottles, lastSaleDate,
         loyalty: progress.get(customer.id) ?? [],
         rewards: (progress.get(customer.id) ?? []).reduce((n, p) => n + p.available, 0)
@@ -49,7 +49,7 @@ export function customerService({ db, now }: ServiceContext) {
     return customer
   }
 
-  const trace = (c: CustomerSummary) => ({ nom: c.fullName, phone: c.phone, email: c.email, notes: c.notes, vip: c.isVip })
+  const trace = (c: CustomerSummary) => ({ nom: c.fullName, phone: c.phone, email: c.email, notes: c.notes })
 
   return {
     list(actor: Actor): CustomerSummary[] {
