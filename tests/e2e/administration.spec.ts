@@ -63,7 +63,7 @@ test('the owner manages people, roles, settings and reads the log', async ({ bou
   })
 
   await test.step('change settings', async () => {
-    await go(page, 'Boutique')
+    await go(page, 'Général')
     const save = page.getByRole('button', { name: 'Enregistrer les paramètres' })
     await expect(save).toBeDisabled()
     await page.getByLabel('Téléphone').fill('71 111 111')

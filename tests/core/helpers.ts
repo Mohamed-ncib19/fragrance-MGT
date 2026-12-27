@@ -42,7 +42,7 @@ export interface TestApp {
     downloads: string[]
     installs: number
   }
-  desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string; backup: string | null; folder: string | null }
+  desktop: { image: string | null; opened: string[]; saveTo: string | null; html: string; backup: string | null; folder: string | null; shown: string[]; whatsapp: string[]; browser: boolean }
 }
 
 export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 24, 10, 0), version = '1.0.0'): TestApp {
@@ -52,7 +52,7 @@ export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 2
       this.now = new Date(this.now.getTime() + ms)
     }
   }
-  const state: TestApp['desktop'] = { image: null, opened: [], saveTo: null, html: '', backup: null, folder: null }
+  const state: TestApp['desktop'] = { image: null, opened: [], saveTo: null, html: '', backup: null, folder: null, shown: [], whatsapp: [], browser: true }
   const desktop: Desktop = {
     pickImage: async () => state.image,
     openFolder: async (folder) => void state.opened.push(folder),
@@ -60,6 +60,11 @@ export function openApp(paths: AppPaths = tempPaths(), at = new Date(2026, 11, 2
     pickSave: async () => state.saveTo,
     pickBackup: async () => state.backup,
     pickFolder: async () => state.folder,
+    showFile: (file) => void state.shown.push(file),
+    openWhatsApp: async (number) => {
+      if (!state.browser) throw new Error('No browser')
+      state.whatsapp.push(number)
+    },
     renderPdf: async (html) => {
       state.html = html
       return Buffer.from('%PDF-test')

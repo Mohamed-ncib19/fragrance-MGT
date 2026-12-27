@@ -46,6 +46,10 @@ export interface Desktop {
   /** Prints a page of ours to PDF. Scripts in it never run. */
   renderPdf(html: string, footer: string): Promise<Buffer>
   openFile(path: string): Promise<void>
+  /** Selected in its folder, ready to be dragged. */
+  showFile(path: string): void
+  /** Conversation with this number, digits only, in the person's own browser. */
+  openWhatsApp(number: string): Promise<void>
 }
 
 export interface ApplicationOptions {
@@ -503,7 +507,13 @@ export class Application {
         fs.mkdirSync(paths.backups, { recursive: true })
         return desktop.openFolder(paths.backups)
       },
+      'backups.whatsapp': (input, call) => this.services.backups.whatsapp(signedIn(call), input),
       'backups.pick': async () => this.stage(await desktop.pickBackup(paths.backups)),
+      'backups.drop': ({ path: file }) => {
+        // Dragged straight from a web page, it is not on this computer yet.
+        if (!path.isAbsolute(file)) throw new AppError('VALIDATION', "Ce fichier n'est pas encore sur cet ordinateur. Téléchargez-le d'abord, puis déposez-le ici.")
+        return this.stage(file)
+      },
       'backups.preview': async ({ id }, call) => {
         const preview = await this.stage(this.services.backups.locate(signedIn(call), id))
         if (!preview) throw new AppError('NOT_FOUND', "Cette sauvegarde n'existe plus.")

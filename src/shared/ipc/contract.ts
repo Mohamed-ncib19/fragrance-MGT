@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { PermissionKey } from '../permissions'
+import type { FileChannel } from './channels'
 import type { Result } from '../result'
 import * as s from '../schemas'
 import type {
@@ -149,7 +150,9 @@ export const contract = {
   'backups.pickFolder': op<void>()('backups.manage', nothing),
   'backups.forgetFolder': op<void>()('backups.manage', nothing),
   'backups.openFolder': op<void>()('backups.manage', nothing),
+  'backups.whatsapp': op<ExportedFile>()('backups.manage', s.whatsappSchema),
   'backups.pick': op<BackupPreview | null>()('backups.manage', nothing),
+  'backups.drop': op<BackupPreview | null>()('backups.manage', s.droppedFileSchema),
   'backups.preview': op<BackupPreview>()('backups.manage', s.idSchema),
   'backups.restore': op<AppState>()('backups.manage', s.confirmedRestoreSchema),
 
@@ -169,9 +172,11 @@ export type OutputOf<C extends Channel> = Contract[C] extends Operation<z.ZodTyp
 
 type Domain = Channel extends `${infer D}.${string}` ? D : never
 type ActionOf<D extends string> = Extract<Channel, `${D}.${string}`> extends `${D}.${infer A}` ? A : never
-type Call<C extends Channel> = undefined extends InputOf<C>
-  ? () => Promise<Result<OutputOf<C>>>
-  : (input: InputOf<C>) => Promise<Result<OutputOf<C>>>
+type Call<C extends Channel> = C extends FileChannel
+  ? (file: File) => Promise<Result<OutputOf<C>>>
+  : undefined extends InputOf<C>
+    ? () => Promise<Result<OutputOf<C>>>
+    : (input: InputOf<C>) => Promise<Result<OutputOf<C>>>
 
 /** What the preload script exposes as `window.misk`. */
 export type MiskApi = {

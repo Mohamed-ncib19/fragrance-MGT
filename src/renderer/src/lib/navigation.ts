@@ -1,5 +1,5 @@
 import {
-  Banknote, Boxes, ChartColumn, Contact, Gift, Home, ReceiptText, SprayCan, Wallet, type LucideIcon
+  Banknote, Boxes, ChartColumn, Contact, Gift, Home, ReceiptText, SprayCan, Store, Wallet, type LucideIcon
 } from 'lucide-react'
 import type { PermissionKey } from '@shared/permissions'
 
@@ -23,6 +23,7 @@ export const NAVIGATION: { label: string; items: (NavItem & { icon: LucideIcon }
   {
     label: 'Produits',
     items: [
+      { to: '/boutique', label: 'Boutique', icon: Store, permission: 'products.view' },
       { to: '/parfums', label: 'Parfums et stock', icon: SprayCan, permission: 'products.view' },
       { to: '/stock', label: 'Fournitures', icon: Boxes, permission: 'stock.view' }
     ]
@@ -45,13 +46,16 @@ export const NAVIGATION: { label: string; items: (NavItem & { icon: LucideIcon }
 
 /** What is set once and rarely changed: one entry in the menu, one tab each. */
 export const SETTINGS: NavItem[] = [
-  { to: '/parametres', label: 'Boutique', permission: 'settings.manage' },
+  { to: '/parametres', label: 'Général', permission: 'settings.manage' },
   { to: '/utilisateurs', label: 'Utilisateurs', permission: 'users.manage' },
   { to: '/roles', label: 'Rôles et droits', permission: 'users.manage' },
   { to: '/sauvegardes', label: 'Sauvegardes', permission: 'backups.manage' },
   { to: '/activite', label: "Journal d'activité", permission: 'audit.view' },
   { to: '/a-propos', label: 'Application', permission: 'updates.manage' }
 ]
+
+/** Screen a path belongs to. Going from one customer to the next stays on the same one. */
+export const screenOf = (pathname: string): string => (pathname.startsWith('/clients/') ? '/clients' : pathname)
 
 export const allowed = <T extends NavItem>(items: T[], can: (permission: PermissionKey) => boolean): T[] =>
   items.filter((item) => !item.permission || [item.permission].flat().some(can))

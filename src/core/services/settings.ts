@@ -12,7 +12,7 @@ import type { ServiceContext } from './context'
 export function readSettings(q: Queryable): Settings {
   const row = q.select().from(businessSettings).get()
   if (!row) throw new AppError('INVALID_STATE', "La boutique n'est pas encore configurée.")
-  const { id: _id, updatedAt: _updatedAt, backupFolder: _backupFolder, ...settings } = row
+  const { id: _id, updatedAt: _updatedAt, backupFolder: _backupFolder, whatsappPhone: _whatsappPhone, ...settings } = row
   return settings
 }
 

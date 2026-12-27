@@ -21,7 +21,7 @@ test('costs, tax, cash drawer, expenses, profit and reports', async ({ boutique 
   await shot(page, '40-dashboard-empty')
 
   await test.step('the owner sets the tax contained in the prices', async () => {
-    await go(page, 'Boutique')
+    await go(page, 'Général')
     await page.getByLabel('TVA comprise dans vos prix').fill('19')
     await page.getByLabel('Matricule fiscal', { exact: false }).first().fill('0000000/A/M/000')
     await page.getByRole('button', { name: 'Enregistrer les paramètres' }).click()

@@ -3,6 +3,7 @@ import { DATE_FORMATS } from './dates'
 import { CURRENCY_CODES } from './money'
 import { PERIOD_PRESETS } from './period'
 import { PERMISSION_KEYS } from './permissions'
+import { internationalPhone } from './phone'
 import { UNITS } from './quantity'
 
 export const MOVEMENT_TYPES = [
@@ -58,6 +59,17 @@ export const preferencesSchema = z.object({
 })
 
 export const backupPlanSchema = preferencesSchema.pick({ autoBackup: true })
+/** A copy for the owner's own conversation, on WhatsApp Web. */
+export const whatsappSchema = z.object({
+  phone: z.string().trim().min(1, 'Indiquez votre numéro WhatsApp').max(30, '30 caractères maximum').transform((typed, context) => {
+    const number = internationalPhone(typed)
+    if (number) return number
+    context.addIssue({ code: 'custom', message: "Numéro invalide : 8 chiffres, ou l'indicatif du pays devant, par exemple +33" })
+    return z.NEVER
+  })
+})
+/** Path of a file dropped on the window, given by the preload script and never by the page. */
+export const droppedFileSchema = z.object({ path: z.string().max(32_767) })
 /** A backup already chosen and checked, named by its token and never by a path. */
 export const restoreSchema = z.object({ token: z.uuid() })
 export const confirmedRestoreSchema = restoreSchema.extend({ password: z.string().min(1, 'Saisissez votre mot de passe').max(128) })
@@ -265,7 +277,8 @@ export const customerSchema = z.object({
   fullName: required(80, 'Le nom du client est obligatoire'),
   phone: z.string().trim().max(30, '30 caractères maximum').regex(/^[+\d\s().-]*$/, 'Numéro invalide'),
   email: z.union([z.literal(''), z.email('Adresse e-mail invalide').max(120)]),
-  notes: text(500)
+  notes: text(500),
+  isVip: z.boolean().default(false)
 })
 
 const discount = z

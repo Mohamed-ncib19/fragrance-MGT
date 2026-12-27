@@ -22,7 +22,8 @@ import { RecoveryPage } from '@/pages/recovery'
 import { RolesPage } from '@/pages/roles'
 import { SettingsPage } from '@/pages/settings'
 import { SetupPage } from '@/pages/setup'
-import { CustomerPage, CustomersPage } from '@/pages/shop/customers'
+import { BoutiquePage } from '@/pages/shop/boutique'
+import { CustomersPage } from '@/pages/shop/customers'
 import { LoyaltyPage } from '@/pages/shop/loyalty'
 import { MovementsPage } from '@/pages/shop/movements'
 import { PosPage } from '@/pages/shop/pos'
@@ -59,17 +60,17 @@ function Inside({ user }: { user: SessionUser }) {
       <CartProvider>
         <Routes>
           <Route element={<AppShell />}>
-            {/* The point of sale fills the window; every other screen scrolls. */}
+            {/* These two fill the window, in two parts; every other screen scrolls. */}
             <Route path="vente" element={<Guard permission="sales.create"><PosPage /></Guard>} />
+            <Route path="clients/:id?" element={<Guard permission="customers.view"><CustomersPage /></Guard>} />
             <Route element={<PageFrame />}>
               <Route index element={<HomePage />} />
               <Route path="ventes" element={<Guard permission="sales.view"><SalesPage /></Guard>} />
               <Route path="ventes/:id" element={<Guard permission="sales.view"><SalePage /></Guard>} />
+              <Route path="boutique" element={<Guard permission="products.view"><BoutiquePage /></Guard>} />
               <Route path="parfums" element={<Guard permission="products.view"><ProductsPage /></Guard>} />
               <Route path="stock" element={<Guard permission="stock.view"><StockPage /></Guard>} />
               <Route path="stock/mouvements" element={<Guard permission="stock.view"><MovementsPage /></Guard>} />
-              <Route path="clients" element={<Guard permission="customers.view"><CustomersPage /></Guard>} />
-              <Route path="clients/:id" element={<Guard permission="customers.view"><CustomerPage /></Guard>} />
               <Route path="fidelite" element={<Guard permission="customers.view"><LoyaltyPage /></Guard>} />
               <Route path="caisse" element={<Guard permission={['cash.manage', 'finance.view']}><CashPage /></Guard>} />
               <Route path="finances" element={<Guard permission="finance.view"><FinancePage /></Guard>} />

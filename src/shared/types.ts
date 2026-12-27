@@ -213,6 +213,8 @@ export interface CustomerSummary {
   phone: string
   email: string
   notes: string
+  /** Decided by the boutique. */
+  isVip: boolean
   isActive: boolean
   createdAt: number
   /** Paid minus refunded. */
@@ -604,6 +606,8 @@ export interface BackupState {
   localFolder: string
   /** Chosen by the boutique, ideally on another disk. */
   folder: string | null
+  /** Where a copy goes by WhatsApp: digits, country first. Empty: not set. */
+  whatsappPhone: string
   isFolderAvailable: boolean
   /** False when it shares the disk of the data: both would be lost together. */
   isFolderOutside: boolean

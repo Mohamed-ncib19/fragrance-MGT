@@ -1,12 +1,13 @@
-# Version 0.4.0
+# Version 0.5.0
 
-La fidélité compte maintenant chaque flacon, et vous pouvez créer vos propres règles.
+Votre boutique en un coup d'œil, une fiche pour chaque client, et une copie de vos données sur WhatsApp.
 
-- **Fidélité** : 4 flacons achetés, peu importe lesquels, et le 5e est offert. Les achats déjà faits et pas encore utilisés sont recomptés : certains clients peuvent avoir droit à un parfum dès maintenant.
-- **Vos règles** : choisissez les parfums ou les volumes qui comptent, et si le flacon offert doit en faire partie. Un même flacon avance toutes les règles qui le concernent, sauf si vous en décidez autrement.
-- **Ventes passées** : aujourd'hui, hier ou les 7 derniers jours en un clic. Cliquez n'importe où sur une ligne pour l'ouvrir.
-- **Le menu** tient en entier sur un ordinateur portable. Il rappelle combien de flacons attendent dans le panier.
-- **Clients** : « Vendre à ce client », directement depuis sa page.
-- **Parfums et stock** : un bouton montre seulement ceux qui vont manquer.
+- **Boutique** : tous vos parfums en cartes. Une bande de couleur montre ce qui reste, et chaque volume indique combien de flacons vous pouvez encore vendre.
+- **Clients** : la liste à gauche, la fiche à droite, avec sa fidélité jusqu'au parfum offert.
+- **Client VIP** : c'est vous qui décidez, dans « Modifier ». Cela ne change ni ses prix ni sa fidélité.
+- **Copie par WhatsApp** : dans Réglages, Sauvegardes. L'application prépare la copie et ouvre WhatsApp Web sur votre numéro. Il ne reste qu'à y glisser le fichier.
+- **Restaurer** : déposez un fichier de sauvegarde sur l'écran des sauvegardes. Vous voyez ce qu'il contient avant de confirmer.
+
+Dans les réglages, l'onglet « Boutique » s'appelle maintenant « Général ».
 
 Vos données sont conservées.

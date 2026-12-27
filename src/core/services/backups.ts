@@ -63,7 +63,7 @@ export function backupService(
 
   const settings = () => {
     const row = db.orm
-      .select({ autoBackup: businessSettings.autoBackup, folder: businessSettings.backupFolder, boutique: businessSettings.name })
+      .select({ autoBackup: businessSettings.autoBackup, folder: businessSettings.backupFolder, whatsappPhone: businessSettings.whatsappPhone, boutique: businessSettings.name })
       .from(businessSettings)
       .get()
     if (!row) throw new AppError('INVALID_STATE', "La boutique n'est pas encore configurée.")
@@ -71,11 +71,11 @@ export function backupService(
   }
 
   type Row = typeof backups.$inferInsert
-  const record = (row: Omit<Row, 'at'>, actor: Actor | null = null): void =>
+  const record = (row: Omit<Row, 'at'>, actor: Actor | null = null, purpose: Record<string, string> = {}): void =>
     db.write((tx) => {
       tx.insert(backups).values({ at: now().getTime(), ...row }).run()
       if (actor && row.kind === 'manual' && !row.error) {
-        recordAudit(tx, { at: now(), actor, action: 'backup.created', after: { fichier: row.fileName, dossier: row.folder } })
+        recordAudit(tx, { at: now(), actor, action: 'backup.created', after: { fichier: row.fileName, dossier: row.folder, ...purpose } })
       }
     })
 
@@ -116,6 +116,20 @@ export function backupService(
     } catch (error) {
       await fs.promises.rm(partial, { force: true }).catch(() => undefined)
       throw error
+    }
+  }
+
+  /** A backup asked for by a person: written down whether it works or not. */
+  const saveNow = async (actor: Actor, target: string, purpose?: Record<string, string>): Promise<ExportedFile> => {
+    const place = { kind: 'manual' as const, folder: path.dirname(target), fileName: path.basename(target), byName: actor.fullName }
+    try {
+      const sizeBytes = await deliver(await pack('manual'), target)
+      record({ ...place, sizeBytes }, actor, purpose)
+      return { name: place.fileName }
+    } catch (error) {
+      const problem = fileProblem(error)
+      record({ ...place, error: problem?.message ?? "Une erreur inattendue s'est produite." })
+      throw problem ?? error
     }
   }
 
@@ -162,7 +176,7 @@ export function backupService(
   return {
     async state(actor: Actor): Promise<BackupState> {
       requirePermission(actor, 'backups.manage')
-      const { autoBackup, folder } = settings()
+      const { autoBackup, folder, whatsappPhone } = settings()
       const rows = db.orm.select().from(backups).where(isNull(backups.removedAt)).orderBy(desc(backups.at), desc(backups.id)).limit(LISTED).all()
       const folders = [...new Set([paths.backups, ...(folder ? [folder] : []), ...rows.map((r) => r.folder)])]
       const present = new Map(await Promise.all(folders.map(async (f) => [f, await namesIn(f)] as const)))
@@ -170,7 +184,7 @@ export function backupService(
         ...row, isAvailable: !row.error && !!present.get(row.folder)?.has(row.fileName)
       }))
       return {
-        autoBackup, folder, localFolder: paths.backups, entries,
+        autoBackup, folder, whatsappPhone, localFolder: paths.backups, entries,
         isFolderAvailable: !!folder && !!present.get(folder), isFolderOutside: !!folder && isOutside(folder, paths.root),
         lastSuccessAt: entries.find((e) => e.isAvailable)?.at ?? null,
         // An unplugged disk still holds its copy: that is where it should be.
@@ -186,18 +200,32 @@ export function backupService(
       const name = freeName('manual', names ?? new Set())
       const target = await desktop.pickSave(names && folder ? path.join(folder, name) : name, BACKUP_EXTENSION)
       if (!target) return null
-      return exclusive(async () => {
-        const place = { kind: 'manual' as const, folder: path.dirname(target), fileName: path.basename(target), byName: actor.fullName }
-        try {
-          const sizeBytes = await deliver(await pack('manual'), target)
-          record({ ...place, sizeBytes }, actor)
-          return { name: place.fileName }
-        } catch (error) {
-          const problem = fileProblem(error)
-          record({ ...place, error: problem?.message ?? "Une erreur inattendue s'est produite." })
-          throw problem ?? error
-        }
-      })
+      return exclusive(() => saveNow(actor, target))
+    },
+
+    /**
+     * Prepares a copy and opens the owner's conversation beside it. No web page can
+     * be handed a file: the person drops it in, and only they know it was sent. It
+     * therefore counts as a copy on this computer, not as one kept elsewhere.
+     */
+    async whatsapp(actor: Actor, { phone }: ParsedInputOf<'backups.whatsapp'>): Promise<ExportedFile> {
+      requirePermission(actor, 'backups.manage')
+      const before = settings().whatsappPhone
+      if (before !== phone) {
+        db.write((tx) => {
+          tx.update(businessSettings).set({ whatsappPhone: phone, updatedAt: now().getTime() }).run()
+          recordAudit(tx, { at: now(), actor, action: 'backup.configured', before: { whatsapp: before }, after: { whatsapp: phone } })
+        })
+      }
+      const file = await exclusive(async () => saveNow(actor, path.join(paths.backups, freeName('manual', await listLocal())), { whatsapp: phone }))
+      try {
+        await desktop.openWhatsApp(phone)
+      } catch {
+        throw new AppError('CONFLICT', `Votre copie « ${file.name} » est prête, mais WhatsApp Web ne s'est pas ouvert. Ouvrez web.whatsapp.com dans votre navigateur.`)
+      }
+      // Last, so that the file is in front of the browser.
+      desktop.showFile(path.join(paths.backups, file.name))
+      return file
     },
 
     /** Copy kept on this computer before a restoration. Fails rather than doing without. */

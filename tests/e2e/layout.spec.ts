@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { expect, go, login, menu, shot, stockShop, test } from './launch'
 
 const SCREENS = [
-  'Accueil', 'Nouvelle vente', 'Ventes passées', 'Caisse', 'Parfums et stock', 'Fournitures', 'Clients', 'Fidélité', 'Finances', 'Rapports', 'Boutique',
+  'Accueil', 'Nouvelle vente', 'Ventes passées', 'Caisse', 'Boutique', 'Parfums et stock', 'Fournitures', 'Clients', 'Fidélité', 'Finances', 'Rapports', 'Général',
   'Utilisateurs', 'Rôles et droits', 'Sauvegardes', "Journal d'activité", 'Application'
 ]
 
@@ -57,6 +57,6 @@ test('the whole menu and the save button are on the screen of an ordinary laptop
 
   await resize(1366, 690)
   // The settings can be saved from anywhere on their long page.
-  await go(page, 'Boutique')
+  await go(page, 'Général')
   await expect(page.getByRole('button', { name: 'Enregistrer les paramètres' })).toBeInViewport({ ratio: 1 })
 })

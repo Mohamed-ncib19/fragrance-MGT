@@ -162,10 +162,11 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
 
   await test.step('customer file, movements and log', async () => {
     await go(page, 'Clients')
-    await expect(page.getByRole('row', { name: /Sarah Démo/ })).toContainText(nbsp('105,000_DT'))
-    await shot(page, '35-customers')
-    await page.getByRole('link', { name: 'Sarah Démo' }).click()
-    await expect(page.getByText('Parfums reçus en cadeau')).toBeVisible()
+    await expect(page.getByRole('link', { name: /Sarah Démo/ })).toContainText(nbsp('105,000_DT'))
+    // The only one there is already open.
+    const card = page.getByRole('region', { name: 'Fiche du client' })
+    await expect(card.getByRole('heading', { name: 'Sarah Démo' })).toBeVisible()
+    await expect(card.getByText('Parfums reçus en cadeau')).toBeVisible()
     await shot(page, '36-customer')
     await go(page, 'Parfums et stock')
     await page.getByRole('link', { name: 'Historique' }).click()
@@ -356,11 +357,13 @@ test('a customer who buys the same perfumes again sees what counts', async ({ bo
     await pay()
   })
 
-  const row = page.getByRole('row', { name: /Sarah Démo/ })
-  await test.step('the list says bottles, sales and progress', async () => {
+  const card = page.getByRole('region', { name: 'Fiche du client' })
+  await test.step('the card says bottles, sales and progress', async () => {
     await go(page, 'Clients')
-    await expect(row).toContainText('4en 2 ventes')
-    await expect(row).toContainText('2 parfums différents sur 4')
+    await expect(card).toContainText('Flacons achetés4Ventes2')
+    await expect(card).toContainText('2 / 5')
+    await expect(card).toContainText('Encore 2 parfums différents')
+    await expect(card).toContainText("Un même parfum ne compte qu'une fois")
     await shot(page, '77-customers')
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
     await shot(page, '78-customers-small')
@@ -376,7 +379,9 @@ test('a customer who buys the same perfumes again sees what counts', async ({ bo
     await expect(warning).toHaveCount(0)
     await expect(page.getByText('1 parfum offert')).toBeVisible()
     await go(page, 'Clients')
-    await expect(row).toContainText('1 parfum offert')
+    await expect(card).toContainText('4 / 5')
+    await expect(card).toContainText('1 parfum offertau prochain achat')
+    await expect(page.getByRole('link', { name: /Sarah Démo/ })).toContainText('1 offert')
   })
   expect(errors).toEqual([])
 })
@@ -584,7 +589,7 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
   expect(created.ok).toBe(true)
 
   await test.step('discount limit in the settings', async () => {
-    await go(page, 'Boutique')
+    await go(page, 'Général')
     await page.getByLabel('Remise maximum, en %').fill('10')
     await page.getByLabel('Délai de remboursement, en jours').fill('7')
     await shot(page, '50-settings-rules')
@@ -669,8 +674,7 @@ test('finding again takes few gestures', async ({ boutique }) => {
     await page.getByRole('button', { name: 'Nouveau client' }).first().click()
     await page.getByLabel('Nom complet').fill('Sarah Démo')
     await page.getByRole('button', { name: 'Ajouter le client' }).click()
-    // Anywhere on the line opens it, not only the name.
-    await page.getByRole('row', { name: /Sarah Démo/ }).click()
+    // Just added, and already open.
     await expect(page.getByRole('heading', { name: 'Sarah Démo' })).toBeVisible()
     await page.getByRole('button', { name: 'Vendre à ce client' }).click()
     await expect(cart).toContainText('Sarah Démo')

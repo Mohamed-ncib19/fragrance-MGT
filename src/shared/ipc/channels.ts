@@ -28,7 +28,11 @@ export const CHANNELS = [
   'dashboard.get',
   'reports.get', 'reports.export', 'reports.openLast',
   'backups.state', 'backups.create', 'backups.configure', 'backups.pickFolder', 'backups.forgetFolder', 'backups.openFolder',
-  'backups.pick', 'backups.preview', 'backups.restore',
+  'backups.whatsapp', 'backups.pick', 'backups.drop', 'backups.preview', 'backups.restore',
   'updates.state', 'updates.check', 'updates.install',
   'audit.list'
 ] as const satisfies readonly Channel[]
+
+/** The page hands over a file; the preload script alone turns it into a path. */
+export const FILE_CHANNELS = ['backups.drop'] as const satisfies readonly Channel[]
+export type FileChannel = (typeof FILE_CHANNELS)[number]

@@ -75,7 +75,7 @@ Effective permissions = role permissions + `allow` − `deny`. The owner has all
 ### Phase 3 — Customers, sales, loyalty
 
 - **customers** — `phone_key` holds the digits only and is unique, so a number is
-  recognised however it is written.
+  recognised however it is written. `is_vip` is set by hand.
 - **receipt_counters** — last number per year, incremented inside the sale.
 - **sales**, **sale_items** — amounts, copies of the name and price, and the empty
   bottle taken. The status is computed from the refunds.
@@ -121,6 +121,8 @@ takes about 30 ms and a yearly report 240 ms on the development computer.
   history survives a restoration. `removed_at` marks the old automatic backups the
   application deleted.
 - **business_settings.backup_folder** — second place for the automatic backups.
+- **business_settings.whatsapp_phone** — digits, country first, where the owner sends a
+  copy. Empty until used.
 
 A backup is taken with `VACUUM INTO`: a complete, compact copy, even while the shop
 is selling. Five years at 40 sales a day give a 7.6 MB file, written and checked in

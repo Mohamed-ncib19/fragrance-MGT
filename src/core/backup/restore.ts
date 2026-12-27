@@ -29,6 +29,8 @@ export interface Staged {
 
 /** Copies made before a change of version are bare databases, without pictures. */
 function formatOf(source: string): 'archive' | 'database' {
+  // A folder can be dropped on the window as well as a file.
+  if (!fs.statSync(source).isFile()) throw notABackup()
   const header = Buffer.alloc(16)
   const file = fs.openSync(source, 'r')
   try {
@@ -117,7 +119,7 @@ export function prepare(
     db.write((tx) => {
       const current = live?.select().from(businessSettings).get()
       if (live && current) {
-        tx.update(businessSettings).set({ autoBackup: current.autoBackup, backupFolder: current.backupFolder }).run()
+        tx.update(businessSettings).set({ autoBackup: current.autoBackup, backupFolder: current.backupFolder, whatsappPhone: current.whatsappPhone }).run()
         const key = (row: { at: number; folder: string; fileName: string }): string => `${row.at}|${row.folder}|${row.fileName}`
         const known = new Set(tx.select().from(backups).all().map(key))
         for (const { id: _id, ...row } of live.select().from(backups).orderBy(backups.id).all()) {

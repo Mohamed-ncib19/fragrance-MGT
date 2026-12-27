@@ -10,6 +10,7 @@ import { api, call, showFieldErrors } from '@/lib/api'
 import { refreshShop } from '@/lib/shop'
 import { EditSheet } from '@/components/edit-sheet'
 import { Field } from '@/components/form'
+import { ToggleField } from '@/components/toggle-field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 
@@ -27,7 +28,8 @@ export function CustomerSheet({ customer, name = '', onSaved, onClose }: {
     resolver: zodResolver(customerSchema),
     defaultValues: {
       ...(customer && { id: customer.id }), fullName: customer?.fullName ?? (looksLikePhone ? '' : name),
-      phone: customer?.phone ?? (looksLikePhone ? name : ''), email: customer?.email ?? '', notes: customer?.notes ?? ''
+      phone: customer?.phone ?? (looksLikePhone ? name : ''), email: customer?.email ?? '', notes: customer?.notes ?? '',
+      isVip: customer?.isVip ?? false
     }
   })
   const [error, setError] = useState<string | null>(null)
@@ -64,6 +66,7 @@ export function CustomerSheet({ customer, name = '', onSaved, onClose }: {
       <Field label="Notes" optional hint="Goûts, allergies, préférences." error={errors.notes?.message}>
         {(props) => <Textarea {...props} rows={4} {...form.register('notes')} />}
       </Field>
+      <ToggleField control={form.control} name="isVip" label="Client VIP" hint="Affiche « VIP » à côté de son nom. Ne change ni ses prix ni sa fidélité." />
     </EditSheet>
   )
 }

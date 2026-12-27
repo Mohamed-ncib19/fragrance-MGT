@@ -170,6 +170,31 @@ describe('database protections', () => {
     db.close()
   })
 
+  it('upgrades 0.4.0: nobody is VIP and no number is known until someone says so', () => {
+    const paths = tempPaths()
+    fs.mkdirSync(paths.dataDir, { recursive: true })
+    const old = path.join(paths.root, 'migrations-0.4.0')
+    fs.cpSync(MIGRATIONS, old, { recursive: true })
+    const journalFile = path.join(old, 'meta', '_journal.json')
+    const journal = JSON.parse(fs.readFileSync(journalFile, 'utf8'))
+    journal.entries = journal.entries.slice(0, 11)
+    fs.writeFileSync(journalFile, JSON.stringify(journal))
+
+    const db = connect(paths.database)
+    migrate(db.sqlite, { migrationsDir: old, backupsDir: paths.backups, now: new Date() })
+    db.sqlite.exec(`
+      insert into customers (id, full_name, phone, phone_key, email, notes, is_active, created_at, updated_at) values (1, 'Sarah Démo', '98 123 456', '98123456', '', 'Oud', 1, 5, 6);
+      insert into business_settings (id, name, phone, address, email, tax_id, currency, language, date_format, receipt_width, receipt_header, receipt_footer, auto_backup, backup_folder, low_stock_default, updated_at)
+        values (1, 'Misk (démo)', '', '', '', '', 'TND', 'fr', 'dd/MM/yyyy', '80mm', '', '', 'daily', 'E:/copies', 5, 7);`)
+    const read = (table: string) => db.sqlite.prepare(`select * from ${table}`).get() as Record<string, unknown>
+    const [customer, settings] = [read('customers'), read('business_settings')]
+    migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
+    expect(read('customers')).toEqual({ ...customer, is_vip: 0 })
+    expect(read('business_settings')).toEqual({ ...settings, whatsapp_phone: '' })
+    expect(fs.readdirSync(paths.backups)).toHaveLength(1)
+    db.close()
+  })
+
   it('keeps the sales of the version without finances, and counts them', async () => {
     const paths = tempPaths()
     fs.mkdirSync(paths.dataDir, { recursive: true })

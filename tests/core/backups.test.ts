@@ -107,6 +107,76 @@ describe('manual backup', () => {
   })
 })
 
+describe('a copy for WhatsApp', () => {
+  it('is kept here, shown beside the conversation, and never taken for one kept elsewhere', async () => {
+    const test = await savedShop()
+    const { name } = await test.run('backups.whatsapp', { phone: '98 123 456' })
+    const file = path.join(test.paths.backups, name)
+    expect(name).toMatch(/^Misk .*\.miskbackup$/)
+    expect(test.desktop.whatsapp).toEqual(['21698123456'])
+    expect(test.desktop.shown).toEqual([file])
+    expect(await test.choose(file)).toMatchObject({ sales: 1, missingSales: 0, hasImages: true })
+
+    const state = await test.run('backups.state', undefined)
+    expect(state).toMatchObject({ whatsappPhone: '21698123456', lastOutsideAt: null, entries: [{ kind: 'manual', fileName: name, byName: 'Amira Démo' }] })
+    const audit = async () => (await test.run('audit.list', { domain: 'backup' })).entries.map((e) => [e.action, e.after])
+    const made = ['backup.created', { fichier: name, dossier: test.paths.backups, whatsapp: '21698123456' }]
+    expect(await audit()).toEqual([made, ['backup.configured', { whatsapp: '21698123456' }]])
+
+    // The same number again: a second file, and nothing new to write down about the setting.
+    const second = await test.run('backups.whatsapp', { phone: '+216 98 123 456' })
+    expect(second.name).not.toBe(name)
+    expect((await audit()).map(([action]) => action)).toEqual(['backup.created', 'backup.created', 'backup.configured'])
+  })
+
+  it('refuses a doubtful number before writing anything', async () => {
+    const test = await savedShop()
+    expect((await test.refused('backups.whatsapp', { phone: '98 123' })).fields).toEqual({ phone: expect.stringMatching(/Numéro invalide/) })
+    expect(test.desktop.whatsapp).toEqual([])
+    expect((await test.run('backups.state', undefined)).entries).toEqual([])
+  })
+
+  it('stays usable when the browser does not open', async () => {
+    const test = await savedShop()
+    test.desktop.browser = false
+    expect((await test.refused('backups.whatsapp', { phone: '98 123 456' })).message).toMatch(/est prête/)
+    expect((await test.run('backups.state', undefined)).entries).toMatchObject([{ isAvailable: true, error: null }])
+  })
+
+  it('leaves the number out of the general settings, and keeps it through a restoration', async () => {
+    const test = await savedShop()
+    const file = await test.save()
+    await test.run('backups.whatsapp', { phone: '98 123 456' })
+    expect(await test.run('settings.get', undefined)).not.toHaveProperty('whatsappPhone')
+    await test.restore(file)
+    expect(await test.run('backups.state', undefined)).toMatchObject({ whatsappPhone: '21698123456' })
+  })
+})
+
+describe('a file dropped on the window', () => {
+  it('goes through the same checks as a chosen one', async () => {
+    const test = await savedShop()
+    const file = await test.save()
+    await test.sell()
+    const preview = (await test.run('backups.drop', { path: file }))!
+    expect(preview).toMatchObject({ fileName: 'copie.miskbackup', sales: 1, missingSales: 1 })
+    expect(await test.refused('backups.restore', { token: preview.token, password: 'faux' })).toMatchObject({ code: 'VALIDATION' })
+    await test.run('backups.restore', { token: preview.token, password: OWNER.password })
+    await test.signIn()
+    expect(await test.count()).toBe(1)
+  })
+
+  it('is refused when it is a folder, something else, or not on this computer', async () => {
+    const test = await savedShop()
+    const text = path.join(test.outside, 'liste.txt')
+    fs.writeFileSync(text, 'Bonjour')
+    for (const file of [test.outside, text]) expect((await test.refused('backups.drop', { path: file })).message).toMatch(/n'est pas une sauvegarde/)
+    for (const file of ['', 'copie.miskbackup']) expect((await test.refused('backups.drop', { path: file })).message).toMatch(/pas encore sur cet ordinateur/)
+    expect((await test.refused('backups.drop', { path: path.join(test.outside, 'absent.miskbackup') })).message).toMatch(/pas accessible/)
+    expect(await test.count()).toBe(1)
+  })
+})
+
 describe('restoration', () => {
   it('announces what will be lost, then brings back exactly the saved data', async () => {
     const test = await savedShop()

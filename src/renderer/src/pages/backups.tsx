@@ -1,8 +1,15 @@
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArchiveRestore, FolderOpen, HardDriveDownload, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { cn } from 'cn'
+import { ArchiveRestore, CircleCheck, FileDown, FolderOpen, HardDriveDownload, MessageCircle, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import type { z } from 'zod'
+import { readablePhone } from '@shared/phone'
+import { whatsappSchema } from '@shared/schemas'
 import type { BackupEntry, BackupState } from '@shared/types'
-import { api, call, errorMessage } from '@/lib/api'
+import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
 import { fileSize, plural, useFormat } from '@/lib/format'
 import { BACKUP_KIND_LABELS, BACKUP_OPTIONS } from '@/lib/labels'
 import { backupsQuery, queryClient, settingsQuery } from '@/lib/session'
@@ -10,6 +17,7 @@ import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge, S
 import { Field, FormError } from '@/components/form'
 import { RestoreDialog } from '@/components/restore-dialog'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
@@ -29,7 +37,8 @@ export function BackupsPage() {
     onSettled: refresh
   })
   const choose = useMutation({
-    mutationFn: (id: number | null) => call(id === null ? api.backups.pick() : api.backups.preview({ id })),
+    mutationFn: (source: number | File | null) =>
+      call(source === null ? api.backups.pick() : typeof source === 'number' ? api.backups.preview({ id: source }) : api.backups.drop(source)),
     onError: refresh
   })
   const preview = choose.data
@@ -57,7 +66,9 @@ export function BackupsPage() {
         <>
           <Safety state={state.data} now={state.dataUpdatedAt} />
           <Automatic state={state.data} />
-          <History entries={state.data.entries} localFolder={state.data.localFolder} busyId={choose.isPending ? choose.variables : null} onRestore={(id) => choose.mutate(id)} />
+          <WhatsApp saved={state.data.whatsappPhone} />
+          <DropZone pending={choose.isPending && choose.variables instanceof File} onFile={(file) => choose.mutate(file)} />
+          <History entries={state.data.entries} localFolder={state.data.localFolder} busyId={choose.isPending && typeof choose.variables === 'number' ? choose.variables : null} onRestore={(id) => choose.mutate(id)} />
         </>
       )}
       {preview && (
@@ -165,6 +176,87 @@ function Place({ label, path, empty, status, note, children }: {
       </div>
       <div className="flex gap-2">{children}</div>
     </div>
+  )
+}
+
+/** No web page can be handed a file: the application brings both side by side, the person drops it in. */
+function WhatsApp({ saved }: { saved: string }) {
+  type PhoneForm = z.input<typeof whatsappSchema>
+  const form = useForm<PhoneForm, unknown, z.output<typeof whatsappSchema>>({
+    resolver: zodResolver(whatsappSchema), defaultValues: { phone: saved && readablePhone(saved) }
+  })
+  const [error, setError] = useState<string | null>(null)
+  const send = useMutation({
+    mutationFn: async ({ phone }: z.output<typeof whatsappSchema>) => ({ phone, file: await call(api.backups.whatsapp({ phone: `+${phone}` })) }),
+    onSuccess: ({ phone }) => form.reset({ phone: readablePhone(phone) }),
+    onError: (failure) => setError(showFieldErrors(failure, form.setError, ['phone'])),
+    onSettled: refresh
+  })
+  return (
+    <Panel guide="backup-whatsapp" className="grid gap-5 p-6">
+      <div>
+        <h2 className="text-lg font-semibold">Copie par WhatsApp</h2>
+        <p className="mt-1 max-w-[70ch] text-sm text-muted-foreground">
+          Gardez une copie dans votre propre conversation WhatsApp. Elle contient vos clients et vos comptes, sans mot de passe : ne l'envoyez à personne d'autre.
+        </p>
+      </div>
+      <form
+        noValidate className="flex flex-wrap items-start gap-x-3 gap-y-4"
+        onSubmit={form.handleSubmit((values) => {
+          setError(null)
+          send.mutate(values)
+        })}
+      >
+        <Field label="Votre numéro WhatsApp" className="w-64" error={form.formState.errors.phone?.message}>
+          {(props) => <Input {...props} type="tel" autoComplete="off" placeholder="98 123 456" {...form.register('phone')} />}
+        </Field>
+        <SubmitButton className="mt-5" pending={send.isPending}>
+          {!send.isPending && <MessageCircle />}Préparer la copie et ouvrir WhatsApp
+        </SubmitButton>
+      </form>
+      <FormError message={error} />
+      {send.data && !send.isPending && (
+        <div role="status" className="grid gap-3 rounded-lg border border-gold/35 bg-accent px-4 py-3.5 text-sm">
+          <p className="flex items-start gap-2 font-medium"><CircleCheck className="mt-0.5 size-4 shrink-0 text-success" /><span className="break-all">Copie prête : {send.data.file.name}</span></p>
+          <ol className="grid list-decimal gap-1 pl-5">
+            <li>WhatsApp Web s'ouvre dans votre navigateur, sur la conversation du {readablePhone(send.data.phone)}. Connectez-vous si on vous le demande.</li>
+            <li>Glissez le fichier, déjà sélectionné dans son dossier, jusque dans la conversation.</li>
+            <li>Appuyez sur Envoyer. L'application ne peut pas voir s'il est parti : vérifiez-le dans la conversation.</li>
+          </ol>
+          <Button variant="outline" size="sm" className="justify-self-start" onClick={() => void api.backups.openFolder()}><FolderOpen />Ouvrir le dossier</Button>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function DropZone({ pending, onFile }: { pending: boolean; onFile: (file: File) => void }) {
+  const [isOver, setIsOver] = useState(false)
+  return (
+    <section
+      data-guide="backup-drop" aria-label="Déposer une sauvegarde" aria-busy={pending}
+      className={cn('flex items-center gap-4 rounded-xl border-2 border-dashed border-input px-6 py-7', isOver && 'border-gold bg-accent')}
+      onDragOver={(event) => {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'copy'
+        setIsOver(true)
+      }}
+      onDragLeave={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && setIsOver(false)}
+      onDrop={(event) => {
+        event.preventDefault()
+        setIsOver(false)
+        const [file] = event.dataTransfer.files
+        if (file && !pending) onFile(file)
+      }}
+    >
+      <FileDown className={cn('size-8 shrink-0 text-muted-foreground', isOver && 'text-gold-deep')} />
+      <div>
+        <h2 className="font-semibold">{pending ? 'Vérification du fichier' : isOver ? 'Lâchez le fichier ici' : 'Déposez ici une sauvegarde pour la restaurer'}</h2>
+        <p className="mt-0.5 max-w-[70ch] text-sm text-muted-foreground">
+          Celle d'une clé USB, ou celle que vous avez téléchargée depuis WhatsApp. Vous verrez ce qu'elle contient avant de confirmer.
+        </p>
+      </div>
+    </section>
   )
 }
 

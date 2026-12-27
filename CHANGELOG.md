@@ -2,6 +2,22 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.5.0] — 2026-12-27
+
+### Added
+- *Boutique*: every perfume as a card, its stock on a coloured band, and how many bottles
+  of each volume it still allows. The stock can be changed from there.
+- *Copie par WhatsApp* among the backups: prepares a copy, opens WhatsApp Web on the
+  owner's number and selects the file, ready to be dragged into the conversation.
+- A backup can be dropped on the *Sauvegardes* screen to be restored, after the same
+  checks and the same password as before.
+- Customers can be marked VIP by hand. It changes no price.
+
+### Changed
+- Customers: the list on the left, the chosen person's card on the right, with their
+  loyalty counted up to the free bottle ("4 / 5").
+- The first tab of the settings is now called *Général*, *Boutique* being the new screen.
+
 ## [0.4.0] — 2026-12-26
 
 ### Added

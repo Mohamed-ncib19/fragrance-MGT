@@ -7,7 +7,7 @@ import { api, call } from '@/lib/api'
 import { useCart } from '@/lib/cart'
 import { plural } from '@/lib/format'
 import { hasGuide, screenGuide, tour, type GuideStep } from '@/lib/guide'
-import { allowed, NAVIGATION, SETTINGS } from '@/lib/navigation'
+import { allowed, NAVIGATION, screenOf, SETTINGS } from '@/lib/navigation'
 import { appStateQuery, queryClient, sessionQuery, startSession, updateQuery, useUser } from '@/lib/session'
 import { Flame, MenuLogo } from '@/components/brand/logo'
 import { Guide } from '@/components/guide'
@@ -94,7 +94,7 @@ export function AppShell() {
             </NavLink>
           )}
           <div className="-mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 [scrollbar-color:var(--sidebar-border)_transparent] [scrollbar-width:thin]">
-            <div className="grid gap-2.5 max-lg:gap-1.5">
+            <div className="grid gap-2.5 max-lg:gap-1.5 short:gap-1.5">
               {NAVIGATION.map(({ label, items }) => ({ label, items: allowed(items, user.can) })).filter(({ items }) => items.length > 0).map((group) => (
                 <div key={group.label} role="group" aria-label={group.label} className="grid gap-px max-lg:border-t max-lg:border-sidebar-border max-lg:pt-1.5 max-lg:first:border-0 max-lg:first:pt-0">
                   <p aria-hidden="true" className="px-3 pb-0.5 text-xs text-sidebar-foreground/65 max-lg:hidden">{group.label}</p>
@@ -161,14 +161,14 @@ export function AppShell() {
       {/* "relative" keeps the hidden inputs of lists and switches in here: without it
           they are placed from the window, which then scrolls the menu away. */}
       <main className="relative min-w-0 flex-1 overflow-y-auto">
-        <ScreenBoundary key={pathname}><Outlet /></ScreenBoundary>
+        <ScreenBoundary key={screenOf(pathname)}><Outlet /></ScreenBoundary>
       </main>
       {guide && <Guide steps={guide} onClose={closeGuide} />}
     </div>
   )
 }
 
-/** Margins and width shared by every screen but the point of sale. */
+/** Margins and width shared by the screens that do not fill the window. */
 export const PageFrame = () => (
   <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-5 px-8 py-7 max-lg:px-5 short:py-6">
     <Outlet />

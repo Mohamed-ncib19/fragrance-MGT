@@ -223,6 +223,17 @@ describe('customers', () => {
     await run('customers.save', { fullName: 'Sans Téléphone Deux', phone: '', email: '', notes: '' })
   })
 
+  it('marks as VIP whoever the boutique decides, and writes it down', async () => {
+    const { run, customer } = await shop([])
+    const id = await customer('Sarah Démo', '98 123 456')
+    const vip = async () => (await run('customers.list', undefined)).map((c) => c.isVip)
+    expect(await vip()).toEqual([false])
+    await run('customers.save', { id, fullName: 'Sarah Démo', phone: '98 123 456', email: '', notes: '', isVip: true })
+    expect(await vip()).toEqual([true])
+    const { entries } = await run('audit.list', { domain: 'customer' })
+    expect(entries[0]).toMatchObject({ action: 'customer.updated', before: { vip: false }, after: { vip: true } })
+  })
+
   it('ranks from real purchases, refunds deducted', async () => {
     const { run, sell, customer, variant } = await shop()
     const [a, b] = [await customer('Aya Démo', '1'), await customer('Badr Démo', '2')]

@@ -130,3 +130,74 @@ test('a damaged database, then a new computer, start again from a backup', async
     fs.rmSync(file, { force: true })
   }
 })
+
+test('a copy leaves by WhatsApp and comes back by dropping it', async ({ boutique }) => {
+  const { app, page } = await boutique.open()
+  const errors = watchErrors(page)
+  await boutique.configure(page)
+  await login(page)
+  await stockShop(page, ['Musk Velvet'])
+  await sellOne(page)
+  // The person's own browser and Explorer stay closed during tests.
+  await app.evaluate(({ shell }) => {
+    const seen: string[] = []
+    ;(globalThis as unknown as { seen: string[] }).seen = seen
+    shell.openExternal = (url) => Promise.resolve(void seen.push(url))
+    shell.showItemInFolder = (file) => void seen.push(file)
+  })
+  const drop = page.getByRole('region', { name: 'Déposer une sauvegarde' })
+  const dialog = page.getByRole('dialog')
+  /** A real file of the disk, as Explorer hands it over, or one made up by the page. */
+  const dropFile = async (file: string | null): Promise<void> => {
+    await page.evaluate(() => {
+      const input = Object.assign(document.createElement('input'), { type: 'file', id: 'from-disk' })
+      document.body.append(input)
+    })
+    if (file) await page.locator('#from-disk').setInputFiles(file)
+    await drop.evaluate((zone) => {
+      const input = document.querySelector<HTMLInputElement>('#from-disk')!
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(input.files?.[0] ?? new File(['x'], 'C:\\Windows\\win.ini'))
+      input.remove()
+      zone.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }))
+    }, null)
+  }
+
+  await go(page, 'Sauvegardes')
+  await page.getByLabel('Votre numéro WhatsApp').fill('98 123')
+  await page.getByRole('button', { name: 'Préparer la copie et ouvrir WhatsApp' }).click()
+  await expect(page.getByText(/^Numéro invalide/)).toBeVisible()
+  await page.getByLabel('Votre numéro WhatsApp').fill('98 123 456')
+  await page.getByRole('button', { name: 'Préparer la copie et ouvrir WhatsApp' }).click()
+  await expect(page.getByText(/^Copie prête : Misk .*\.miskbackup$/)).toBeVisible()
+  await expect(page.getByLabel('Votre numéro WhatsApp')).toHaveValue('+216 98 123 456')
+  const [url, file] = await app.evaluate(() => (globalThis as unknown as { seen: string[] }).seen)
+  expect(url).toBe('https://web.whatsapp.com/send?phone=21698123456')
+  expect(fs.statSync(file!).size).toBeGreaterThan(1000)
+  // Sent or not, nobody here can know: the warning stays.
+  await expect(page.getByRole('heading', { name: 'Aucune copie en dehors de cet ordinateur' })).toBeVisible()
+  await drop.scrollIntoViewIfNeeded()
+  await shot(page, '104-whatsapp')
+
+  await dropFile(null)
+  await expect(page.getByText(/pas encore sur cet ordinateur/)).toBeVisible()
+  await dropFile(path.resolve('package.json'))
+  await expect(page.getByText(/n'est pas une sauvegarde/)).toBeVisible()
+
+  await sellOne(page)
+  // As the browser names it once downloaded from the conversation.
+  const downloaded = path.join(boutique.dataDir, 'Misk (1).miskbackup')
+  fs.copyFileSync(file!, downloaded)
+  await dropFile(downloaded)
+  await expect(dialog).toContainText("1 vente n'est pas dans cette sauvegarde et disparaîtra.")
+  await shot(page, '105-dropped')
+  await dialog.getByLabel('Votre mot de passe actuel').fill(OWNER.password)
+  await dialog.getByRole('button', { name: 'Restaurer' }).click()
+  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  await login(page)
+  await expect(menu(page)).toBeVisible()
+  expect(await saleCount(page)).toBe(1)
+  await go(page, 'Sauvegardes')
+  await expect(page.getByLabel('Votre numéro WhatsApp')).toHaveValue('+216 98 123 456')
+  expect(errors).toEqual([])
+})

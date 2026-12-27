@@ -63,6 +63,8 @@ export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
     },
     async openFile(path) {
       await shell.openPath(path)
-    }
+    },
+    showFile: (path) => shell.showItemInFolder(path),
+    openWhatsApp: (number) => shell.openExternal(`https://web.whatsapp.com/send?phone=${encodeURIComponent(number)}`)
   }
 }

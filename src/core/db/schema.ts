@@ -57,6 +57,8 @@ export const businessSettings = sqliteTable(
     autoBackup: text('auto_backup').$type<'off' | 'daily' | 'weekly'>().notNull(),
     /** Second place for the automatic backups: key, disk, network or synchronised folder. */
     backupFolder: text('backup_folder'),
+    /** Digits with the country first. Empty: no copy goes by WhatsApp. */
+    whatsappPhone: text('whatsapp_phone').notNull().default(''),
     lowStockDefault: integer('low_stock_default').notNull(),
     discountMaxPercent: integer('discount_max_percent').notNull().default(0),
     discountScope: text('discount_scope').$type<SalesRules['discountScope']>().notNull().default('both'),
@@ -372,6 +374,8 @@ export const customers = sqliteTable(
     phoneKey: text('phone_key'),
     email: text('email').notNull(),
     notes: text('notes').notNull(),
+    /** Decided by the boutique, never by a rule. Changes no price. */
+    isVip: bool('is_vip').notNull().default(false),
     isActive: bool('is_active').notNull(),
     createdAt: integer('created_at').notNull(),
     updatedAt: integer('updated_at').notNull()

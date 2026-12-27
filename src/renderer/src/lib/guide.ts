@@ -1,5 +1,5 @@
 import type { PermissionKey } from '@shared/permissions'
-import { allowed, SETTINGS } from './navigation'
+import { allowed, screenOf, SETTINGS } from './navigation'
 
 export interface GuideStep {
   title: string
@@ -88,6 +88,9 @@ const SCREENS: Record<string, GuideStep[]> = {
     { target: ['cash'], title: 'Le tiroir', text: 'Ouvrez la caisse avec les espèces comptées le matin. « Compter et fermer » apparaît en haut dès qu\'elle est ouverte.' },
     { target: ['cash-history'], title: 'Les comptages passés', text: 'Chaque journée, avec ce qui était attendu, ce qui a été compté et l\'écart.' }
   ],
+  '/boutique': [
+    { target: ['boutique'], title: 'Votre boutique en un coup d\'œil', text: 'La bande de couleur dit ce qui reste : verte, il y en a ; orange, il faut en refaire ; rouge, il n\'y en a plus. En dessous, les flacons que ce stock permet encore, si vous ne vendez que ce volume.' }
+  ],
   '/parfums': [
     { target: ['add-perfume'], title: 'Ajouter un parfum', text: 'Son nom, ses prix et la quantité que vous avez. Le reste est facultatif.' },
     { target: ['sizes'], title: 'Vos volumes', text: 'Les tailles de flacon que vous vendez : 30, 50, 80 ml ou d\'autres. Elles sont proposées pour tous les parfums.' },
@@ -99,7 +102,8 @@ const SCREENS: Record<string, GuideStep[]> = {
     { target: ['stock-row'], title: 'Agir sur un article', text: '« Changer le stock » pour en ajouter, en retirer ou corriger la quantité. La corbeille le supprime.' }
   ],
   '/clients': [
-    { target: ['customers'], title: 'Vos clients', text: 'Cliquez sur un client pour voir ses achats et ses parfums offerts. Un client peut aussi être créé pendant une vente.' }
+    { target: ['customers'], title: 'Vos clients', text: 'Tapez un nom ou un numéro, puis cliquez sur la personne. Un client peut aussi être créé pendant une vente.' },
+    { target: ['customer-card'], title: 'Sa fiche', text: 'Sa fidélité, compté jusqu\'au parfum offert, et ses achats. « Modifier » permet aussi de le marquer VIP.' }
   ],
   '/fidelite': [
     { target: ['loyalty-rules'], title: 'Vos règles', text: 'Combien de flacons acheter, lesquels comptent, et ce qui est offert. Vous pouvez en créer plusieurs.' },
@@ -114,11 +118,13 @@ const SCREENS: Record<string, GuideStep[]> = {
     { target: ['report-export'], title: 'Les emporter', text: 'En Excel pour calculer, en PDF pour imprimer ou envoyer.' }
   ],
   '/sauvegardes': [
-    { target: ['backup-place'], title: 'Une copie ailleurs', text: "Choisissez une clé USB ou un autre disque : si cet ordinateur tombe en panne, vos données restent." }
+    { target: ['backup-place'], title: 'Une copie ailleurs', text: "Choisissez une clé USB ou un autre disque : si cet ordinateur tombe en panne, vos données restent." },
+    { target: ['backup-whatsapp'], title: 'Sur votre téléphone', text: "L'application prépare la copie et ouvre WhatsApp Web sur votre conversation. Vous n'avez plus qu'à y glisser le fichier." },
+    { target: ['backup-drop'], title: 'Revenir à une copie', text: 'Déposez ici un fichier de sauvegarde. Vous verrez ce qu\'il contient avant de décider.' }
   ]
 }
 
 const isShown = (name: string): boolean => !!document.querySelector(`[data-guide="${name}"]`)?.getClientRects().length
 
-export const hasGuide = (pathname: string): boolean => pathname in SCREENS
-export const screenGuide = (pathname: string): GuideStep[] => SCREENS[pathname]?.filter((step) => step.target?.some(isShown)) ?? []
+export const hasGuide = (pathname: string): boolean => screenOf(pathname) in SCREENS
+export const screenGuide = (pathname: string): GuideStep[] => SCREENS[screenOf(pathname)]?.filter((step) => step.target?.some(isShown)) ?? []

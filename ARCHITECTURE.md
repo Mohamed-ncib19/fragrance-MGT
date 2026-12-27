@@ -118,6 +118,9 @@ login) or `authenticated` explicitly. A test fails if any operation omits it.
   from anywhere but `app.asar`, whose integrity is checked.
 - File paths are never accepted from the renderer: main opens the system dialog
   and passes on only what the user picked. A backup to restore is named by a token.
+  One exception, a backup dropped on the window: the page hands over the file object
+  the person gave it, and the preload script alone asks Electron for its path. A file
+  made up by a script has none and is refused.
 - A backup file is not trusted: only expected names are accepted inside it, and
   none of them becomes a path.
 - Updates come from one address, written in the package. Each download is checked by
@@ -179,6 +182,13 @@ Automatic backups run half a minute after the start, then whenever one is due, o
 computer and in the second folder. An unplugged disk is reported once a day and
 caught up when it comes back. The last 30 are kept in each folder. Backups made by
 hand or before a restoration are never deleted by the application.
+
+*Copie par WhatsApp* writes an ordinary manual backup on the computer, opens
+`web.whatsapp.com` on the owner's number in their own browser, and selects the file in
+its folder. The person drags it into the conversation: no web page can be handed a file
+by another program, and WhatsApp has no free way to receive one automatically. The
+application cannot see whether it was sent, so it never counts it as a copy kept
+elsewhere. The address holds the number and nothing else.
 
 Restoring (`src/core/backup/restore.ts`):
 
