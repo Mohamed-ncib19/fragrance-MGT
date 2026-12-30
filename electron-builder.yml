@@ -1,6 +1,9 @@
+# The application was called Misk Fragrance until 0.5.0. This identifier, and the
+# "name" of package.json, are how the installer recognises the copy it replaces:
+# never change them.
 appId: tn.miskfragrance.desktop
-productName: Misk Fragrance
-copyright: Misk Fragrance
+productName: FragDesk
+copyright: FragDesk
 
 # Chromium's own strings: French, with English as its required fallback.
 electronLanguages: [fr, en-US]
@@ -50,8 +53,8 @@ nsis:
   # Per user: no administrator password to install or update.
   oneClick: true
   perMachine: false
-  artifactName: Misk-Fragrance-Setup-${version}.${ext}
-  shortcutName: Misk Fragrance
+  artifactName: FragDesk-Setup-${version}.${ext}
+  shortcutName: FragDesk
   createDesktopShortcut: true
   createStartMenuShortcut: true
   # The installer speaks French whatever the language of Windows.

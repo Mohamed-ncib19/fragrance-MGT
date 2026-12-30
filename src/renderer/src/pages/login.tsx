@@ -9,7 +9,6 @@ import { api, call, errorMessage } from '@/lib/api'
 import { startSession } from '@/lib/session'
 import { SubmitButton } from '@/components/feedback'
 import { Field, FormError, PasswordInput } from '@/components/form'
-import { Logo } from '@/components/brand/logo'
 import { LoginLayout } from '@/components/layout/entry-layout'
 import { RecoveryCode } from '@/components/recovery-code'
 import { Button } from '@/components/ui/button'
@@ -19,15 +18,13 @@ export function LoginPage({ state }: { state: AppState }) {
   const [view, setView] = useState<'login' | 'forgotten'>('login')
   return (
     <LoginLayout>
-      {state.boutique?.logo
-        ? <img src={state.boutique.logo} alt={state.boutique.name} className="mx-auto max-h-32 max-w-full object-contain" />
-        : <Logo className="scale-110" />}
+      {state.boutique?.logo && <img src={state.boutique.logo} alt="" className="mx-auto max-h-32 max-w-full object-contain" />}
       {view === 'login' ? (
         <LoginForm boutique={state.boutique?.name ?? ''} onForgotten={() => setView('forgotten')} />
       ) : (
         <ForgottenForm onBack={() => setView('login')} />
       )}
-      <p className="text-center text-xs text-muted-foreground">Version {state.version}</p>
+      <p className="text-center text-xs text-muted-foreground">FragDesk, version {state.version}</p>
     </LoginLayout>
   )
 }
@@ -49,8 +46,8 @@ function LoginForm({ boutique, onForgotten }: { boutique: string; onForgotten: (
   return (
     <form noValidate className="grid gap-5" onSubmit={form.handleSubmit((values) => login.mutate(values))}>
       <div className="text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">Connexion</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{boutique}</p>
+        <h1 className="text-3xl leading-tight font-semibold tracking-tight text-balance">{boutique}</h1>
+        <p className="mt-1.5 text-muted-foreground">Connectez-vous à votre boutique</p>
       </div>
       <Field label="Nom d'utilisateur" error={errors.username?.message}>
         {(props) => <Input {...props} autoFocus autoComplete="off" {...form.register('username')} />}

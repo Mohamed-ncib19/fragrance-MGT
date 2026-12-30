@@ -125,7 +125,7 @@ test('from an empty shop to a sale, a free perfume and a refund', async ({ bouti
   await test.step('the receipt prints alone on the page', async () => {
     await go(page, 'Ventes passées')
     await shot(page, '31-sales')
-    await page.getByRole('link', { name: /-000001$/ }).click()
+    await page.getByRole('link', { name: /-000001/ }).click()
     // Printing left pending, so that the printed page can be looked at.
     await page.evaluate(() => {
       document.fonts.ready.then = () => new Promise(() => undefined) as never
@@ -509,7 +509,7 @@ test('everything added by mistake can be deleted', async ({ boutique }) => {
 
   await test.step('its sale remains, and a returned bottle is a loss', async () => {
     await go(page, 'Ventes passées')
-    await page.getByRole('link', { name: /-000001$/ }).click()
+    await page.getByRole('link', { name: /-000001/ }).click()
     await expect(page.getByRole('row', { name: /Musk Velvet/ })).toBeVisible()
     await page.getByRole('button', { name: 'Rembourser' }).click()
     await page.getByRole('button', { name: 'Tout retourner' }).click()
@@ -642,7 +642,7 @@ test('a seller works within the rules set by the administrator', async ({ boutiq
 
   await test.step('a refund is not offered to a seller, nor accepted', async () => {
     await go(page, 'Ventes passées')
-    await page.getByRole('link', { name: /-000001$/ }).click()
+    await page.getByRole('link', { name: /-000001/ }).click()
     await expect(page.getByRole('button', { name: 'Imprimer le reçu' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Rembourser' })).toHaveCount(0)
     const refused = await page.evaluate(() =>
@@ -670,7 +670,7 @@ test('finding again takes few gestures', async ({ boutique }) => {
 
   await test.step('the menu remembers the sale in progress', async () => {
     await go(page, 'Clients')
-    await expect(menu(page).getByTitle('Vente en cours, 2 flacons')).toBeVisible()
+    await expect(menu(page).getByRole('link', { name: 'Nouvelle vente' })).toHaveAccessibleDescription('Vente en cours, 2 flacons')
     await page.getByRole('button', { name: 'Nouveau client' }).first().click()
     await page.getByLabel('Nom complet').fill('Sarah Démo')
     await page.getByRole('button', { name: 'Ajouter le client' }).click()
@@ -689,8 +689,12 @@ test('finding again takes few gestures', async ({ boutique }) => {
 
   await test.step('find it again by its day', async () => {
     await go(page, 'Ventes passées')
-    const sale = page.getByRole('row', { name: /-000001/ })
-    await expect(sale).toContainText("Aujourd'hui, ")
+    const today = page.getByRole('region', { name: "Aujourd'hui" })
+    const sale = today.getByRole('listitem').filter({ hasText: '-000001' })
+    await expect(today).toContainText('1 vente')
+    await expect(sale).toContainText(nbsp('Amber Touch 30_ml × 2'))
+    await expect(sale).toContainText('Sarah Démo')
+    await expect(sale).toContainText(nbsp('110,000_DT'))
     await page.getByRole('button', { name: 'Hier' }).click()
     await expect(page.getByText('Aucune vente trouvée')).toBeVisible()
     await page.getByRole('button', { name: "Aujourd'hui" }).click()

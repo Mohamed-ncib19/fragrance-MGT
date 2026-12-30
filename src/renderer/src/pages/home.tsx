@@ -2,10 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Banknote, Boxes, Check, Contact, ReceiptText, SprayCan, type LucideIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Link } from 'react-router-dom'
-import type { PermissionKey } from '@shared/permissions'
 import { formatQuantity } from '@shared/quantity'
-import { stockScreen } from '@/lib/navigation'
-import { backupsQuery, settingsQuery, useUser } from '@/lib/session'
+import { allowed, stockScreen, type NavItem } from '@/lib/navigation'
+import { backupsQuery, seesCosts, settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, rulesQuery, stockQuery } from '@/lib/shop'
 import { EmptyState, PageHeader, Panel } from '@/components/feedback'
 import { usePeriod } from '@/components/period'
@@ -14,12 +13,12 @@ import { Button } from '@/components/ui/button'
 import { Dashboard } from './dashboard'
 import { rolesQuery } from './users'
 
-const SHORTCUTS: { to: string; label: string; text: string; icon: LucideIcon; permission: PermissionKey }[] = [
+const SHORTCUTS: (NavItem & { text: string; icon: LucideIcon })[] = [
   { to: '/ventes', label: 'Ventes passées', text: 'Retrouver une vente et son reçu', icon: ReceiptText, permission: 'sales.view' },
   { to: '/caisse', label: 'Caisse', text: 'Ouvrir le matin, compter le soir', icon: Banknote, permission: 'cash.manage' },
   { to: '/parfums', label: 'Parfums et stock', text: 'Prix et quantités qui restent', icon: SprayCan, permission: 'products.view' },
-  { to: '/stock', label: 'Fournitures', text: 'Ingrédients, flacons et emballages', icon: Boxes, permission: 'stock.view' },
-  { to: '/clients', label: 'Clients', text: 'Achats et parfums offerts', icon: Contact, permission: 'customers.view' }
+  { to: '/stock', label: 'Fournitures', text: 'Ingrédients, flacons et emballages', icon: Boxes, permission: 'stock.view', feature: 'supplies' },
+  { to: '/clients', label: 'Clients', text: 'Leur fiche et leurs achats', icon: Contact, permission: 'customers.view' }
 ]
 
 interface Task { title: string; text: string; to: string; action: string; done: boolean }
@@ -66,8 +65,8 @@ export function HomePage() {
   const roles = useQuery({ ...rolesQuery, enabled: user.can('users.manage') })
   const products = useQuery({ ...productsQuery, enabled: user.can('products.view') })
   const stock = useQuery({ ...stockQuery, enabled: user.can('stock.view') })
-  const declaresCosts = user.can('products.manage') && user.can('finance.view') && user.can('finance.manage')
-  const rules = useQuery({ ...rulesQuery, enabled: user.can('customers.view') })
+  const declaresCosts = user.can('products.manage') && seesCosts(user) && user.can('finance.manage')
+  const rules = useQuery({ ...rulesQuery, enabled: user.can('customers.view') && user.has('loyalty') })
   const backups = useQuery({ ...backupsQuery, enabled: user.can('backups.manage') })
   const people = roles.data?.reduce((total, role) => total + role.userCount, 0) ?? 0
   const alerts = seesDashboard ? [] : (stock.data?.filter((item) => item.isActive && item.status !== 'ok') ?? [])
@@ -110,7 +109,7 @@ export function HomePage() {
   const remaining = isKnown && !next ? later.filter((task) => !task.done) : []
   // Rows of zeros say nothing to someone who has not started.
   const isEmpty = user.can('products.manage') && user.can('products.view') && !sellsSomething
-  const shortcuts = SHORTCUTS.filter((s) => user.can(s.permission))
+  const shortcuts = allowed(SHORTCUTS, user)
 
   return (
     <>
@@ -156,7 +155,7 @@ export function HomePage() {
               </li>
             ))}
           </ul>
-          {alerts.length > 8 && <p className="border-t px-5 py-3 text-sm"><Link to={stockScreen(user.can)} className="underline underline-offset-4">Voir les {alerts.length} articles</Link></p>}
+          {alerts.length > 8 && <p className="border-t px-5 py-3 text-sm"><Link to={stockScreen(user)} className="underline underline-offset-4">Voir les {alerts.length} articles</Link></p>}
         </Panel>
       )}
       {!seesDashboard && shortcuts.length === 0 && essentials.length + later.length === 0 && !user.can('sales.create') && (

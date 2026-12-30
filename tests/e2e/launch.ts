@@ -77,7 +77,7 @@ export const watchErrors = (page: Page): string[] => {
   return errors
 }
 export const menu = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' })
-const TABS = ['Général', 'Utilisateurs', 'Rôles et droits', 'Sauvegardes', "Journal d'activité", 'Application']
+const TABS = ['Général', 'Fonctions', 'Utilisateurs', 'Rôles et droits', 'Sauvegardes', "Journal d'activité", 'Application']
 /** By the menu, then by the tab for what lives under "Réglages". */
 export async function go(page: Page, name: string): Promise<void> {
   if (!TABS.includes(name)) return menu(page).getByRole('link', { name, exact: true }).click()

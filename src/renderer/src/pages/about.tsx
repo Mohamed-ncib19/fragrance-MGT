@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, call } from '@/lib/api'
 import { useCart } from '@/lib/cart'
 import { useUser } from '@/lib/session'
+import { AppIcon } from '@/components/brand/logo'
 import { ErrorState, ListSkeleton, PageHeader, Panel } from '@/components/feedback'
 import { UpdatePanel } from '@/components/update-panel'
 import { Button } from '@/components/ui/button'
@@ -18,9 +19,12 @@ export function AboutPage() {
         {info.isError && <ErrorState error={info.error} onRetry={() => void info.refetch()} />}
         {info.data && (
           <div className="grid gap-6 p-6">
-            <div>
-              <p className="font-display text-2xl">{info.data.name}</p>
-              <p className="text-muted-foreground">Version {info.data.version}</p>
+            <div className="flex items-center gap-4">
+              <AppIcon className="size-14" />
+              <div>
+                <p className="text-2xl leading-tight font-semibold tracking-tight">{info.data.name}</p>
+                <p className="text-muted-foreground">Version {info.data.version}</p>
+              </div>
             </div>
             <dl className="grid gap-4 text-sm">
               <div>

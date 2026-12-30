@@ -10,7 +10,7 @@ import {
   bottleSizes, categories, customers, loyaltyRedemptions, loyaltyRuleProducts, loyaltyRules, loyaltyRuleVolumes, loyaltyStamps, products,
   saleItems, sales
 } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { readFeatures, requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import { readProducts } from './catalog'
 import type { ServiceContext } from './context'
@@ -47,7 +47,8 @@ export function readRules(q: Queryable, id?: number): LoyaltyRule[] {
     })
 }
 
-export const activeRules = (q: Queryable): LoyaltyRule[] => readRules(q).filter((rule) => rule.isActive)
+/** None while loyalty is turned off: nothing is given, and nothing counts. */
+export const activeRules = (q: Queryable): LoyaltyRule[] => (readFeatures(q).has('loyalty') ? readRules(q).filter((rule) => rule.isActive) : [])
 
 /** What a bought bottle must satisfy to count under a rule. */
 export interface Purchase {
@@ -221,6 +222,7 @@ export function loyaltyService({ db, now }: ServiceContext) {
   return {
     listRules(actor: Actor): ListedRule[] {
       requirePermission(actor, 'customers.view')
+      requireFeature(actor, 'loyalty')
       const forSale = readProducts(db.orm, false).filter((p) => p.isActive && p.loyaltyEligible)
       const categoryIds = new Map(db.orm.select().from(categories).all().map((c) => [c.name, c.id]))
       const rules = readRules(db.orm)
@@ -300,6 +302,7 @@ export function loyaltyService({ db, now }: ServiceContext) {
 
     listMembers(actor: Actor): LoyaltyMember[] {
       requirePermission(actor, 'customers.view')
+      requireFeature(actor, 'loyalty')
       const progress = progressByCustomer(db.orm, now().getTime())
       const best = (m: LoyaltyMember): number => Math.max(...m.progress.map((p) => p.available * 1000 + p.progress / p.required))
       return db.orm

@@ -170,7 +170,7 @@ describe('database protections', () => {
     db.close()
   })
 
-  it('upgrades 0.4.0: nothing moves, and no WhatsApp number is known until someone types it', () => {
+  it('upgrades 0.4.0: nothing moves, no WhatsApp number is known, everything stays on and a deleted number is free again', () => {
     const paths = tempPaths()
     fs.mkdirSync(paths.dataDir, { recursive: true })
     const old = path.join(paths.root, 'migrations-0.4.0')
@@ -189,8 +189,12 @@ describe('database protections', () => {
     const read = (table: string) => db.sqlite.prepare(`select * from ${table}`).get() as Record<string, unknown>
     const [customer, settings] = [read('customers'), read('business_settings')]
     migrate(db.sqlite, { migrationsDir: MIGRATIONS, backupsDir: paths.backups, now: new Date() })
-    expect(read('customers')).toEqual(customer)
-    expect(read('business_settings')).toEqual({ ...settings, whatsapp_phone: '' })
+    expect(read('customers')).toEqual({ ...customer, deleted_at: null })
+    expect(read('business_settings')).toEqual({ ...settings, whatsapp_phone: '', disabled_features: '[]', cash_since: null })
+    const again = db.sqlite.prepare("insert into customers (full_name, phone, phone_key, email, notes, is_active, created_at, updated_at) values ('Autre Démo', '98 123 456', '98123456', '', '', 1, 8, 8)")
+    expect(() => again.run()).toThrow(/UNIQUE/)
+    db.sqlite.exec('update customers set deleted_at = 7 where id = 1')
+    again.run()
     expect(fs.readdirSync(paths.backups)).toHaveLength(1)
     db.close()
   })

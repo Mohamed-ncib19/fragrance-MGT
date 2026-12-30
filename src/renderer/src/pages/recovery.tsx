@@ -24,7 +24,7 @@ const MESSAGES: Partial<Record<StartupStatus, { title: string; text: string }>> 
   },
   database_too_new: {
     title: "Mettez l'application à jour",
-    text: "Vos données sont intactes. Elles ont été enregistrées par une version plus récente de Misk Fragrance : installez la dernière version pour les ouvrir."
+    text: "Vos données sont intactes. Elles ont été enregistrées par une version plus récente de FragDesk : installez la dernière version pour les ouvrir."
   },
   migration_failed: {
     title: "La mise à jour des données n'a pas abouti",

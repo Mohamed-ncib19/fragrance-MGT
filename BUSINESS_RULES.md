@@ -132,6 +132,21 @@ Cash drawer
 
 ## 4. Safe defaults (reversible, changeable in settings)
 
+- **Deleting a customer** removes the card, the number, the notes and the loyalty from every
+  screen, for good, free bottles not yet taken included: the window says how many before
+  confirming. As with a perfume, the row stays in the database file, and in earlier
+  backups: this is not an erasure of personal data. Sales keep
+  the name written on their receipt, and every figure stays the same. The number can be
+  used again. Only those who hold `customers.delete` can do it.
+- **Features switched off** (`settings.manage`): they are hidden and refused, never erased.
+  *Fidélité* needs *Clients*. *Caisse* is switched off only once the drawer is closed, and
+  *Fournitures* only once no size takes an empty bottle off the stock.
+  - Bottles sold while *Fidélité* is off **do not count** afterwards.
+  - Sales made while *Caisse* is off are **not** added to the amount expected at the next
+    opening: nobody was counting.
+  - *Finances* off: costs already declared are kept, and sales made in the meantime are
+    counted once it is back.
+
 - **Owner account**: created at setup. It always holds every permission and
   cannot be deactivated or demoted, so the boutique cannot lock itself out.
 - **No escalation**: a user who manages accounts cannot give a permission they

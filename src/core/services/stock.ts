@@ -9,7 +9,7 @@ import type { Queryable, Tx } from '../db/connection'
 import {
   bottleSizes, preparations, products, purchases, saleRefunds, sales, stockItems, stockMovements, suppliers, users
 } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
 import { emptyStock, move, recordArrival, recordStartingStock, stockLevels, stockStatus } from './ledger'
@@ -49,11 +49,13 @@ export function stockService({ db, now }: ServiceContext) {
   return {
     listItems(actor: Actor): StockItem[] {
       requirePermission(actor, 'stock.view')
-      return readItems(db.orm)
+      const items = readItems(db.orm)
+      return actor.features.has('supplies') ? items : items.filter((item) => item.kind === 'perfume')
     },
 
     saveItem(actor: Actor, input: ParsedInputOf<'stock.saveItem'>): StockItem {
       requirePermission(actor, 'stock.create')
+      requireFeature(actor, 'supplies')
       const startsWith = input.initialStockMilli
       if (startsWith !== null && input.id !== undefined) {
         throw new AppError('INVALID_STATE', 'Le stock de cet article change par une entrée ou un comptage.')
@@ -101,6 +103,7 @@ export function stockService({ db, now }: ServiceContext) {
 
     setItemActive(actor: Actor, input: ParsedInputOf<'stock.setItemActive'>): StockItem {
       requirePermission(actor, 'stock.create')
+      requireFeature(actor, 'supplies')
       return db.write((tx) => {
         const item = readItem(tx, input.id)
         if (item.kind === 'perfume') throw new AppError('INVALID_STATE', 'Ce parfum se modifie dans « Parfums ».')
@@ -118,6 +121,7 @@ export function stockService({ db, now }: ServiceContext) {
 
     removeItem(actor: Actor, id: number): void {
       requirePermission(actor, 'stock.create')
+      requireFeature(actor, 'supplies')
       db.write((tx) => {
         const item = readItem(tx, id)
         if (item.kind === 'perfume') throw new AppError('INVALID_STATE', 'Ce parfum se supprime dans « Parfums et stock ».')
@@ -160,6 +164,7 @@ export function stockService({ db, now }: ServiceContext) {
     /** Blending: what was really used goes out, what was really obtained comes in. */
     prepare(actor: Actor, input: ParsedInputOf<'stock.prepare'>): void {
       requirePermission(actor, 'stock.create')
+      requireFeature(actor, 'supplies')
       db.write((tx) => {
         if (tx.select({ id: preparations.id }).from(preparations).where(eq(preparations.clientRef, input.clientRef)).get()) return
         const product = tx.select().from(products).where(and(eq(products.id, input.productId), isNull(products.deletedAt))).get()

@@ -50,7 +50,7 @@ on screen only, in the 80 mm format.
 ## Phase 5 — Import and portability
 
 ### Backup and restoration
-- [x] `.miskbackup` format: versioned, every file checked by SHA-256
+- [x] `.fragdesk` format (`.miskbackup` until 0.5.0): versioned, every file checked by SHA-256
 - [x] Backups by hand, every day or every week, with a second folder
 - [x] Restoration: preview, safety copy, return to the current data on failure
 - [x] Restoration on a new computer and from the recovery screen
@@ -80,6 +80,8 @@ restored one. A real power cut was not tried.
 - [x] 0.3.0: perfumes and stock on one screen, one window to change a quantity, deletion
 - [x] 0.4.0: loyalty rules by perfume and volume, menu that always fits, past sales by day
 - [x] 0.5.0: Boutique screen, customer card, copy by WhatsApp, backup dropped to be restored
+- [x] 0.6.0: FragDesk name and logo, menu that closes, past sales with pictures, finances,
+      deletion of a customer, features switched off
 - [x] First perfume, price and stock in one form; next step on the home page; actions visible on each line
 
 ## Phase 7 — Final QA
@@ -94,15 +96,14 @@ restored one. A real power cut was not tried.
 ## Visual direction
 
 Taken from the visual board supplied by the boutique: warm ivory ground, black
-sidebar and primary actions, gold flame logo, rounded cards, light borders, green,
+sidebar and primary actions, rounded cards, light borders, green,
 orange and red status badges.
 
-- **Gilda Display** for the wordmark only. **Hanken Grotesk** for titles and the
-  interface, with tabular figures for amounts.
+- **Hanken Grotesk** for titles and the interface, with tabular figures for amounts.
 - The owner chose (26 December 2026) to keep the sale screen as cards with a picture and
   the home page with its framed figures. A denser version of both was tried and refused.
 - Reference size: 1366×768, less the bars of Windows. The whole menu must fit
   (`tests/e2e/layout.spec.ts`).
-- The logo and the login picture are drawn in SVG: the board is too small to be
-  cut up. A high-resolution photo can replace the login picture.
-- The boutique's own logo, once chosen in the settings, replaces the Misk one.
+- The FragDesk logo is the picture supplied on 30 December 2026 (`docs/brand`), cut out of
+  its black background. It marks the menu, the sign-in screen and the icon of the application.
+- The boutique's own logo, once chosen in the settings, is on the sign-in screen and the receipts.

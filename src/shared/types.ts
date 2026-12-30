@@ -1,3 +1,4 @@
+import type { FeatureKey } from './features'
 import type { BucketUnit, Period } from './period'
 import type { PermissionKey } from './permissions'
 import type { PricedLine, Pricing } from './pricing'
@@ -32,6 +33,8 @@ export interface SessionUser {
   /** False until the guide has been finished or skipped once. */
   guideSeen: boolean
   permissions: PermissionKey[]
+  /** What the boutique uses. */
+  features: FeatureKey[]
 }
 
 export interface UserSummary {
@@ -303,22 +306,37 @@ export interface Quote extends Omit<Pricing, 'lines'> {
 
 export type SaleStatus = 'completed' | 'partially_refunded' | 'refunded'
 
+/** What was sold, in the order of the cart. */
+export interface SoldBottle {
+  productName: string
+  imageId: number | null
+  volumeMilli: number
+  quantity: number
+  isReward: boolean
+}
+
 export interface SaleSummary {
   id: number
   number: string
   at: number
   businessDate: string
+  /** Null as well once the customer is deleted: only their name is left. */
   customerId: number | null
   customerName: string | null
   userName: string
   bottles: number
   totalMillimes: number
+  /** Taken off by hand, free bottles aside. */
+  discount: number
   refundedMillimes: number
   status: SaleStatus
+  perfumes: SoldBottle[]
 }
 
 export interface SalePage {
   entries: SaleSummary[]
+  /** Sales of each day shown, under the same search: a day may go on over the next page. */
+  days: Record<string, number>
   nextBeforeId: number | null
 }
 
@@ -326,6 +344,7 @@ export interface SaleItem extends PricedLine {
   id: number
   productId: number
   productName: string
+  imageId: number | null
   volumeMilli: number
   unitPrice: number
   quantity: number
@@ -345,9 +364,8 @@ export interface SaleRefund {
   amountMillimes: number
 }
 
-export interface SaleDetail extends SaleSummary {
+export interface SaleDetail extends Omit<SaleSummary, 'perfumes'> {
   subtotal: number
-  discount: number
   rewards: number
   /** Tax contained in the total, at the rate of that day. */
   vatPercent: number | null
@@ -517,7 +535,8 @@ export interface ProductFigures {
 }
 
 export interface CustomerFigures {
-  customerId: number
+  /** Null once the customer is deleted. */
+  customerId: number | null
   fullName: string
   saleCount: number
   bottles: number
@@ -557,7 +576,8 @@ export interface Report {
     retained: number
     anonymousSales: number
     ranking: CustomerFigures[]
-  }
+    /** Null when the boutique keeps no customers. */
+  } | null
   stock: StockUsage[]
 }
 

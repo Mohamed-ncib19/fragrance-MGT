@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import {
-  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
   type TooltipContentProps
 } from 'recharts'
 import type { BucketUnit } from '@shared/period'
-import type { Report, TrendPoint } from '@shared/types'
+import type { FinanceBucket, FinanceSummary, Report, TrendPoint } from '@shared/types'
 import { plural, useFormat, volume } from '@/lib/format'
 import { EmptyState, Panel } from '@/components/feedback'
 import { longKey, shortKey } from '@/components/period'
@@ -103,6 +103,98 @@ export function RevenueBars({ report }: { report: Report }) {
             <TableBody>
               {filled.map((p) => (
                 <TableRow key={p.key}><TableCell className="pl-5 first-letter:uppercase">{longKey(p.key, unit)}</TableCell><TableCell className="text-right">{p.saleCount}</TableCell><TableCell className="pr-5 text-right">{money(p.revenueMillimes)}</TableCell></TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function ResultTooltip({ active, payload, unit }: Partial<TooltipContentProps> & { unit: BucketUnit }) {
+  const { money } = useFormat()
+  const bucket = active ? (payload?.[0]?.payload as FinanceBucket | undefined) : undefined
+  if (!bucket) return null
+  const rows: [string, number | null][] = [
+    ["Chiffre d'affaires", bucket.netRevenueMillimes], ['Coût des parfums', bucket.costMillimes], ['Dépenses', bucket.expensesMillimes], ['Bénéfice net', bucket.netProfitMillimes]
+  ]
+  return (
+    <div className="grid gap-1.5 rounded-lg border bg-popover px-3.5 py-2.5 text-sm shadow-md">
+      <p className="text-xs text-muted-foreground first-letter:uppercase">{longKey(bucket.key, unit)}, {plural(bucket.saleCount, 'vente')}</p>
+      <dl className="grid grid-cols-[auto_auto] gap-x-6 gap-y-0.5">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents last:font-semibold"><dt>{label}</dt><dd className="text-right">{value === null ? '—' : money(value)}</dd></div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/** What came in and what was left of it, day by day or month by month, with the same figures as a table. */
+export function ResultChart({ summary }: { summary: FinanceSummary }) {
+  const { money } = useFormat()
+  const [asTable, setAsTable] = useState(false)
+  const { buckets, unit } = summary
+  const rows = buckets.filter((b) => b.saleCount > 0 || b.netRevenueMillimes !== 0 || b.expensesMillimes !== 0).reverse()
+  // One single day has nothing to be compared with: its figures are above.
+  if (buckets.length < 2 || rows.length === 0) return null
+  const revenue = summary.current.vatMillimes === 0 ? "Chiffre d'affaires" : "Chiffre d'affaires hors TVA"
+  const title = unit === 'day' ? 'Jour par jour' : 'Mois par mois'
+  return (
+    <Panel>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 pt-4 pb-3">
+        <h2 className="mr-auto text-lg font-semibold">{title}</h2>
+        {!asTable && (
+          <>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className="size-2.5 rounded-xs bg-gold" />{revenue}</span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className="w-4 border-t-2 border-primary" />Bénéfice net</span>
+          </>
+        )}
+        <Button variant="ghost" size="sm" onClick={() => setAsTable((v) => !v)}>{asTable ? 'Voir le graphique' : 'Voir les chiffres'}</Button>
+      </div>
+      {!asTable && (
+        <div className="h-72 px-4 pb-4" role="img" aria-label={`${revenue} et bénéfice net, ${title.toLowerCase()}`}>
+          <ResponsiveContainer>
+            <ComposedChart data={buckets} margin={MARGIN} accessibilityLayer={false} barCategoryGap="22%">
+              <CartesianGrid vertical={false} stroke="var(--border)" />
+              <XAxis dataKey="key" tickFormatter={(key: string) => shortKey(key, unit)} tick={TICK} tickLine={false} axisLine={false} minTickGap={6} />
+              <YAxis tickFormatter={axisAmount} tick={TICK} tickLine={false} axisLine={false} width="auto" />
+              <Tooltip content={<ResultTooltip unit={unit} />} cursor={{ fill: 'var(--muted)', stroke: 'none' }} isAnimationActive={false} />
+              <Bar dataKey="netRevenueMillimes" fill="var(--gold)" maxBarSize={28} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <ReferenceLine y={0} stroke="var(--input)" />
+              {/* Where a cost is missing the profit is unknown: the line stops rather than guess. */}
+              <Line
+                dataKey="netProfitMillimes" type="linear" stroke="var(--primary)" strokeWidth={2} connectNulls={false} isAnimationActive={false}
+                dot={{ r: 3, fill: 'var(--primary)', stroke: 'var(--card)', strokeWidth: 1.5 }} activeDot={{ r: 5, fill: 'var(--primary)', stroke: 'var(--card)', strokeWidth: 2 }}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+      {asTable && (
+        <div className="border-t">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-5">{unit === 'day' ? 'Jour' : 'Mois'}</TableHead>
+                <TableHead className="text-right">Ventes</TableHead>
+                <TableHead className="text-right">{revenue}</TableHead>
+                <TableHead className="text-right">Coût des parfums</TableHead>
+                <TableHead className="text-right">Dépenses</TableHead>
+                <TableHead className="pr-5 text-right">Bénéfice net</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((b) => (
+                <TableRow key={b.key}>
+                  <TableCell className="py-3 pl-5 font-medium first-letter:uppercase">{longKey(b.key, unit)}</TableCell>
+                  <TableCell className="text-right">{b.saleCount}</TableCell>
+                  <TableCell className="text-right">{money(b.netRevenueMillimes)}</TableCell>
+                  <TableCell className="text-right">{b.costMillimes === null ? '—' : money(b.costMillimes)}</TableCell>
+                  <TableCell className="text-right">{money(b.expensesMillimes)}</TableCell>
+                  <TableCell className={(b.netProfitMillimes ?? 0) < 0 ? 'pr-5 text-right font-medium text-destructive' : 'pr-5 text-right font-medium'}>{b.netProfitMillimes === null ? '—' : money(b.netProfitMillimes)}</TableCell>
+                </TableRow>
               ))}
             </TableBody>
           </Table>

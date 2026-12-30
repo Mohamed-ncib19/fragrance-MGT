@@ -14,7 +14,7 @@ import { nameKey } from '@shared/text'
 import type { BottleSize, ProductSummary, StockItem } from '@shared/types'
 import { api, call, errorMessage, showFieldErrors } from '@/lib/api'
 import { imageUrl, plural, useFormat, volume } from '@/lib/format'
-import { settingsQuery, useUser } from '@/lib/session'
+import { seesCosts, settingsQuery, useUser } from '@/lib/session'
 import { productsQuery, refreshShop, sizesQuery, stockQuery } from '@/lib/shop'
 import { AmountField, AmountInput } from '@/components/amount-field'
 import { DeleteButton, DeleteDialog } from '@/components/delete-dialog'
@@ -40,7 +40,7 @@ type Open =
 export function ProductsPage() {
   const user = useUser()
   const canManage = user.can('products.manage')
-  const seesCosts = user.can('finance.view') && user.can('finance.manage')
+  const showsCosts = seesCosts(user) && user.can('finance.manage')
   const seesStock = user.can('stock.view')
   const canMove = seesStock && (user.can('stock.create') || user.can('stock.adjust'))
   const { money } = useFormat()
@@ -142,7 +142,7 @@ export function ProductsPage() {
                               <span className="block leading-snug">{money(p.priceMillimes)}</span>
                             </li>
                           ))}
-                          {canManage && seesCosts && product.isActive && product.prices.some((p) => p.costMillimes === null) && (
+                          {canManage && showsCosts && product.isActive && product.prices.some((p) => p.costMillimes === null) && (
                             <li className="self-end">
                               <button type="button" className="text-[0.8rem] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-label={`Indiquer le coût de ${product.name}`} onClick={() => setOpen({ kind: 'edit', product, costs: true })}>Indiquer le coût</button>
                             </li>
@@ -254,8 +254,8 @@ function ProductSheet({ product, startOnCosts, all, onClose }: {
   })
   const { errors } = form.formState
   const active = sizes.data?.filter((s) => s.isActive) ?? []
-  const { can } = useUser()
-  const declaresCosts = can('finance.view') && can('finance.manage')
+  const user = useUser()
+  const declaresCosts = seesCosts(user) && user.can('finance.manage')
   const { money } = useFormat()
   const { data: shop } = useQuery(settingsQuery)
   const declared = new Map(product?.prices.map((p) => [p.sizeId, p.costMillimes]))
@@ -319,7 +319,7 @@ function ProductSheet({ product, startOnCosts, all, onClose }: {
         </div>
         <AddSize onError={setError} />
       </fieldset>
-      {!product && can('stock.create') && (
+      {!product && user.can('stock.create') && (
         <AmountField
           control={form.control} name="initialStockMilli" kind="ml" label="Quantité en stock" optional
           hint="Ce que vous avez aujourd'hui, en millilitres."
@@ -407,7 +407,7 @@ function ProductSheet({ product, startOnCosts, all, onClose }: {
         <Field label="Description" optional error={errors.description?.message}>
           {(props) => <Textarea {...props} rows={3} {...form.register('description')} />}
         </Field>
-        <ToggleField control={form.control} name="loyaltyEligible" label="Compte pour la fidélité" hint="Les achats de ce parfum avancent vers un parfum offert." />
+        {user.has('loyalty') && <ToggleField control={form.control} name="loyaltyEligible" label="Compte pour la fidélité" hint="Les achats de ce parfum avancent vers un parfum offert." />}
       </MoreFields>
     </EditSheet>
   )
@@ -460,6 +460,7 @@ function SizesSheet({ products, onClose }: { products: ProductSummary[]; onClose
   const save = useMutation({ mutationFn: (size: SizeForm) => call(api.sizes.save(size)), ...settled })
   const remove = useMutation({ mutationFn: (size: BottleSize) => call(api.sizes.remove({ id: size.id })), ...settled })
   const priced = products.filter((p) => p.prices.some((price) => price.sizeId === removing?.id)).length
+  const countsBottles = useUser().has('supplies')
   const form = useForm<SizeForm>({
     resolver: zodResolver(bottleSizeSchema), defaultValues: { volumeMilli: null as unknown as number, deductBottle: false, isActive: true }
   })
@@ -488,7 +489,7 @@ function SizesSheet({ products, onClose }: { products: ProductSummary[]; onClose
                     </label>
                     <DeleteButton name={label} disabled={remove.isPending} onClick={() => setRemoving(size)} />
                   </div>
-                  <label className="flex items-start gap-3">
+                  {countsBottles && <label className="flex items-start gap-3">
                     <Switch className="mt-0.5" checked={deductBottle} disabled={save.isPending} onCheckedChange={(value) => update({ deductBottle: value })} aria-label={`Retirer un flacon vide de ${label} à chaque vente`} />
                     <span>
                       <span className="block">Retirer un flacon vide du stock à chaque vente</span>
@@ -496,7 +497,7 @@ function SizesSheet({ products, onClose }: { products: ProductSummary[]; onClose
                         {deductBottle ? `La vente est bloquée quand il n'y a plus de flacon ${label}.` : 'Les flacons vides ne sont pas comptés.'}
                       </span>
                     </span>
-                  </label>
+                  </label>}
                 </li>
               )
             })}

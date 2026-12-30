@@ -4,14 +4,17 @@ import { ArrowDown, ArrowUp, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 /** Change against the previous period, coloured by whether it is good news. */
-export function Delta({ now, before, upIsGood = true }: { now: number | null; before: number | null; upIsGood?: boolean }) {
+export function Delta({ now, before, upIsGood = true, onDark = false }: { now: number | null; before: number | null; upIsGood?: boolean; onDark?: boolean }) {
   if (now === null || !before) return null
   const percent = Math.round(((now - before) / Math.abs(before)) * 100)
   const Icon = percent > 0 ? ArrowUp : ArrowDown
+  const [neutral, good, bad] = onDark
+    ? ['text-sidebar-foreground', 'text-success-light', 'text-destructive-light']
+    : ['text-muted-foreground', 'text-success', 'text-destructive']
   return (
     <span
       title="Par rapport à la période précédente"
-      className={cn('inline-flex items-center gap-0.5 text-sm font-medium', percent === 0 ? 'text-muted-foreground' : percent > 0 === upIsGood ? 'text-success' : 'text-destructive')}
+      className={cn('inline-flex items-center gap-0.5 text-sm font-medium', percent === 0 ? neutral : percent > 0 === upIsGood ? good : bad)}
     >
       {percent === 0 ? 'Stable' : <><Icon className="size-3.5" aria-hidden="true" />{percent > 0 ? '+' : '−'}{Math.abs(percent)}{'\u00a0'}%</>}
     </span>

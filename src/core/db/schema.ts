@@ -3,6 +3,7 @@ import {
   check, index, integer, primaryKey, sqliteTable, text, uniqueIndex, type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core'
 import type { DateFormat } from '@shared/dates'
+import type { FeatureKey } from '@shared/features'
 import type { CurrencyCode } from '@shared/money'
 import type { PermissionKey } from '@shared/permissions'
 import type { Unit } from '@shared/quantity'
@@ -59,6 +60,10 @@ export const businessSettings = sqliteTable(
     backupFolder: text('backup_folder'),
     /** Digits with the country first. Empty: no copy goes by WhatsApp. */
     whatsappPhone: text('whatsapp_phone').notNull().default(''),
+    /** Turned off by the owner. Listed this way, what a later version adds starts on. */
+    disabledFeatures: text('disabled_features', { mode: 'json' }).$type<FeatureKey[]>().notNull().default([]),
+    /** When the cash drawer was last turned back on. Null: it always was. */
+    cashSince: integer('cash_since'),
     lowStockDefault: integer('low_stock_default').notNull(),
     discountMaxPercent: integer('discount_max_percent').notNull().default(0),
     discountScope: text('discount_scope').$type<SalesRules['discountScope']>().notNull().default('both'),
@@ -376,9 +381,11 @@ export const customers = sqliteTable(
     notes: text('notes').notNull(),
     isActive: bool('is_active').notNull(),
     createdAt: integer('created_at').notNull(),
-    updatedAt: integer('updated_at').notNull()
+    updatedAt: integer('updated_at').notNull(),
+    /** Their purchases stay, under their name: the row is kept. */
+    deletedAt: integer('deleted_at')
   },
-  (t) => [uniqueIndex('customers_phone_key').on(t.phoneKey)]
+  (t) => [uniqueIndex('customers_phone_key').on(t.phoneKey).where(sql`${t.deletedAt} is null`)]
 )
 
 // --------------------------------------------------------------------- sales

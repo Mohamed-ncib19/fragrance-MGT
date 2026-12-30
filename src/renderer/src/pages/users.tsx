@@ -227,7 +227,7 @@ function UserSheet({ user, roles, onClose }: { user?: UserSummary; roles: RoleSu
           <SelectField
             control={form.control} name="roleId" label="Rôle" numeric placeholder="Choisir un rôle"
             options={roles.map((role) => ({
-              value: String(role.id), label: role.name, disabled: !me.isOwner && !role.permissions.every((p) => me.can(p))
+              value: String(role.id), label: role.name, disabled: !me.isOwner && !role.permissions.every((p) => me.holds(p))
             }))}
           />
           {roleId > 0 && (

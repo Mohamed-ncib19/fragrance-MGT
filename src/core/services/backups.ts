@@ -23,7 +23,7 @@ const DAY_MS = 86_400_000
 const PATIENCE_MS = 3000
 
 const NAMES: Record<BackupKind, string> = {
-  manual: 'Misk', auto: 'Misk auto', restore: 'Misk avant restauration', migration: 'Misk avant migration', update: 'Misk avant mise à jour'
+  manual: 'FragDesk', auto: 'FragDesk auto', restore: 'FragDesk avant restauration', migration: 'FragDesk avant migration', update: 'FragDesk avant mise à jour'
 }
 const two = (n: number): string => String(n).padStart(2, '0')
 const nameFor = (kind: BackupKind, at: Date): string =>
@@ -298,7 +298,7 @@ export function backupService(
         if (isInside(folder, paths.root)) {
           throw new AppError('VALIDATION', "Ce dossier est déjà celui de l'application. Choisissez-en un sur un autre disque.")
         }
-        const probe = path.join(folder, `.misk-${now().getTime()}`)
+        const probe = path.join(folder, `.fragdesk-${now().getTime()}`)
         try {
           await fs.promises.writeFile(probe, '')
           await fs.promises.rm(probe)

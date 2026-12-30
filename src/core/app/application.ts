@@ -18,6 +18,7 @@ import type { ServiceContext } from '../services/context'
 import { customerService } from '../services/customers'
 import { exportService } from '../services/exports'
 import { fileProblem } from '../services/files'
+import { featureService } from '../services/features'
 import { financeService } from '../services/finance'
 import { loyaltyService } from '../services/loyalty'
 import type { ScryptCost } from '../services/password'
@@ -31,7 +32,7 @@ import type { AppPaths } from './paths'
 import { setAside, start } from './startup'
 import { updateService, type UpdateSource } from './updates'
 
-export type SaveFormat = 'pdf' | 'xlsx' | 'miskbackup'
+export type SaveFormat = 'pdf' | 'xlsx' | 'fragdesk'
 
 /** What only the operating system can do. Main provides it; tests fake it. */
 export interface Desktop {
@@ -70,6 +71,7 @@ function createServices(context: ServiceContext, desktop: Desktop, version: stri
     auth: authService(context),
     access: accessService(context),
     settings: settingsService(context, files),
+    features: featureService(context),
     setup: setupService(context),
     catalog: catalogService(context),
     stock: stockService(context),
@@ -357,7 +359,7 @@ export class Application {
     return {
       'app.state': () => this.state(),
       'app.info': () => ({
-        name: 'Misk Fragrance',
+        name: 'FragDesk',
         version,
         dataFolder: paths.root,
         schemaVersion: this.live ? schemaVersion(this.live.db.sqlite) : 0
@@ -432,6 +434,7 @@ export class Application {
       'settings.get': () => this.services.settings.get(),
       'settings.update': (input, call) => this.services.settings.update(signedIn(call), input),
       'settings.pickLogo': pickLogo,
+      'settings.setFeature': (input, call) => this.services.features.set(signedIn(call), input),
 
       'sizes.list': () => this.services.catalog.listSizes(),
       'sizes.save': (input, call) => this.services.catalog.saveSize(signedIn(call), input),
@@ -459,6 +462,7 @@ export class Application {
       'customers.get': ({ id }, call) => this.services.customers.get(signedIn(call), id),
       'customers.save': (input, call) => this.services.customers.save(signedIn(call), input),
       'customers.setActive': (input, call) => this.services.customers.setActive(signedIn(call), input),
+      'customers.remove': ({ id }, call) => this.services.customers.remove(signedIn(call), id),
 
       'loyalty.rules': (_input, call) => this.services.loyalty.listRules(signedIn(call)),
       'loyalty.saveRule': (input, call) => this.services.loyalty.saveRule(signedIn(call), input),

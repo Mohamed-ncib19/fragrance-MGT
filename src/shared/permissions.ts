@@ -35,7 +35,8 @@ export const PERMISSION_GROUPS = [
     label: 'Clients et fidélité',
     permissions: [
       { key: 'customers.view', label: 'Voir les clients' },
-      { key: 'customers.manage', label: 'Créer et modifier les clients' },
+      { key: 'customers.manage', label: 'Créer, modifier et désactiver les clients' },
+      { key: 'customers.delete', label: 'Supprimer un client', sensitive: true },
       { key: 'loyalty.manage', label: 'Régler le programme de fidélité' }
     ]
   },
@@ -94,7 +95,7 @@ export const DEFAULT_ROLES: {
     permissions: [
       'dashboard.view', 'sales.view', 'sales.create', 'sales.discount', 'sales.cancel', 'products.view',
       'products.manage', 'stock.view', 'stock.create', 'stock.adjust', 'customers.view',
-      'customers.manage', 'loyalty.manage', 'cash.manage', 'finance.view', 'finance.manage', 'reports.view'
+      'customers.manage', 'customers.delete', 'loyalty.manage', 'cash.manage', 'finance.view', 'finance.manage', 'reports.view'
     ]
   },
   {

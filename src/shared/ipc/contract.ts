@@ -86,6 +86,7 @@ export const contract = {
   'settings.get': op<SettingsView>()('authenticated', nothing),
   'settings.update': op<SettingsView>()('settings.manage', s.settingsSchema),
   'settings.pickLogo': op<LogoFile | null>()('settings.manage', nothing),
+  'settings.setFeature': op<void>()('settings.manage', s.featureSwitchSchema),
 
   'sizes.list': op<BottleSize[]>()('authenticated', nothing),
   'sizes.save': op<BottleSize>()('products.manage', s.bottleSizeSchema),
@@ -114,6 +115,7 @@ export const contract = {
   'customers.get': op<CustomerDetail>()('customers.view', s.idSchema),
   'customers.save': op<CustomerSummary>()('customers.manage', s.customerSchema),
   'customers.setActive': op<CustomerSummary>()('customers.manage', s.idSchema.extend({ isActive: z.boolean() })),
+  'customers.remove': op<void>()('customers.delete', s.idSchema),
 
   'loyalty.rules': op<ListedRule[]>()('customers.view', nothing),
   'loyalty.saveRule': op<LoyaltyRule>()('loyalty.manage', s.loyaltyRuleSchema),

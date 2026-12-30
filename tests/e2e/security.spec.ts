@@ -108,7 +108,7 @@ test('missing data leads to recovery, not to a new setup', async ({ boutique }) 
 
   fs.renameSync(`${file}.moved`, file)
   await page.getByRole('button', { name: 'Réessayer' }).click()
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
 })
 
 test('a second start on the same data gives way to the first', async ({ boutique }) => {

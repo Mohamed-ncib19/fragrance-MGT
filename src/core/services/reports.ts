@@ -5,7 +5,7 @@ import type { PeriodQuery } from '@shared/schemas'
 import type { CustomerFigures, Dashboard, ProductFigures, Report, StockUsage } from '@shared/types'
 import type { Queryable } from '../db/connection'
 import { stockItems } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { may, requirePermission, type Actor } from './actor'
 import type { ServiceContext } from './context'
 import { between, flows, salesFigures, trend } from './figures'
 import { stockLevels, stockStatus } from './ledger'
@@ -24,8 +24,8 @@ function productFigures(q: Queryable, period: Period, seesProfits: boolean): Pro
     .map(({ profit, uncosted, isActive, ...row }) => ({ ...row, isActive: !!isActive, profitMillimes: seesProfits && uncosted === 0 ? profit : null }))
 }
 
-function customerFigures(q: Queryable, period: Period): Report['customers'] {
-  const counts = q.get<Omit<Report['customers'], 'ranking'>>(sql`
+function customerFigures(q: Queryable, period: Period): NonNullable<Report['customers']> {
+  const counts = q.get<Omit<NonNullable<Report['customers']>, 'ranking'>>(sql`
     with bought as (select distinct customer_id as id from sales where customer_id is not null and ${between('business_date', period)}),
       before as (select distinct customer_id as id from sales where customer_id is not null and ${between('business_date', period.previous)})
     select (select count(*) from bought) as active,
@@ -34,7 +34,7 @@ function customerFigures(q: Queryable, period: Period): Report['customers'] {
       (select count(*) from before where id in (select id from bought)) as retained,
       (select count(*) from sales where customer_id is null and ${between('business_date', period)}) as anonymousSales`)
   const ranking = q.all<CustomerFigures>(sql`
-    select c.id as customerId, c.full_name as fullName, count(distinct case when f.bottles > 0 then f.sale_id end) as saleCount,
+    select case when c.deleted_at is null then c.id end as customerId, c.full_name as fullName, count(distinct case when f.bottles > 0 then f.sale_id end) as saleCount,
       sum(f.bottles) as bottles, sum(f.amount) as spentMillimes
     from ${flows(period)} f join customers c on c.id = f.customer_id
     -- Written in full: a bare "bottles" here would be the column, not the total.
@@ -42,7 +42,7 @@ function customerFigures(q: Queryable, period: Period): Report['customers'] {
   return { ...counts, ranking }
 }
 
-function stockUsage(q: Queryable, period: Period): StockUsage[] {
+function stockUsage(q: Queryable, period: Period, withSupplies: boolean): StockUsage[] {
   const used = new Map(
     q
       .all<{ itemId: number; sold: number; used: number; lost: number }>(sql`
@@ -64,6 +64,7 @@ function stockUsage(q: Queryable, period: Period): StockUsage[] {
     .orderBy(stockItems.nameKey)
     .all()
     // What was deleted since still counts for the period where it was used.
+    .filter((item) => withSupplies || item.kind === 'perfume')
     .filter((item) => (item.deletedAt === null ? item.isActive || used.has(item.id) : consumed(item.id) > 0))
     .map(({ id, name, kind, unit, thresholdMilli }): StockUsage => {
       const { sold = 0, used: spent = 0, lost = 0 } = used.get(id) ?? {}
@@ -79,7 +80,7 @@ function stockUsage(q: Queryable, period: Period): StockUsage[] {
 
 export function readReport(q: Queryable, actor: Actor, period: Period): Report {
   const unit = bucketUnit(period)
-  const seesProfits = actor.permissions.has('finance.view')
+  const seesProfits = actor.permissions.has('finance.view') && actor.features.has('finance')
   return {
     period, unit, sales: salesFigures(q, period), previousSales: salesFigures(q, period.previous),
     hasVat: q.get<{ vat: number }>(sql`select coalesce(sum(abs(vat)), 0) as vat from ${flows(period)}`).vat > 0,
@@ -87,7 +88,8 @@ export function readReport(q: Queryable, actor: Actor, period: Period): Report {
     bySize: q.all(sql`
       select volume_milli as volumeMilli, sum(bottles) as bottles, sum(amount) as revenueMillimes
       from ${flows(period)} group by volume_milli having sum(bottles) > 0 order by volume_milli`),
-    products: productFigures(q, period, seesProfits), seesProfits, customers: customerFigures(q, period), stock: stockUsage(q, period)
+    products: productFigures(q, period, seesProfits), seesProfits,
+    customers: actor.features.has('customers') ? customerFigures(q, period) : null, stock: stockUsage(q, period, actor.features.has('supplies'))
   }
 }
 
@@ -120,7 +122,7 @@ export function reportService({ db, now }: ServiceContext) {
             .from(stockItems)
             .orderBy(stockItems.nameKey)
             .all()
-            .filter((item) => item.isActive)
+            .filter((item) => item.isActive && (item.kind === 'perfume' || actor.features.has('supplies')))
             .map(({ id, name, kind, unit: itemUnit, thresholdMilli }) => {
               const quantityMilli = levels.get(id) ?? 0
               return { id, name, kind, unit: itemUnit, quantityMilli, status: stockStatus(quantityMilli, thresholdMilli) }
@@ -138,7 +140,7 @@ export function reportService({ db, now }: ServiceContext) {
         trend: seesAmounts ? trend(q, period, period.previous, unit) : null,
         top: productFigures(q, period, false).filter((p) => p.bottles > 0).slice(0, 5)
           .map(({ productId, name, imageId, bottles }) => ({ productId, name, imageId, bottles })),
-        customers: can.has('customers.view')
+        customers: may(actor, 'customers.view')
           ? q.get<{ total: number; added: number }>(sql`
               select (select count(*) from customers where is_active = 1) as total,
                 (select count(*) from customers where is_active = 1
@@ -146,7 +148,7 @@ export function reportService({ db, now }: ServiceContext) {
           : null,
         stock: watched && { watched: watched.length, items: watched.slice(0, 5) },
         recent: can.has('sales.view') ? readSales(q, undefined, 6) : null,
-        uncostedPerfumes: can.has('finance.manage') && can.has('products.manage')
+        uncostedPerfumes: can.has('finance.manage') && can.has('products.manage') && actor.features.has('finance')
           ? q.get<{ n: number }>(sql`
               select count(distinct v.product_id) as n from product_variants v join products p on p.id = v.product_id join bottle_sizes z on z.id = v.size_id
               where v.is_active = 1 and p.is_active = 1 and z.is_active = 1

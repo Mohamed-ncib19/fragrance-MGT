@@ -93,13 +93,13 @@ function inspect(
     return {
       token: randomUUID(), boutique: settings.name,
       products: q.select({ n: count() }).from(products).where(isNull(products.deletedAt)).get()?.n ?? 0,
-      customers: q.select({ n: count() }).from(customers).get()?.n ?? 0,
+      customers: q.select({ n: count() }).from(customers).where(isNull(customers.deletedAt)).get()?.n ?? 0,
       sales: total?.n ?? 0, lastSaleAt: total?.last ?? null, missingSales
     }
   } catch (error) {
     if (error instanceof AppError) throw error
     if (error instanceof DatabaseTooNewError) {
-      throw new AppError('VALIDATION', "Cette sauvegarde vient d'une version plus récente de Misk Fragrance. Mettez l'application à jour, puis réessayez.")
+      throw new AppError('VALIDATION', "Cette sauvegarde vient d'une version plus récente de FragDesk. Mettez l'application à jour, puis réessayez.")
     }
     throw fileProblem(error) ?? unreadable
   } finally {

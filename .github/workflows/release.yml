@@ -59,7 +59,7 @@ jobs:
             gh release delete "$TAG" --yes
           fi
           { tail -n +3 resources/release-notes.md; echo; cat .github/release-install.md; } > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" installer/* --draft --target "$GITHUB_SHA" --title "Misk Fragrance $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" installer/* --draft --target "$GITHUB_SHA" --title "FragDesk $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
       - name: Publish and tag
         run: gh release edit "$TAG" --draft=false --latest
       - name: Download it as a visitor would, and compare
@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ''
         run: |
           site="https://github.com/$GITHUB_REPOSITORY/releases"
-          for file in latest.yml "Misk-Fragrance-Setup-$VERSION.exe"; do
+          for file in latest.yml "FragDesk-Setup-$VERSION.exe"; do
             curl --fail --silent --show-error --location --retry 8 --retry-all-errors --retry-delay 5 --output "$RUNNER_TEMP/$file" "$site/latest/download/$file"
             cmp "$RUNNER_TEMP/$file" "installer/$file"
           done

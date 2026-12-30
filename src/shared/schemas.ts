@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { DATE_FORMATS } from './dates'
+import { FEATURE_KEYS } from './features'
 import { CURRENCY_CODES } from './money'
 import { PERIOD_PRESETS } from './period'
 import { PERMISSION_KEYS } from './permissions'
@@ -311,6 +312,8 @@ export const saleSchema = cartSchema.extend({
   /** Cash handed over, to work out the change. Null: exact amount. */
   receivedMillimes: amount.nullable()
 })
+
+export const featureSwitchSchema = z.object({ feature: z.enum(FEATURE_KEYS), enabled: z.boolean() })
 
 export const saleQuerySchema = z.object({
   search: text(80).optional(),

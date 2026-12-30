@@ -9,7 +9,7 @@ import { nameKey } from '@shared/text'
 import type { Expense, ExpenseList, FinanceBucket, FinanceSummary, JournalEntry, JournalPage } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
 import { cashMovements, expenseCategories, expenses, users } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import { moveCash, openSession } from './cash'
 import type { ServiceContext } from './context'
@@ -113,11 +113,13 @@ export function financeService({ db, now }: ServiceContext) {
   return {
     summary(actor: Actor, query: PeriodQuery): FinanceSummary {
       requirePermission(actor, 'finance.view')
+      requireFeature(actor, 'finance')
       return readFinance(db.orm, periodOf(query))
     },
 
     journal(actor: Actor, query: ParsedInputOf<'finance.journal'>): JournalPage {
       requirePermission(actor, 'finance.view')
+      requireFeature(actor, 'finance')
       const kind: SQL = query.kind ? sql`and kind = ${query.kind}` : sql``
       const rows = db.orm.all<JournalEntry>(sql`
         select kind, at, day as businessDate, label, amount as amountMillimes, sale_id as saleId from (${sql.raw(JOURNAL)})
@@ -127,6 +129,7 @@ export function financeService({ db, now }: ServiceContext) {
 
     listExpenses(actor: Actor, query: PeriodQuery): ExpenseList {
       requirePermission(actor, 'finance.view')
+      requireFeature(actor, 'finance')
       const period = periodOf(query)
       const entries = readExpenses(db.orm, period)
       return {
@@ -137,6 +140,7 @@ export function financeService({ db, now }: ServiceContext) {
 
     addExpense(actor: Actor, input: ParsedInputOf<'expenses.create'>): void {
       requirePermission(actor, 'finance.manage')
+      requireFeature(actor, 'finance')
       db.write((tx) => {
         if (tx.select({ id: expenses.id }).from(expenses).where(eq(expenses.clientRef, input.clientRef)).get()) return
         const today = businessDate(now())
@@ -169,6 +173,7 @@ export function financeService({ db, now }: ServiceContext) {
      */
     cancelExpense(actor: Actor, id: number): void {
       requirePermission(actor, 'finance.manage')
+      requireFeature(actor, 'finance')
       db.write((tx) => {
         const row = tx
           .select({ expense: expenses, category: expenseCategories.name })

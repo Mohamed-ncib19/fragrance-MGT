@@ -15,14 +15,14 @@ test('signing out on a busy computer shows the login, never an empty window', as
   await expect(menu(page)).toBeVisible()
   await slowDown(page)
   await page.getByRole('button', { name: 'Se déconnecter' }).click()
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
 
   // The next person signs in, and rights withdrawn meanwhile end the session cleanly.
   await login(page)
   await expect(menu(page)).toBeVisible()
   await page.evaluate(() => window.misk.auth.logout())
   await menu(page).getByRole('link', { name: 'Ventes passées', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

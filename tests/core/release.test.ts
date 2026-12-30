@@ -34,7 +34,7 @@ describe('version of a release', () => {
 })
 
 describe('files of a release', () => {
-  const name = 'Misk-Fragrance-Setup-1.10.0.exe'
+  const name = 'FragDesk-Setup-1.10.0.exe'
   const feed = `version: 1.10.0\nfiles:\n  - url: ${name}\n    sha512: AbC+/9==\n    size: 1200\npath: ${name}\nsha512: AbC+/9==\nreleaseNotes: |\n  # Version 1.10.0\nreleaseDate: '2027-01-12T09:00:00.000Z'\n`
   const files = new Map([[name, { size: 1200, sha512: 'AbC+/9==' }], [`${name}.blockmap`, { size: 10, sha512: 'x' }]])
 

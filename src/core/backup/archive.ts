@@ -11,14 +11,16 @@ import type { BackupKind } from '@shared/types'
 import { fileProblem } from '../services/files'
 
 /**
- * A `.miskbackup` file is an ordinary ZIP, so that the boutique can always open
+ * A `.fragdesk` file is an ordinary ZIP, so that the boutique can always open
  * it without this application:
  *
  *   manifest.json                 format version, origin, size and SHA-256 of the rest
  *   database.sqlite               full copy of the database
  *   attachments/<sha256>.<ext>    pictures
  */
-export const BACKUP_EXTENSION = 'miskbackup'
+export const BACKUP_EXTENSION = 'fragdesk'
+/** Written until 0.5.0, still read. */
+export const OLD_BACKUP_EXTENSION = 'miskbackup'
 export const FORMAT_VERSION = 1
 export const DATABASE_ENTRY = 'database.sqlite'
 const MANIFEST_ENTRY = 'manifest.json'
@@ -26,6 +28,7 @@ const MAX_MANIFEST_BYTES = 8 * 1024 * 1024
 const IMAGE_ENTRY = /^attachments\/([0-9a-f]{64})\.(?:png|jpg|webp)$/
 
 const manifestSchema = z.object({
+  // Of before the change of name: it is what makes older backups readable, and it stays.
   application: z.literal('misk-fragrance'),
   format: z.number().int().positive(),
   createdAt: z.iso.datetime(),
@@ -42,7 +45,7 @@ export interface Origin {
   boutique: string
 }
 
-export const notABackup = (): AppError => new AppError('VALIDATION', "Ce fichier n'est pas une sauvegarde Misk Fragrance.")
+export const notABackup = (): AppError => new AppError('VALIDATION', "Ce fichier n'est pas une sauvegarde FragDesk.")
 const damaged = (): AppError =>
   new AppError('VALIDATION', 'Cette sauvegarde est endommagée ou incomplète. Choisissez-en une autre.')
 
@@ -135,7 +138,7 @@ function parseManifest(chunks: Buffer[]): Manifest {
   if ((content as { application?: unknown } | null)?.application !== 'misk-fragrance') throw notABackup()
   // Checked first: a later format may well have another shape.
   if (Number((content as { format?: unknown }).format) > FORMAT_VERSION) {
-    throw new AppError('VALIDATION', "Cette sauvegarde vient d'une version plus récente de Misk Fragrance. Mettez l'application à jour, puis réessayez.")
+    throw new AppError('VALIDATION', "Cette sauvegarde vient d'une version plus récente de FragDesk. Mettez l'application à jour, puis réessayez.")
   }
   const parsed = manifestSchema.safeParse(content)
   if (!parsed.success) throw damaged()

@@ -1,11 +1,12 @@
 import { BrowserWindow, dialog, shell, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
 import type { Desktop, SaveFormat } from '@core/app/application'
+import { BACKUP_EXTENSION, OLD_BACKUP_EXTENSION } from '@core/backup/archive'
 import { escapeHtml } from '@core/documents/html'
 
 const FORMATS: Record<SaveFormat, { title: string; name: string }> = {
   pdf: { title: 'Enregistrer le rapport', name: 'Document PDF' },
   xlsx: { title: 'Enregistrer le rapport', name: 'Classeur Excel' },
-  miskbackup: { title: 'Enregistrer la sauvegarde', name: 'Sauvegarde Misk Fragrance' }
+  fragdesk: { title: 'Enregistrer la sauvegarde', name: 'Sauvegarde FragDesk' }
 }
 
 export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
@@ -26,7 +27,7 @@ export function createDesktop(getWindow: () => BrowserWindow | null): Desktop {
     pickBackup: (folder) =>
       pickOne({
         title: 'Choisir une sauvegarde', properties: ['openFile'], defaultPath: folder,
-        filters: [{ name: FORMATS.miskbackup.name, extensions: ['miskbackup', 'sqlite'] }]
+        filters: [{ name: FORMATS[BACKUP_EXTENSION].name, extensions: [BACKUP_EXTENSION, OLD_BACKUP_EXTENSION, 'sqlite'] }]
       }),
     pickFolder: () => pickOne({ title: 'Choisir le dossier des sauvegardes', properties: ['openDirectory', 'createDirectory'] }),
     async pickSave(suggestedName, format) {

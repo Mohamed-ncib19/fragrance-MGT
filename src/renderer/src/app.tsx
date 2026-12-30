@@ -2,8 +2,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Toaster } from 'sonner'
-import type { PermissionKey } from '@shared/permissions'
 import type { SessionUser } from '@shared/types'
+import { isAllowed, type NavItem } from '@/lib/navigation'
 import { appStateQuery, queryClient, sessionQuery, UserContext, useUser } from '@/lib/session'
 import { ErrorState } from '@/components/feedback'
 import { AppShell, PageFrame, SettingsFrame } from '@/components/layout/app-shell'
@@ -16,6 +16,7 @@ import { BackupsPage } from '@/pages/backups'
 import { CashPage } from '@/pages/finance/cash'
 import { FinancePage } from '@/pages/finance/finance'
 import { ReportsPage } from '@/pages/finance/reports'
+import { FeaturesPage } from '@/pages/features'
 import { HomePage } from '@/pages/home'
 import { LoginPage } from '@/pages/login'
 import { RecoveryPage } from '@/pages/recovery'
@@ -33,8 +34,8 @@ import { StockPage } from '@/pages/shop/stock'
 import { UsersPage } from '@/pages/users'
 
 /** Convenience only: the real check happens in the main process. */
-function Guard({ permission, children }: { permission: PermissionKey | PermissionKey[]; children: ReactNode }) {
-  return [permission].flat().some(useUser().can) ? children : <Navigate to="/" replace />
+function Guard({ children, ...screen }: Pick<NavItem, 'permission' | 'feature'> & { children: ReactNode }) {
+  return isAllowed(screen, useUser()) ? children : <Navigate to="/" replace />
 }
 
 /** Which part of the application is reachable: recovery, setup, login or inside. */
@@ -67,15 +68,16 @@ function Inside({ user }: { user: SessionUser }) {
               <Route index element={<HomePage />} />
               <Route path="ventes" element={<Guard permission="sales.view"><SalesPage /></Guard>} />
               <Route path="ventes/:id" element={<Guard permission="sales.view"><SalePage /></Guard>} />
-              <Route path="boutique" element={<Guard permission="products.view"><BoutiquePage /></Guard>} />
+              <Route path="boutique" element={<Guard permission="products.view" feature="boutique"><BoutiquePage /></Guard>} />
               <Route path="parfums" element={<Guard permission="products.view"><ProductsPage /></Guard>} />
-              <Route path="stock" element={<Guard permission="stock.view"><StockPage /></Guard>} />
+              <Route path="stock" element={<Guard permission="stock.view" feature="supplies"><StockPage /></Guard>} />
               <Route path="stock/mouvements" element={<Guard permission="stock.view"><MovementsPage /></Guard>} />
-              <Route path="fidelite" element={<Guard permission="customers.view"><LoyaltyPage /></Guard>} />
-              <Route path="caisse" element={<Guard permission={['cash.manage', 'finance.view']}><CashPage /></Guard>} />
-              <Route path="finances" element={<Guard permission="finance.view"><FinancePage /></Guard>} />
+              <Route path="fidelite" element={<Guard permission="customers.view" feature="loyalty"><LoyaltyPage /></Guard>} />
+              <Route path="caisse" element={<Guard permission={['cash.manage', 'finance.view']} feature="cash"><CashPage /></Guard>} />
+              <Route path="finances" element={<Guard permission="finance.view" feature="finance"><FinancePage /></Guard>} />
               <Route path="rapports" element={<Guard permission="reports.view"><ReportsPage /></Guard>} />
               <Route element={<SettingsFrame />}>
+                <Route path="fonctions" element={<Guard permission="settings.manage"><FeaturesPage /></Guard>} />
                 <Route path="utilisateurs" element={<Guard permission="users.manage"><UsersPage /></Guard>} />
                 <Route path="roles" element={<Guard permission="users.manage"><RolesPage /></Guard>} />
                 <Route path="activite" element={<Guard permission="audit.view"><AuditPage /></Guard>} />

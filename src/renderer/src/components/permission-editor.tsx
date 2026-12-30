@@ -37,7 +37,7 @@ export function PermissionEditor({
                   <Checkbox
                     checked={checked}
                     // Nobody can hand out a right they do not have.
-                    disabled={disabled || !user.can(key)}
+                    disabled={disabled || !user.holds(key)}
                     onCheckedChange={(next) => toggle(key, next === true)}
                   />
                   {label}

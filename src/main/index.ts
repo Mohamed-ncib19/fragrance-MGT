@@ -9,7 +9,8 @@ import { registerProtocolScheme, serveRenderer } from './protocol'
 import { githubUpdates } from './updater'
 import { createWindow } from './window'
 
-// One data folder for every way of starting the application. An explicit
+// One data folder for every way of starting the application. It keeps the name
+// the application had until 0.5.0: the boutique's data is in there. An explicit
 // --user-data-dir (automated tests) still wins.
 if (!app.commandLine.hasSwitch('user-data-dir')) {
   app.setPath('userData', path.join(app.getPath('appData'), 'Misk Fragrance'))
@@ -85,7 +86,7 @@ async function boot(): Promise<void> {
 function failToStart(error: unknown): void {
   logger.error('Startup failed', error)
   dialog.showErrorBox(
-    'Misk Fragrance ne peut pas démarrer',
+    'FragDesk ne peut pas démarrer',
     `Vos données n'ont pas été modifiées.\n\nLe détail se trouve dans :\n${paths.logs}`
   )
   app.exit(1)

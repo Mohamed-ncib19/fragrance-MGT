@@ -1,10 +1,10 @@
 {
   "name": "misk-fragrance",
-  "productName": "Misk Fragrance",
-  "version": "0.5.0",
+  "productName": "FragDesk",
+  "version": "0.6.0",
   "private": true,
-  "description": "Gestion de la boutique Misk Fragrance",
-  "author": "Misk Fragrance",
+  "description": "Gestion de boutique de parfums",
+  "author": "FragDesk",
   "type": "module",
   "main": "out/main/index.js",
   "engines": {
@@ -33,7 +33,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@fontsource-variable/hanken-grotesk": "^5.0.0",
-    "@fontsource/gilda-display": "^5.3.1",
     "@hookform/resolvers": "^7.0.27",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",

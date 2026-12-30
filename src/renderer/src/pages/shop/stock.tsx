@@ -36,8 +36,8 @@ export function StockPage() {
     ?.filter((item) => item.kind !== 'perfume' || !user.can('products.view'))
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'fr'))
   const shown = listed?.filter((item) => nameKey(`${item.name} ${KIND_LABELS[item.kind]}`).includes(nameKey(search)))
-  const canCreate = user.can('stock.create')
-  const canMove = canCreate || user.can('stock.adjust')
+  const canCreate = user.can('stock.create') && user.has('supplies')
+  const canMove = user.can('stock.create') || user.can('stock.adjust')
   const add = canCreate && <Button onClick={() => setOpen({ kind: 'new' })}><Plus />Ajouter un article</Button>
   return (
     <>

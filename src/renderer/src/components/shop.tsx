@@ -1,10 +1,11 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Search } from 'lucide-react'
+import { Search, UserRound } from 'lucide-react'
 import { cn } from 'cn'
 import { Link } from 'react-router-dom'
 import type { LoyaltyProgress, SaleStatus, StockStatus } from '@shared/types'
-import { imageUrl, plural } from '@/lib/format'
+import { imageUrl, plural, useFormat } from '@/lib/format'
 import { StatusBadge } from '@/components/feedback'
+import { longKey } from '@/components/period'
 import { Input } from '@/components/ui/input'
 
 /** Picture of a perfume, or a plain bottle when there is none. */
@@ -21,6 +22,40 @@ export function PerfumeImage({ imageId, className }: { imageId: number | null; c
       </svg>
     </span>
   )
+}
+
+/** The initials of someone. Without a name: a passing customer. */
+export function Avatar({ name, className }: { name: string | null; className?: string }) {
+  const shape = cn('grid size-10 shrink-0 place-items-center rounded-full text-sm font-semibold', className)
+  if (name === null) return <span aria-hidden="true" className={cn(shape, 'border border-dashed border-input text-muted-foreground')}><UserRound className="size-[45%]" /></span>
+  const words = name.trim().split(/\s+/)
+  const initials = [words[0], words.length > 1 ? words.at(-1) : undefined].map((word) => word?.[0] ?? '').join('').toUpperCase()
+  return <span aria-hidden="true" className={cn(shape, 'bg-gold/20 text-gold-deep')}>{initials}</span>
+}
+
+/** What happened on one day, under its name. Stays in sight while its rows scroll by. */
+export function DayGroup({ date, note, children }: { date: string; note?: string; children: ReactNode }) {
+  const { recentDay } = useFormat()
+  const written = longKey(date, 'day')
+  const near = recentDay(date)
+  const isNear = !/\d/.test(near)
+  return (
+    <section aria-label={isNear ? near : written}>
+      <h2 className="sticky top-0 z-10 flex items-baseline gap-2.5 border-y bg-muted px-5 py-2 text-sm">
+        <span className="font-semibold first-letter:uppercase">{isNear ? near : written}</span>
+        {isNear && <span className="text-muted-foreground">{written}</span>}
+        {note && <span className="ml-auto text-muted-foreground">{note}</span>}
+      </h2>
+      <ul className="divide-y">{children}</ul>
+    </section>
+  )
+}
+
+/** Keeps the order: each day once, with what belongs to it. */
+export function byDay<T extends { businessDate: string }>(entries: T[]): [string, T[]][] {
+  const days = new Map<string, T[]>()
+  for (const entry of entries) days.set(entry.businessDate, [...(days.get(entry.businessDate) ?? []), entry])
+  return [...days]
 }
 
 /** Link of a table row that is "relative": the whole row opens it. */

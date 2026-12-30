@@ -12,7 +12,7 @@ import { launch, sleep } from './packaged.mjs'
 
 const folder = process.argv[2]
 if (!folder) throw new Error('Usage: node scripts/smoke-packaged.mjs <win-unpacked>')
-const exe = path.join(folder, 'Misk Fragrance.exe')
+const exe = path.join(folder, 'FragDesk.exe')
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'misk-smoke-'))
 const checks = []
 const check = (name, ok) => checks.push([name, ok])

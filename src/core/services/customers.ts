@@ -1,4 +1,4 @@
-import { and, eq, ne, sql } from 'drizzle-orm'
+import { and, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { ParsedInputOf } from '@shared/ipc/contract'
 import { AppError } from '@shared/result'
 import type { CustomerDetail, CustomerSummary } from '@shared/types'
@@ -31,7 +31,7 @@ export function customerService({ db, now }: ServiceContext) {
       })
       .from(customers)
       .leftJoin(sales, eq(sales.customerId, customers.id))
-      .where(id === undefined ? undefined : eq(customers.id, id))
+      .where(and(isNull(customers.deletedAt), id === undefined ? undefined : eq(customers.id, id)))
       .groupBy(customers.id)
       .all()
       .map(({ customer, saleCount, bottles, lastSaleDate, spent }) => ({
@@ -69,7 +69,7 @@ export function customerService({ db, now }: ServiceContext) {
           from sale_items i join sales s on s.id = i.sale_id join products p on p.id = i.product_id
           where s.customer_id = ${id} group by i.product_id having bottles > 0 order by bottles desc, p.name limit 5`),
         loyalty: activeRules(q).map((rule) => progressOf(rule, openStamps(q, rule, id, at))),
-        rewardHistory: rewardHistory(q, id),
+        rewardHistory: actor.features.has('loyalty') ? rewardHistory(q, id) : [],
         sales: readSales(q, eq(sales.customerId, id), 100)
       }
     },
@@ -80,7 +80,7 @@ export function customerService({ db, now }: ServiceContext) {
         const { id: inputId, ...rest } = input
         const before = inputId === undefined ? null : one(tx, inputId)
         const key = phoneKey(rest.phone)
-        const twin = key && tx.select().from(customers).where(and(eq(customers.phoneKey, key), ne(customers.id, before?.id ?? 0))).get()
+        const twin = key && tx.select().from(customers).where(and(eq(customers.phoneKey, key), ne(customers.id, before?.id ?? 0), isNull(customers.deletedAt))).get()
         if (twin) throw new AppError('CONFLICT', `Ce numéro est déjà celui de ${twin.fullName}.`, { phone: `Déjà utilisé par ${twin.fullName}` })
         const at = now().getTime()
         const values = { ...rest, phoneKey: key, updatedAt: at }
@@ -107,6 +107,20 @@ export function customerService({ db, now }: ServiceContext) {
           entity: { type: 'customer', id: customer.id, label: customer.fullName }
         })
         return one(tx, input.id)
+      })
+    },
+
+    /** Gone from every list, with their loyalty. Their purchases stay in the accounts. */
+    remove(actor: Actor, id: number): void {
+      requirePermission(actor, 'customers.delete')
+      db.write((tx) => {
+        const customer = one(tx, id)
+        const at = now().getTime()
+        tx.update(customers).set({ isActive: false, updatedAt: at, deletedAt: at }).where(eq(customers.id, id)).run()
+        recordAudit(tx, {
+          at: now(), actor, action: 'customer.removed', entity: { type: 'customer', id, label: customer.fullName },
+          before: { ...trace(customer), ...(customer.rewards > 0 && { offerts_perdus: customer.rewards }) }
+        })
       })
     }
   }

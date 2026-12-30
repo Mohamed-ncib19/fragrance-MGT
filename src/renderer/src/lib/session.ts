@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { QueryCache, MutationCache, QueryClient, queryOptions } from '@tanstack/react-query'
+import { featureOf, type FeatureKey } from '@shared/features'
 import type { PermissionKey } from '@shared/permissions'
 import type { Result } from '@shared/result'
 import type { AppState, SessionUser, UpdateState } from '@shared/types'
@@ -75,9 +76,29 @@ export function adoptRestored(state: AppState): void {
  */
 export const UserContext = createContext<SessionUser | null>(null)
 
+export interface Person extends SessionUser {
+  /** Has the right, to something the boutique uses. */
+  can: (permission: PermissionKey) => boolean
+  /** Has the right, used or not: what may be given to others. */
+  holds: (permission: PermissionKey) => boolean
+  /** The boutique uses this part of the application. */
+  has: (feature: FeatureKey) => boolean
+}
+
 /** The signed-in user. Only used under the signed-in part of the application. */
-export function useUser(): SessionUser & { can: (permission: PermissionKey) => boolean } {
+export function useUser(): Person {
   const data = useContext(UserContext)
   if (!data) throw new Error('useUser requires a session')
-  return { ...data, can: (permission) => data.permissions.includes(permission) }
+  const holds = (permission: PermissionKey): boolean => data.permissions.includes(permission)
+  const has = (feature: FeatureKey): boolean => data.features.includes(feature)
+  return {
+    ...data, holds, has,
+    can: (permission) => {
+      const feature = featureOf(permission)
+      return holds(permission) && (feature === undefined || has(feature))
+    }
+  }
 }
+
+/** What people buy costs the boutique something: shown to those who follow its profit. */
+export const seesCosts = ({ can, has }: Person): boolean => has('finance') && can('finance.view')

@@ -7,19 +7,21 @@ import { nameKey } from '@shared/text'
 import type { BottleSize, ProductSummary } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
 import { attachments, bottleSizes, categories, products, productVariants, stockItems, variantCosts } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
 import { declareCosts, type DeclaredCost } from './costs'
 import { emptyStock, recordStartingStock, stockLevels, stockStatus } from './ledger'
 import { readSettings } from './settings'
 
+const seesCosts = (actor: Actor): boolean => actor.permissions.has('finance.view') && actor.features.has('finance')
+
 /** Perfumes, bottle sizes and prices. Costs only for those allowed to see them. */
-export function readProducts(q: Queryable, seesCosts: boolean, id?: number): ProductSummary[] {
+export function readProducts(q: Queryable, withCosts: boolean, id?: number): ProductSummary[] {
   const levels = stockLevels(q)
   // In order of declaration: the last one wins.
   const costs = new Map(
-    seesCosts ? q.select().from(variantCosts).orderBy(variantCosts.id).all().map((c) => [c.variantId, c.costMillimes]) : []
+    withCosts ? q.select().from(variantCosts).orderBy(variantCosts.id).all().map((c) => [c.variantId, c.costMillimes]) : []
   )
   const sizes = new Map(q.select().from(bottleSizes).all().map((s) => [s.id, s]))
   const pricesOf = new Map<number, (typeof productVariants.$inferSelect)[]>()
@@ -61,7 +63,7 @@ export function readProducts(q: Queryable, seesCosts: boolean, id?: number): Pro
 }
 
 const oneProduct = (q: Queryable, actor: Actor, id: number): ProductSummary => {
-  const [product] = readProducts(q, actor.permissions.has('finance.view'), id)
+  const [product] = readProducts(q, seesCosts(actor), id)
   if (!product) throw new AppError('NOT_FOUND', 'Parfum introuvable.')
   return product
 }
@@ -124,6 +126,7 @@ export function catalogService({ db, now }: ServiceContext) {
 
     saveSize(actor: Actor, input: ParsedInputOf<'sizes.save'>): BottleSize {
       requirePermission(actor, 'products.manage')
+      if (input.deductBottle) requireFeature(actor, 'supplies')
       return db.write((tx) => {
         const twin = tx
           .select({ id: bottleSizes.id })
@@ -173,7 +176,7 @@ export function catalogService({ db, now }: ServiceContext) {
 
     listProducts(actor: Actor): ProductSummary[] {
       requirePermission(actor, 'products.view')
-      return readProducts(db.orm, actor.permissions.has('finance.view'))
+      return readProducts(db.orm, seesCosts(actor))
     },
 
     saveProduct(actor: Actor, input: ParsedInputOf<'products.save'>): ProductSummary {

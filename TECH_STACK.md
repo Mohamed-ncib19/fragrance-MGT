@@ -20,8 +20,7 @@ open source under permissive licences (MIT, ISC, Apache-2.0; fonts under OFL).
 - **cn** (by the shadcn author): merges Tailwind classes. Bundled at build time.
 - **React Hook Form 7** for forms, **Sonner** for notifications.
 - **Recharts 3** for charts.
-- Fonts bundled for offline use: **Gilda Display** (wordmark), **Hanken Grotesk**
-  (everything else, with tabular figures).
+- Fonts bundled for offline use: **Hanken Grotesk**, with tabular figures.
 
 ## Documents
 

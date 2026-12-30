@@ -31,7 +31,7 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
   `cash_movements`. A bug in the application cannot rewrite
   history silently.
 - A cash session can only be closed, once. Nothing enters a closed one.
-- A trigger refuses any movement on a deleted article.
+- A trigger refuses any movement on a deleted article, and any sale to a deleted customer.
 - Triggers also refuse a stock below zero, more bottles returned than sold, and a
   loyalty stamp used twice.
 - `business_settings` and `setup_state` are limited to one row by a constraint.
@@ -44,7 +44,8 @@ Schema source: `src/core/db/schema.ts`. Migrations: `drizzle/`.
 - **setup_state** — one row. Wizard step reached, answers so far (never the
   password), completion date.
 - **business_settings** — one row. Identity, contact, currency, language, date
-  format, receipt, backup and stock preferences.
+  format, receipt, backup and stock preferences. `disabled_features` lists what the owner
+  switched off; `cash_since`, when the drawer began to be counted again.
 - **attachments** — files stored on disk under their SHA-256, with type and size.
 - **roles** — name, description, `is_system`.
 - **role_permissions** — role × permission key.
@@ -75,7 +76,8 @@ Effective permissions = role permissions + `allow` − `deny`. The owner has all
 ### Phase 3 — Customers, sales, loyalty
 
 - **customers** — `phone_key` holds the digits only and is unique, so a number is
-  recognised however it is written.
+  recognised however it is written. Deleting sets `deleted_at` and keeps the row;
+  the uniqueness covers only customers still there.
 - **receipt_counters** — last number per year, incremented inside the sale.
 - **sales**, **sale_items** — amounts, copies of the name and price, and the empty
   bottle taken. The status is computed from the refunds.

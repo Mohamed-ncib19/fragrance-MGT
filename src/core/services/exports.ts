@@ -131,15 +131,17 @@ export function buildReport(q: Queryable, actor: Actor, period: Period, now: Dat
         columns: [{ label: 'Volume', width: 14 }, { label: 'Flacons', width: 10, numeric: true }, ...amountColumns(["Chiffre d'affaires"])],
         rows: report.bySize.map((s) => [text(formatQuantity(s.volumeMilli, 'ml')), number(s.bottles), money(s.revenueMillimes)])
       },
-      {
-        title: 'Clients', empty: 'Aucun client associé à une vente.',
-        note: `${count(customers.active, 'client')} sur la période, dont ${count(customers.added, 'nouveau', 'nouveaux')}. ${count(customers.anonymousSales, 'vente sans client', 'ventes sans client')}.`,
-        columns: [
-          { label: 'Client', width: 32 }, { label: 'Achats', width: 10, numeric: true }, { label: 'Flacons', width: 10, numeric: true },
-          ...amountColumns(['Total'])
-        ],
-        rows: customers.ranking.map((c) => [text(c.fullName), number(c.saleCount), number(c.bottles), money(c.spentMillimes)])
-      },
+      ...(customers ? [
+        {
+          title: 'Clients', empty: 'Aucun client associé à une vente.',
+          note: `${count(customers.active, 'client')} sur la période, dont ${count(customers.added, 'nouveau', 'nouveaux')}. ${count(customers.anonymousSales, 'vente sans client', 'ventes sans client')}.`,
+          columns: [
+            { label: 'Client', width: 32 }, { label: 'Achats', width: 10, numeric: true }, { label: 'Flacons', width: 10, numeric: true },
+            ...amountColumns(['Total'])
+          ],
+          rows: customers.ranking.map((c) => [text(c.fullName), number(c.saleCount), number(c.bottles), money(c.spentMillimes)])
+        }
+      ] : []),
       {
         title: 'Stock', empty: 'Aucun article.', note: 'Autonomie : jours de stock restants, au rythme de la période.',
         columns: [
@@ -166,7 +168,7 @@ export function exportService({ db, now }: ServiceContext, desktop: Desktop) {
       requirePermission(actor, 'reports.view')
       const period = resolvePeriod(query, businessDate(now()))
       const document = buildReport(db.orm, actor, period, now())
-      const target = await desktop.pickSave(`Misk rapport ${period.from} au ${period.to}.${format}`, format)
+      const target = await desktop.pickSave(`FragDesk rapport ${period.from} au ${period.to}.${format}`, format)
       if (!target) return null
       const content = format === 'xlsx' ? await toXlsx(document) : await desktop.renderPdf(toHtml(document), document.footer)
       try {

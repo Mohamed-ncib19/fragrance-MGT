@@ -312,7 +312,8 @@ function CustomerDialog({ customers, onChoose, onCreate, onClose }: {
   onCreate: (name: string) => void
   onClose: () => void
 }) {
-  const canCreate = useUser().can('customers.manage')
+  const { can, has } = useUser()
+  const [canCreate, hasLoyalty] = [can('customers.manage'), has('loyalty')]
   const [search, setSearch] = useState('')
   const digits = search.replace(/\D/g, '')
   const found = customers
@@ -323,7 +324,7 @@ function CustomerDialog({ customers, onChoose, onCreate, onClose }: {
       <DialogContent className="p-6 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold">Choisir un client</DialogTitle>
-          <DialogDescription>Ses achats compteront pour la fidélité.</DialogDescription>
+          <DialogDescription>{hasLoyalty ? 'Ses achats compteront pour la fidélité.' : 'La vente sera enregistrée à son nom.'}</DialogDescription>
         </DialogHeader>
         <Input
           type="search" autoFocus value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Rechercher un client"

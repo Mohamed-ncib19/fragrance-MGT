@@ -323,7 +323,7 @@ describe('reports', () => {
   it('tell new customers from those who came back', async () => {
     const { customers } = await (await activity()).run('reports.get', month)
     expect(customers).toMatchObject({ active: 2, added: 1, previousActive: 2, retained: 1, anonymousSales: 1 })
-    expect(customers.ranking.map((c) => [c.fullName, c.bottles])).toEqual([['Chaima Test', 3], ['Amira Test', 2]])
+    expect(customers!.ranking.map((c) => [c.fullName, c.bottles])).toEqual([['Chaima Test', 3], ['Amira Test', 2]])
   })
 
   it('measure what left the stock and how long the rest will last', async () => {

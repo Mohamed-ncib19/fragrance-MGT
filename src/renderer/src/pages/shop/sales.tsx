@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Printer, Undo2 } from 'lucide-react'
+import { cn } from 'cn'
+import { ArrowLeft, ChevronRight, Gift, Printer, Undo2 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { businessDate } from '@shared/dates'
@@ -16,7 +17,7 @@ import { EmptyState, ErrorState, ListSkeleton, PageHeader, Panel, StatusBadge } 
 import { Views } from '@/components/figures'
 import { Field } from '@/components/form'
 import { PrintReceipt } from '@/components/receipt'
-import { RowLink, SaleBadge, SearchInput } from '@/components/shop'
+import { Avatar, byDay, DayGroup, PerfumeImage, RowLink, SaleBadge, SearchInput } from '@/components/shop'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -47,6 +48,7 @@ export function SalesPage() {
     getNextPageParam: (page) => page.nextBeforeId
   })
   const entries = sales.data?.pages.flatMap((page) => page.entries)
+  const days = Object.assign({}, ...(sales.data?.pages.map((page) => page.days) ?? [])) as Record<string, number>
   const filtered = !!(search || from || to)
   return (
     <>
@@ -54,7 +56,7 @@ export function SalesPage() {
         title="Ventes passées" description="Ouvrez une vente pour revoir son détail ou réimprimer son reçu."
       />
       <Panel guide="sales-list">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b px-5 py-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-3.5">
           <SearchInput value={search} onChange={setSearch} label="Rechercher une vente" placeholder="Numéro de reçu ou client" />
           <Views label="Période" value={period} options={PERIODS} onChange={setPeriod} />
           {period === 'custom' && (
@@ -72,7 +74,7 @@ export function SalesPage() {
             description={filtered ? 'Modifiez la recherche ou la période.' : 'Chaque vente encaissée apparaîtra ici avec son reçu.'}
           />
         )}
-        {entries && entries.length > 0 && <SalesTable sales={entries} />}
+        {entries && entries.length > 0 && <SaleRows sales={entries} days={days} />}
         {sales.hasNextPage && (
           <div className="border-t p-3 text-center">
             <Button variant="ghost" disabled={sales.isFetchingNextPage} onClick={() => void sales.fetchNextPage()}>Afficher les ventes plus anciennes</Button>
@@ -83,9 +85,74 @@ export function SalesPage() {
   )
 }
 
-/** `withStatus` gives every sale its state and full date, as on the home page. */
-export function SalesTable({ sales, showCustomer = true, withStatus = false }: { sales: SaleSummary[]; showCustomer?: boolean; withStatus?: boolean }) {
-  const { money, moment, recent } = useFormat()
+/** The perfumes of a sale, the first in front. */
+function Pictures({ sale }: { sale: SaleSummary }) {
+  const images = [...new Map(sale.perfumes.map((p) => [p.productName, p.imageId])).values()].slice(0, 3)
+  return (
+    <span aria-hidden="true" className="relative h-12 w-17 shrink-0">
+      {images.map((imageId, index) => (
+        <span key={index} className="absolute top-0 left-0 origin-left rounded-lg ring-2 ring-card" style={{ zIndex: 3 - index, transform: `translateX(${index * 11}px) scale(${1 - index * 0.14})` }}>
+          <PerfumeImage imageId={imageId} className="size-12 rounded-lg" />
+        </span>
+      ))}
+      {sale.bottles > 1 && <span className="absolute -bottom-1 left-8 z-4 grid h-5 min-w-5 place-items-center rounded-full bg-sidebar px-1.5 text-xs font-semibold text-sidebar-accent-foreground ring-2 ring-card">{sale.bottles}</span>}
+    </span>
+  )
+}
+
+/** `ofCustomer`: on their own card, where the date matters and the name does not. */
+export function SaleRow({ sale, ofCustomer = false }: { sale: SaleSummary; ofCustomer?: boolean }) {
+  const { money, moment, time } = useFormat()
+  const free = sale.perfumes.reduce((n, p) => n + (p.isReward ? p.quantity : 0), 0)
+  return (
+    <li className="group relative flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-accent/50">
+      <Pictures sale={sale} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">
+          <RowLink to={`/ventes/${sale.id}`}>
+            {/* First, where the line is never cut: after its end it would widen the screen. */}
+            <span className="sr-only">Vente {sale.number} : </span>
+            {sale.perfumes.map((p, index) => (
+              <span key={index}>
+                {index > 0 && ', '}{p.productName} <span className="font-normal text-muted-foreground">{volume(p.volumeMilli)}{p.quantity > 1 && ` × ${p.quantity}`}</span>
+              </span>
+            ))}
+          </RowLink>
+        </p>
+        <p className="mt-0.5 truncate text-sm text-muted-foreground">{ofCustomer ? moment(sale.at) : time(sale.at)}, reçu {sale.number}, par {sale.userName}</p>
+      </div>
+      {!ofCustomer && (
+        <div className="flex w-46 shrink-0 items-center gap-2.5 max-lg:w-40">
+          <Avatar name={sale.customerName} className="size-8 text-xs" />
+          <span className={cn('min-w-0 truncate text-sm', !sale.customerName && 'text-muted-foreground')}>{sale.customerName ?? 'Client de passage'}</span>
+        </div>
+      )}
+      <div className="grid w-36 shrink-0 justify-items-end gap-1">
+        <span className={cn('text-base leading-tight font-semibold', sale.status === 'refunded' && 'font-medium text-muted-foreground line-through')}>{money(sale.totalMillimes)}</span>
+        {/* Paid is the rule: only what is out of the ordinary is worth a mark. */}
+        {sale.status !== 'completed'
+          ? <SaleBadge status={sale.status} />
+          : free > 0
+            ? <span className="inline-flex items-center gap-1 text-xs font-medium text-gold-deep"><Gift className="size-3.5" aria-hidden="true" />{plural(free, 'offert')}</span>
+            : sale.discount > 0 && <span className="text-xs text-muted-foreground">Remise {money(sale.discount)}</span>}
+      </div>
+      <ChevronRight className="size-4 shrink-0 text-input transition group-hover:translate-x-0.5 group-hover:text-gold" aria-hidden="true" />
+    </li>
+  )
+}
+
+/** Sales under the day they were made. `days` counts each day in full, beyond what is shown. */
+function SaleRows({ sales, days }: { sales: SaleSummary[]; days: Record<string, number> }) {
+  return byDay(sales).map(([date, entries]) => (
+    <DayGroup key={date} date={date} note={plural(days[date] ?? entries.length, 'vente')}>
+      {entries.map((sale) => <SaleRow key={sale.id} sale={sale} />)}
+    </DayGroup>
+  ))
+}
+
+/** The last sales, on the home page. */
+export function SalesTable({ sales }: { sales: SaleSummary[] }) {
+  const { money, moment } = useFormat()
   const canOpen = useUser().can('sales.view')
   return (
     <Table>
@@ -93,27 +160,23 @@ export function SalesTable({ sales, showCustomer = true, withStatus = false }: {
         <TableRow>
           <TableHead className="pl-5">Reçu</TableHead>
           <TableHead>Date</TableHead>
-          {showCustomer && <TableHead>Client</TableHead>}
+          <TableHead>Client</TableHead>
           <TableHead>Vendeur</TableHead>
           <TableHead className="text-right">Flacons</TableHead>
-          <TableHead className={withStatus ? 'text-right' : 'pr-5 text-right'}>Total</TableHead>
-          {withStatus && <TableHead className="pr-5 text-right">Statut</TableHead>}
+          <TableHead className="text-right">Total</TableHead>
+          <TableHead className="pr-5 text-right">Statut</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {sales.map((sale) => (
           <TableRow key={sale.id} className="relative">
-            <TableCell className="py-3 pl-5 font-medium">
-              {canOpen ? <RowLink to={`/ventes/${sale.id}`}>{sale.number}</RowLink> : sale.number}
-              {/* Paid is the rule: only the exception is worth a mark. */}
-              {!withStatus && sale.status !== 'completed' && <span className="ml-2.5"><SaleBadge status={sale.status} /></span>}
-            </TableCell>
-            <TableCell>{withStatus ? moment(sale.at) : recent(sale.at)}</TableCell>
-            {showCustomer && <TableCell className={sale.customerName ? '' : 'text-muted-foreground'}>{sale.customerName ?? 'Client de passage'}</TableCell>}
+            <TableCell className="py-3 pl-5 font-medium">{canOpen ? <RowLink to={`/ventes/${sale.id}`}>{sale.number}</RowLink> : sale.number}</TableCell>
+            <TableCell>{moment(sale.at)}</TableCell>
+            <TableCell className={sale.customerName ? '' : 'text-muted-foreground'}>{sale.customerName ?? 'Client de passage'}</TableCell>
             <TableCell>{sale.userName}</TableCell>
             <TableCell className="text-right">{sale.bottles}</TableCell>
-            <TableCell className={withStatus ? 'text-right font-medium' : 'pr-5 text-right font-medium'}>{money(sale.totalMillimes)}</TableCell>
-            {withStatus && <TableCell className="pr-5 text-right"><SaleBadge status={sale.status} /></TableCell>}
+            <TableCell className="text-right font-medium">{money(sale.totalMillimes)}</TableCell>
+            <TableCell className="pr-5 text-right"><SaleBadge status={sale.status} /></TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -170,10 +233,15 @@ export function SalePage() {
               {data.items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="py-3 pl-5">
-                    <p className="font-medium">{item.productName}</p>
-                    <p className="text-muted-foreground">
-                      {volume(item.volumeMilli)}{item.returned > 0 && `, ${plural(item.returned, 'retourné')}`}
-                    </p>
+                    <div className="flex items-center gap-3.5">
+                      <PerfumeImage imageId={item.imageId} className="size-12 rounded-lg" />
+                      <div>
+                        <p className="font-medium">{item.productName}</p>
+                        <p className="text-muted-foreground">
+                          {volume(item.volumeMilli)}{item.returned > 0 && `, ${plural(item.returned, 'retourné')}`}
+                        </p>
+                      </div>
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">{money(item.unitPrice)}</TableCell>
                   <TableCell className="text-right">{item.quantity}</TableCell>
@@ -185,13 +253,17 @@ export function SalePage() {
           </Table>
         </Panel>
         <Panel className="grid gap-4 p-5 text-sm">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Avatar name={data.customerName} />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs text-muted-foreground">Client</p>
+              {data.customerId && user.can('customers.view')
+                ? <Link to={`/clients/${data.customerId}`} className="block truncate font-medium underline-offset-4 hover:underline">{data.customerName}</Link>
+                : <p className="truncate font-medium">{data.customerName ?? 'Client de passage'}</p>}
+            </div>
             <SaleBadge status={data.status} />
-            {data.customerId && user.can('customers.view') && (
-              <Link to={`/clients/${data.customerId}`} className="font-medium underline-offset-4 hover:underline">{data.customerName}</Link>
-            )}
           </div>
-          <dl className="grid gap-2">
+          <dl className="grid gap-2 border-t pt-4">
             {[
               ['Sous-total', data.subtotal, data.subtotal !== data.totalMillimes], ['Fidélité', -data.rewards, data.rewards > 0], ['Remise', -data.discount, data.discount > 0]
             ].map(([label, value, shown]) => shown && (

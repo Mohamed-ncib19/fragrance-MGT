@@ -27,6 +27,7 @@ export function useFormat() {
     moment: (at: number) => formatDateTime(new Date(at), data?.dateFormat),
     /** For lists: "Aujourd'hui", "Hier", then the date. */
     recentDay: (date: string) => nearDay(date) ?? day(date),
+    time: (at: number) => formatDateTime(new Date(at)).slice(-5),
     /** The same with the time: "Hier, 18:05". */
     recent: (at: number) => {
       const date = new Date(at)

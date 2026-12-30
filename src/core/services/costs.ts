@@ -5,7 +5,7 @@ import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
 import type { Tx } from '../db/connection'
 import { variantCosts } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import { readSettings } from './settings'
 
@@ -36,6 +36,7 @@ export function declareCosts(
   })
   if (changed.length === 0) return
   requirePermission(actor, 'finance.manage')
+  requireFeature(actor, 'finance')
   if (effectiveFrom > today) throw new AppError('VALIDATION', 'La date des nouveaux coûts est dans le futur.', { costsFrom: 'Date future' })
   for (const { variantId, costMillimes, isFirst } of changed) {
     tx.insert(variantCosts)

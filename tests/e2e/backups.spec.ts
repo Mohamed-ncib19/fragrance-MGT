@@ -45,10 +45,10 @@ test('save outside the computer, then go back in time', async ({ boutique }) => 
     await page.getByRole('button', { name: 'Choisir un dossier' }).click()
     await expect(page.getByRole('heading', { name: 'Vos données ont une copie ailleurs' })).toBeVisible()
     await expect(page.getByText('Accessible', { exact: true })).toBeVisible()
-    expect(fs.readdirSync(outside)).toEqual([expect.stringMatching(/^Misk auto .*\.miskbackup$/)])
+    expect(fs.readdirSync(outside)).toEqual([expect.stringMatching(/^FragDesk auto .*\.fragdesk$/)])
     await expect(page.getByRole('row')).toHaveCount(3)
 
-    const file = path.join(outside, 'Ma copie.miskbackup')
+    const file = path.join(outside, 'Ma copie.fragdesk')
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath })
     }, file)
@@ -70,7 +70,7 @@ test('save outside the computer, then go back in time', async ({ boutique }) => 
     await dialog.getByLabel('Votre mot de passe actuel').fill(OWNER.password)
     await dialog.getByRole('button', { name: 'Restaurer' }).click()
 
-    await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
     await login(page)
     await expect(menu(page)).toBeVisible()
     expect(await saleCount(page)).toBe(1)
@@ -90,7 +90,7 @@ test('save outside the computer, then go back in time', async ({ boutique }) => 
 })
 
 test('a damaged database, then a new computer, start again from a backup', async ({ boutique }) => {
-  const file = path.join(boutique.dataDir, '..', `${path.basename(boutique.dataDir)}.miskbackup`)
+  const file = path.join(boutique.dataDir, '..', `${path.basename(boutique.dataDir)}.fragdesk`)
   try {
     const first = await boutique.open()
     await boutique.configure(first.page)
@@ -169,7 +169,7 @@ test('a copy leaves by WhatsApp and comes back by dropping it', async ({ boutiqu
   await expect(page.getByText(/^Numéro invalide/)).toBeVisible()
   await page.getByLabel('Votre numéro WhatsApp').fill('98 123 456')
   await page.getByRole('button', { name: 'Préparer la copie et ouvrir WhatsApp' }).click()
-  await expect(page.getByText(/^Copie prête : Misk .*\.miskbackup$/)).toBeVisible()
+  await expect(page.getByText(/^Copie prête : FragDesk .*\.fragdesk$/)).toBeVisible()
   await expect(page.getByLabel('Votre numéro WhatsApp')).toHaveValue('+216 98 123 456')
   const [url, file] = await app.evaluate(() => (globalThis as unknown as { seen: string[] }).seen)
   expect(url).toBe('https://web.whatsapp.com/send?phone=21698123456')
@@ -186,14 +186,14 @@ test('a copy leaves by WhatsApp and comes back by dropping it', async ({ boutiqu
 
   await sellOne(page)
   // As the browser names it once downloaded from the conversation.
-  const downloaded = path.join(boutique.dataDir, 'Misk (1).miskbackup')
+  const downloaded = path.join(boutique.dataDir, 'FragDesk (1).fragdesk')
   fs.copyFileSync(file!, downloaded)
   await dropFile(downloaded)
   await expect(dialog).toContainText("1 vente n'est pas dans cette sauvegarde et disparaîtra.")
   await shot(page, '105-dropped')
   await dialog.getByLabel('Votre mot de passe actuel').fill(OWNER.password)
   await dialog.getByRole('button', { name: 'Restaurer' }).click()
-  await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
   await login(page)
   await expect(menu(page)).toBeVisible()
   expect(await saleCount(page)).toBe(1)

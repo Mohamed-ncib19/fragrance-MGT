@@ -1,6 +1,6 @@
 # Architecture
 
-Misk Fragrance is an offline-first Windows desktop application. One process owns
+FragDesk is an offline-first Windows desktop application. One process owns
 the data, one window displays it, and nothing in the window can reach the data
 except through a fixed list of checked operations.
 
@@ -134,6 +134,14 @@ session can copy it. **Backups are not encrypted either**: they hold the custome
 and the accounts, and belong in a private place. Protect the Windows account with a password, and use
 BitLocker if the machine could be stolen.
 
+### Features switched off
+
+`src/shared/features.ts` lists what the owner can switch off. `business_settings` holds the
+keys that are off, so a feature added later starts switched on. `requirePermission` refuses
+an operation whose feature is off, whoever asks; the session carries the same list for the
+menu and the screens (`useUser().has`). `can` already takes it into account, except in
+the lists of rights, where `holds` gives the permission alone. Data is never erased.
+
 ## 6. Data location
 
 `%APPDATA%\Misk Fragrance\`
@@ -148,6 +156,10 @@ logs/                technical logs, no business data
 ```
 
 Updating or uninstalling the application does not touch this folder.
+
+The application was called Misk Fragrance until 0.5.0. The folder, the database file, the
+`misk://` scheme, the package name and the installer's `appId` keep the old name on
+purpose: changing one of them would lose the data or install a second application.
 
 ## 7. Startup states
 
@@ -173,7 +185,7 @@ written by a newer version is never replaced.
 
 ## 8. Backup and restoration
 
-A `.miskbackup` file is a ZIP with `manifest.json` (format version, size and SHA-256
+A `.fragdesk` file (`.miskbackup` until 0.5.0, still read) is a ZIP with `manifest.json` (format version, size and SHA-256
 of every other file), `database.sqlite` and `attachments/`. It is written under a
 temporary name, read again from end to end, then renamed: a file with its final name
 is complete.

@@ -1,12 +1,11 @@
-# Version 0.5.0
+# Version 0.6.0
 
-Votre boutique en un coup d'œil, une fiche pour chaque client, et une copie de vos données sur WhatsApp.
+L'application s'appelle maintenant FragDesk. Le nom de votre boutique reste en haut du menu.
 
-- **Boutique** : tous vos parfums en cartes. Une bande de couleur montre ce qui reste, et chaque volume indique combien de flacons vous pouvez encore vendre.
-- **Clients** : la liste à gauche, la fiche à droite, avec sa fidélité jusqu'au parfum offert.
-- **Copie par WhatsApp** : dans Réglages, Sauvegardes. L'application prépare la copie et ouvre WhatsApp Web sur votre numéro. Il ne reste qu'à y glisser le fichier.
-- **Restaurer** : déposez un fichier de sauvegarde sur l'écran des sauvegardes. Vous voyez ce qu'il contient avant de confirmer.
+- **Menu qui se ferme** : le bouton doré sur le bord du menu, ou Ctrl+B, le réduit à ses icônes.
+- **Ventes passées** : rangées par jour, avec la photo des parfums, le client, les cadeaux et les remises.
+- **Finances** : votre bénéfice d'abord, puis où part chaque dinar encaissé, et un graphique jour par jour.
+- **Supprimer un client** : la corbeille sur sa fiche. Ses ventes restent dans vos comptes. « Désactiver » est toujours là.
+- **Fonctions** : dans Réglages, désactivez ce qui ne vous sert pas. Rien n'est effacé.
 
-Dans les réglages, l'onglet « Boutique » s'appelle maintenant « Général ».
-
-Vos données sont conservées.
+Vos données sont conservées, et vos anciennes sauvegardes peuvent toujours être restaurées. Si l'ancienne icône est épinglée à la barre des tâches, épinglez la nouvelle à sa place.

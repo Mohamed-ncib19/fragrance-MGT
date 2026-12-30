@@ -1,5 +1,5 @@
-import type { PermissionKey } from '@shared/permissions'
 import { allowed, screenOf, SETTINGS } from './navigation'
+import type { Person } from './session'
 
 export interface GuideStep {
   title: string
@@ -10,13 +10,8 @@ export interface GuideStep {
   target?: string[]
 }
 
-interface Person {
-  fullName: string
-  can: (permission: PermissionKey) => boolean
-}
-
 /** Shown at the first sign-in. Only speaks of what this person may do. */
-export function tour({ fullName, can }: Person): GuideStep[] {
+export function tour({ fullName, can, has }: Pick<Person, 'fullName' | 'can' | 'has'>): GuideStep[] {
   const steps: (GuideStep | false)[] = [
     {
       title: `Bienvenue, ${fullName.split(' ')[0]}`,
@@ -25,8 +20,8 @@ export function tour({ fullName, can }: Person): GuideStep[] {
     {
       at: '/', target: ['menu'], title: 'Tout part de ce menu',
       text: can('sales.create')
-        ? 'Le bouton doré ouvre une vente. En dessous, ce que vous faites chaque jour, puis le reste, rangé par sujet.'
-        : 'En haut, ce que vous faites chaque jour. En dessous, le reste, rangé par sujet.'
+        ? 'Le bouton doré ouvre une vente. En dessous, tout le reste, rangé par sujet. La pastille dorée, sur le bord, réduit le menu à ses icônes.'
+        : 'Tout est rangé par sujet, en commençant par chaque jour. La pastille dorée, sur le bord, réduit le menu à ses icônes.'
     },
     can('products.manage') && {
       at: '/parfums', target: ['add-perfume'], title: 'Commencez par vos parfums',
@@ -41,7 +36,7 @@ export function tour({ fullName, can }: Person): GuideStep[] {
     can('sales.create') && {
       at: '/vente', target: ['cart'], title: 'Puis encaissez',
       text: can('customers.view')
-        ? 'Choisissez le client pour faire avancer sa fidélité, puis encaissez. La monnaie à rendre est calculée pour vous.'
+        ? `Choisissez le client ${has('loyalty') ? 'pour faire avancer sa fidélité' : 'si vous le connaissez'}, puis encaissez. La monnaie à rendre est calculée pour vous.`
         : 'Vérifiez le panier, puis encaissez. La monnaie à rendre est calculée pour vous.'
     },
     can('cash.manage') && {
@@ -50,13 +45,15 @@ export function tour({ fullName, can }: Person): GuideStep[] {
         ? "Le matin, comptez les espèces du tiroir et ouvrez. Le soir, comptez de nouveau : l'écart s'affiche."
         : 'Le matin, comptez les espèces du tiroir et ouvrez. Le soir, comptez de nouveau et fermez.'
     },
-    can('finance.view') && {
+    can('finance.view') && has('finance') && {
       at: '/finances', target: ['finance-result'], title: 'Ce que vous gagnez',
       text: 'Le bénéfice se calcule à partir de vos ventes, de ce que vos parfums vous coûtent et de vos dépenses.'
     },
-    allowed(SETTINGS, can).length > 0 && {
+    allowed(SETTINGS, { can, has }).length > 0 && {
       at: '/', target: ['settings'], title: 'Les réglages, une fois pour toutes',
-      text: 'Les règles de la boutique, les comptes de vos employés et les sauvegardes sont ici.'
+      text: can('settings.manage')
+        ? 'Les règles de la boutique, vos employés et les sauvegardes. Dans « Fonctions », désactivez ce qui ne vous sert pas.'
+        : 'Les règles de la boutique, les comptes de vos employés et les sauvegardes sont ici.'
     },
     {
       at: '/', target: ['next-step', 'help'], title: 'À vous de jouer',
@@ -78,11 +75,11 @@ const SCREENS: Record<string, GuideStep[]> = {
   '/vente': [
     { target: ['search'], title: 'Trouver un parfum', text: 'Tapez une partie du nom. Vos catégories, si vous en avez, filtrent la liste juste en dessous.' },
     { target: ['catalogue'], title: 'Choisir un volume', text: 'Un clic met un flacon dans le panier, un deuxième clic en met un autre. Un volume épuisé ne peut pas être choisi.' },
-    { target: ['customer'], title: 'Le client, si vous le connaissez', text: "Facultatif. Sans client, l'achat ne compte pas pour la fidélité." },
+    { target: ['customer'], title: 'Le client, si vous le connaissez', text: "Facultatif. L'achat s'ajoute à sa fiche, et à sa fidélité si vous en avez une." },
     { target: ['cart'], title: 'Le panier', text: "Changez les quantités, accordez une remise si vous y avez droit, puis encaissez. Rien n'est enregistré avant." }
   ],
   '/ventes': [
-    { target: ['sales-list'], title: 'Toutes les ventes', text: "Cliquez sur une vente pour la revoir, réimprimer son reçu ou la rembourser si vous y avez droit." }
+    { target: ['sales-list'], title: 'Toutes les ventes', text: "Rangées par jour. Cliquez sur une vente pour la revoir, réimprimer son reçu ou la rembourser si vous y avez droit." }
   ],
   '/caisse': [
     { target: ['cash'], title: 'Le tiroir', text: 'Ouvrez la caisse avec les espèces comptées le matin. « Compter et fermer » apparaît en haut dès qu\'elle est ouverte.' },
@@ -103,7 +100,7 @@ const SCREENS: Record<string, GuideStep[]> = {
   ],
   '/clients': [
     { target: ['customers'], title: 'Vos clients', text: 'Tapez un nom ou un numéro, puis cliquez sur la personne. Un client peut aussi être créé pendant une vente.' },
-    { target: ['customer-card'], title: 'Sa fiche', text: 'Sa fidélité, comptée jusqu\'au parfum offert, puis ses achats et ses parfums préférés.' }
+    { target: ['customer-card'], title: 'Sa fiche', text: 'Sa fidélité, comptée jusqu\'au parfum offert, puis ses achats et ses parfums préférés. « Désactiver » garde la fiche sans plus la proposer ; la corbeille la supprime.' }
   ],
   '/fidelite': [
     { target: ['loyalty-rules'], title: 'Vos règles', text: 'Combien de flacons acheter, lesquels comptent, et ce qui est offert. Vous pouvez en créer plusieurs.' },
@@ -111,11 +108,14 @@ const SCREENS: Record<string, GuideStep[]> = {
   ],
   '/finances': [
     { target: ['finance-tabs'], title: 'Trois vues', text: 'Le résultat, vos dépenses, et toutes les opérations une par une.' },
-    { target: ['finance-result'], title: 'De la vente au bénéfice', text: "Chaque ligne retire quelque chose de vos ventes. S'il manque un coût, le bénéfice n'est pas affiché plutôt que faux." }
+    { target: ['finance-result'], title: 'De la vente au bénéfice', text: "Ce qu'il vous reste, et où part chaque dinar encaissé. S'il manque un coût, le bénéfice n'est pas affiché plutôt que faux." }
   ],
   '/rapports': [
     { target: ['report-tabs'], title: 'Quatre rapports', text: 'Ventes, parfums, clients et stock, sur la période choisie à droite.' },
     { target: ['report-export'], title: 'Les emporter', text: 'En Excel pour calculer, en PDF pour imprimer ou envoyer.' }
+  ],
+  '/fonctions': [
+    { target: ['features'], title: 'Seulement ce qui vous sert', text: 'Désactivez une fonction : elle quitte le menu pour tout le monde. Ses données restent, et reviennent avec elle.' }
   ],
   '/sauvegardes': [
     { target: ['backup-place'], title: 'Une copie ailleurs', text: "Choisissez une clé USB ou un autre disque : si cet ordinateur tombe en panne, vos données restent." },

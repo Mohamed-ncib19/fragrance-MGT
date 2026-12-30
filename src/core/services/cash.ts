@@ -5,8 +5,8 @@ import { formatMoney } from '@shared/money'
 import { AppError } from '@shared/result'
 import type { CashFlows, CashSession, CashSessionPage, CashState } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
-import { cashMovements, cashSessions } from '../db/schema'
-import { requirePermission, type Actor } from './actor'
+import { businessSettings, cashMovements, cashSessions } from '../db/schema'
+import { requireFeature, requirePermission, type Actor } from './actor'
 import { recordAudit } from './audit'
 import type { ServiceContext } from './context'
 import { readSettings } from './settings'
@@ -49,6 +49,9 @@ export function cashService({ db, now }: ServiceContext) {
   const expectedOpening = (q: Queryable): number | null => {
     const last = q.select().from(cashSessions).where(eq(cashSessions.isOpen, false)).orderBy(desc(cashSessions.id)).limit(1).get()
     if (!last) return null
+    // Turned off and on again since: what the drawer went through is not known.
+    const countedSince = q.select({ at: businessSettings.cashSince }).from(businessSettings).get()?.at ?? 0
+    if (last.closedAt! < countedSince) return null
     const { since } = q.get<{ since: number }>(sql`
       select coalesce(sum(case direction when 'in' then amount_millimes else -amount_millimes end), 0) as since
       from payments where session_id is null and at >= ${last.closedAt}`)
@@ -152,6 +155,7 @@ export function cashService({ db, now }: ServiceContext) {
 
     move(actor: Actor, input: ParsedInputOf<'cash.move'>): void {
       requirePermission(actor, 'finance.manage')
+      requireFeature(actor, 'cash')
       db.write((tx) => {
         if (tx.select({ id: cashMovements.id }).from(cashMovements).where(eq(cashMovements.clientRef, input.clientRef)).get()) return
         const amount = input.direction === 'in' ? input.amountMillimes : -input.amountMillimes
@@ -167,6 +171,7 @@ export function cashService({ db, now }: ServiceContext) {
 
     sessions(actor: Actor, query: ParsedInputOf<'cash.sessions'>): CashSessionPage {
       requirePermission(actor, 'finance.view')
+      requireFeature(actor, 'cash')
       const filters: SQL[] = []
       if (query.from) filters.push(gte(cashSessions.businessDate, query.from))
       if (query.to) filters.push(lte(cashSessions.businessDate, query.to))

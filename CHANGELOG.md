@@ -2,6 +2,29 @@
 
 Versions follow [semantic versioning](https://semver.org).
 
+## [0.6.0] — 2026-12-30
+
+### Added
+- *Réglages, Fonctions*: the owner switches off what the boutique does not use (*Boutique*,
+  *Fournitures*, *Clients*, *Fidélité*, *Caisse*, *Finances*, *Rapports*). It leaves the menu
+  and the screens for everyone, and is refused by the services too. Nothing is erased.
+- A customer can be deleted: the card, the number, the notes and the loyalty leave every
+  screen for good, the sales keep the name. *Désactiver* stays, and is offered in the same window. A new permission,
+  `customers.delete`, held by the owner and administrators, and by *Responsable* in new
+  installations.
+- The menu closes to its icons (button on its edge, or Ctrl+B) and stays as it was left. In a
+  narrow window it opens over the screen.
+
+### Changed
+- The application is called **FragDesk**, with its own logo and icon. The name of the
+  boutique stays in the corner of the menu, on the sign-in screen and on receipts.
+- Backups are named `FragDesk …` and end in `.fragdesk`. Older `.miskbackup` files are still
+  restored. The data folder keeps its name, so nothing moves.
+- Past sales are grouped by day, and each line shows the perfumes with their picture, the
+  customer, and what is out of the ordinary: a gift, a discount, a refund.
+- Finances: the net profit first, then where the revenue goes, a chart by day or month with
+  its figures as a table, expenses by category, and operations grouped by day.
+
 ## [0.5.0] — 2026-12-27
 
 ### Added

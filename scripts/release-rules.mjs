@@ -43,7 +43,7 @@ export function releaseProblems({ version, tags, changelog, notes }) {
 export function feedProblems({ version, feed, files }) {
   const read = (key) => new RegExp(`^${key}: ['"]?(.+?)['"]?\\s*$`, 'm').exec(feed)?.[1]
   const problems = []
-  const name = `Misk-Fragrance-Setup-${version}.exe`
+  const name = `FragDesk-Setup-${version}.exe`
   if (read('version') !== version) problems.push(`latest.yml announces ${read('version')}, not ${version}`)
   if (read('path') !== name) problems.push(`latest.yml points to ${read('path')}, not ${name}`)
   const installer = files.get(name)

@@ -30,7 +30,7 @@ async function savedShop() {
 
   const sell = () => test.sell([{ variantId: test.variant(0) }])
   const count = async (): Promise<number> => (await test.run('sales.list', {})).entries.length
-  const save = async (name = 'copie.miskbackup'): Promise<string> => {
+  const save = async (name = 'copie.fragdesk'): Promise<string> => {
     test.desktop.saveTo = path.join(outside, name)
     await test.run('backups.create', undefined)
     return test.desktop.saveTo
@@ -83,19 +83,19 @@ describe('manual backup', () => {
     expect(JSON.parse(entries.get('manifest.json')!.toString())).toMatchObject({
       application: 'misk-fragrance', format: 1, kind: 'manual', boutique: 'Misk Fragrance (démo)', files: [{ name: 'database.sqlite' }, { name: picture }]
     })
-    expect(fs.readdirSync(test.outside)).toEqual(['copie.miskbackup'])
+    expect(fs.readdirSync(test.outside)).toEqual(['copie.fragdesk'])
 
     const state = await test.run('backups.state', undefined)
-    expect(state.entries).toMatchObject([{ kind: 'manual', fileName: 'copie.miskbackup', byName: 'Amira Démo', isAvailable: true, error: null }])
+    expect(state.entries).toMatchObject([{ kind: 'manual', fileName: 'copie.fragdesk', byName: 'Amira Démo', isAvailable: true, error: null }])
     expect(state.lastOutsideAt).toBe(state.lastSuccessAt)
     const { entries: audit } = await test.run('audit.list', { domain: 'backup' })
-    expect(audit).toMatchObject([{ action: 'backup.created', after: { fichier: 'copie.miskbackup' } }])
+    expect(audit).toMatchObject([{ action: 'backup.created', after: { fichier: 'copie.fragdesk' } }])
   })
 
   it('does nothing when the dialog is closed, and says why when the place is gone', async () => {
     const test = await savedShop()
     expect(await test.run('backups.create', undefined)).toBeNull()
-    test.desktop.saveTo = path.join(test.outside, 'debranchee', 'copie.miskbackup')
+    test.desktop.saveTo = path.join(test.outside, 'debranchee', 'copie.fragdesk')
     expect((await test.refused('backups.create', undefined)).message).toMatch(/clé USB/)
     expect((await test.run('backups.state', undefined)).entries).toMatchObject([{ kind: 'manual', isAvailable: false, error: expect.stringMatching(/clé USB/) }])
   })
@@ -112,7 +112,7 @@ describe('a copy for WhatsApp', () => {
     const test = await savedShop()
     const { name } = await test.run('backups.whatsapp', { phone: '98 123 456' })
     const file = path.join(test.paths.backups, name)
-    expect(name).toMatch(/^Misk .*\.miskbackup$/)
+    expect(name).toMatch(/^FragDesk .*\.fragdesk$/)
     expect(test.desktop.whatsapp).toEqual(['21698123456'])
     expect(test.desktop.shown).toEqual([file])
     expect(await test.choose(file)).toMatchObject({ sales: 1, missingSales: 0, hasImages: true })
@@ -159,7 +159,7 @@ describe('a file dropped on the window', () => {
     const file = await test.save()
     await test.sell()
     const preview = (await test.run('backups.drop', { path: file }))!
-    expect(preview).toMatchObject({ fileName: 'copie.miskbackup', sales: 1, missingSales: 1 })
+    expect(preview).toMatchObject({ fileName: 'copie.fragdesk', sales: 1, missingSales: 1 })
     expect(await test.refused('backups.restore', { token: preview.token, password: 'faux' })).toMatchObject({ code: 'VALIDATION' })
     await test.run('backups.restore', { token: preview.token, password: OWNER.password })
     await test.signIn()
@@ -171,8 +171,8 @@ describe('a file dropped on the window', () => {
     const text = path.join(test.outside, 'liste.txt')
     fs.writeFileSync(text, 'Bonjour')
     for (const file of [test.outside, text]) expect((await test.refused('backups.drop', { path: file })).message).toMatch(/n'est pas une sauvegarde/)
-    for (const file of ['', 'copie.miskbackup']) expect((await test.refused('backups.drop', { path: file })).message).toMatch(/pas encore sur cet ordinateur/)
-    expect((await test.refused('backups.drop', { path: path.join(test.outside, 'absent.miskbackup') })).message).toMatch(/pas accessible/)
+    for (const file of ['', 'copie.fragdesk']) expect((await test.refused('backups.drop', { path: file })).message).toMatch(/pas encore sur cet ordinateur/)
+    expect((await test.refused('backups.drop', { path: path.join(test.outside, 'absent.fragdesk') })).message).toMatch(/pas accessible/)
     expect(await test.count()).toBe(1)
   })
 })
@@ -187,7 +187,7 @@ describe('restoration', () => {
     fs.rmSync(test.paths.attachments, { recursive: true })
 
     const preview = await test.choose(file)
-    expect(preview).toMatchObject({ boutique: 'Misk Fragrance (démo)', fileName: 'copie.miskbackup', products: 2, sales: 1, missingSales: 2, hasImages: true })
+    expect(preview).toMatchObject({ boutique: 'Misk Fragrance (démo)', fileName: 'copie.fragdesk', products: 2, sales: 1, missingSales: 2, hasImages: true })
     expect(await test.count()).toBe(3)
 
     expect(await test.run('backups.restore', { token: preview.token, password: OWNER.password })).toMatchObject({ status: 'ready' })
@@ -210,7 +210,7 @@ describe('restoration', () => {
     expect(entries.map((e) => e.kind)).toEqual(['restore', 'manual'])
     const { entries: audit } = await test.run('audit.list', { domain: 'backup' })
     expect(audit[0]).toMatchObject({
-      action: 'backup.restored', actorName: 'Amira Démo', after: { fichier: 'copie.miskbackup', sauvegarde_de_securite: entries[0]!.fileName }
+      action: 'backup.restored', actorName: 'Amira Démo', after: { fichier: 'copie.fragdesk', sauvegarde_de_securite: entries[0]!.fileName }
     })
 
     // Changing one's mind: the safety copy is an ordinary backup.
@@ -267,7 +267,7 @@ describe('a backup that cannot be trusted', () => {
   it('is refused when cut short, altered or of another kind', async () => {
     const test = await savedShop()
     const good = fs.readFileSync(await test.save())
-    const file = path.join(test.outside, 'autre.miskbackup')
+    const file = path.join(test.outside, 'autre.fragdesk')
     fs.writeFileSync(file, good.subarray(0, Math.floor(good.length / 2)))
     await refuse(test, file, /endommagée/)
 
@@ -282,13 +282,13 @@ describe('a backup that cannot be trusted', () => {
     await refuse(test, file, /n'est pas une sauvegarde/)
     await zipTo(file, new Map([['manifest.json', Buffer.from('{"application":"autre"}')]]))
     await refuse(test, file, /n'est pas une sauvegarde/)
-    await refuse(test, path.join(test.outside, 'absent.miskbackup'), /clé USB/)
+    await refuse(test, path.join(test.outside, 'absent.fragdesk'), /clé USB/)
   })
 
   it('cannot write outside its folder nor smuggle a file', async () => {
     const test = await savedShop()
     const entries = await unzip(await test.save())
-    const file = path.join(test.outside, 'piege.miskbackup')
+    const file = path.join(test.outside, 'piege.fragdesk')
     const picture = [...entries.keys()].find((n) => n.startsWith('attachments/'))!
 
     await zipTo(file, entries, (name) => (name === picture ? `../../../../${name.slice(12)}` : name))
@@ -305,7 +305,7 @@ describe('a backup that cannot be trusted', () => {
   it('is refused when its content is valid but not what the manifest describes', async () => {
     const test = await savedShop()
     const entries = await unzip(await test.save())
-    const file = path.join(test.outside, 'retouche.miskbackup')
+    const file = path.join(test.outside, 'retouche.fragdesk')
 
     const database = path.join(test.outside, 'retouche.sqlite')
     fs.writeFileSync(database, entries.get('database.sqlite')!)
@@ -325,7 +325,7 @@ describe('a backup that cannot be trusted', () => {
     const test = await savedShop()
     const source = await test.save()
     const entries = await unzip(source)
-    const file = path.join(test.outside, 'futur.miskbackup')
+    const file = path.join(test.outside, 'futur.fragdesk')
     await zipTo(file, new Map([...entries, ['manifest.json', Buffer.from(JSON.stringify({ application: 'misk-fragrance', format: 2 }))]]))
     await refuse(test, file, /plus récente/)
 
@@ -488,7 +488,7 @@ describe('automatic backups', () => {
     const test = await savedShop()
     test.desktop.folder = test.outside
     await test.run('backups.pickFolder', undefined)
-    expect(fs.readdirSync(test.outside)).toEqual([expect.stringMatching(/^Misk auto 2026-12-24 10h00\.miskbackup$/)])
+    expect(fs.readdirSync(test.outside)).toEqual([expect.stringMatching(/^FragDesk auto 2026-12-24 10h00\.fragdesk$/)])
     expect(await automatic(test)).toHaveLength(2)
     expect(await test.run('backups.state', undefined)).toMatchObject({ folder: test.outside, isFolderAvailable: true, lastOutsideAt: expect.any(Number) })
 
@@ -529,7 +529,7 @@ describe('automatic backups', () => {
     const test = await savedShop()
     fs.mkdirSync(test.paths.backups, { recursive: true })
     fs.writeFileSync(path.join(test.paths.backups, 'notes.txt'), 'à garder')
-    test.desktop.saveTo = path.join(test.paths.backups, 'Misk main.miskbackup')
+    test.desktop.saveTo = path.join(test.paths.backups, 'FragDesk main.fragdesk')
     await test.run('backups.create', undefined)
     for (let day = 0; day < KEPT_AUTOMATIC + 2; day++) {
       await test.app.runScheduled()
@@ -537,8 +537,8 @@ describe('automatic backups', () => {
     }
     const names = fs.readdirSync(test.paths.backups)
     expect(names).toHaveLength(KEPT_AUTOMATIC + 2)
-    expect(names).toEqual(expect.arrayContaining(['notes.txt', 'Misk main.miskbackup']))
-    expect(names).not.toContain('Misk auto 2026-12-24 10h00.miskbackup')
+    expect(names).toEqual(expect.arrayContaining(['notes.txt', 'FragDesk main.fragdesk']))
+    expect(names).not.toContain('FragDesk auto 2026-12-24 10h00.fragdesk')
     expect(await automatic(test)).toHaveLength(KEPT_AUTOMATIC)
   }, 30_000)
 

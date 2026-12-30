@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { cn } from 'cn'
 import { Popover } from 'radix-ui'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Flame } from '@/components/brand/logo'
+import { AppIcon } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import type { GuideStep } from '@/lib/guide'
 
@@ -128,9 +128,9 @@ export function Guide({ steps, onClose }: { steps: GuideStep[]; onClose: () => v
           className="z-61 w-[23rem] rounded-xl bg-popover p-5 text-popover-foreground shadow-xl outline-none"
         >
           <div aria-live="polite">
-            {isWelcome && <Flame className="mb-4 h-11" />}
+            {isWelcome && <AppIcon className="mb-4" />}
             <div className="flex items-baseline justify-between gap-4">
-              <h2 id={titleId} className={isWelcome ? 'font-display text-2xl' : 'text-lg leading-snug font-semibold'}>{step.title}</h2>
+              <h2 id={titleId} className={isWelcome ? 'text-2xl font-semibold tracking-tight' : 'text-lg leading-snug font-semibold'}>{step.title}</h2>
               {!isWelcome && count > 1 && <p className="shrink-0 text-sm text-muted-foreground">{index + (hasWelcome ? 0 : 1)} sur {count}</p>}
             </div>
             <p className="mt-1.5 text-[0.95rem] leading-relaxed text-muted-foreground">{step.text}</p>

@@ -7,7 +7,7 @@ import { allocate, includedVat, priceSale, refundAmount, smallestAmount, withinD
 import { formatQuantity } from '@shared/quantity'
 import { AppError } from '@shared/result'
 import type { Cart, Settings } from '@shared/schemas'
-import type { Catalog, LoyaltyRule, Quote, SaleDetail, SalePage, SaleStatus, SaleSummary } from '@shared/types'
+import type { Catalog, LoyaltyRule, Quote, SaleDetail, SalePage, SaleStatus, SaleSummary, SoldBottle } from '@shared/types'
 import type { Queryable, Tx } from '../db/connection'
 import {
   bottleSizes, customers, loyaltyStamps, payments, products, productVariants, receiptCounters, saleItems, saleRefundLines,
@@ -52,7 +52,8 @@ interface Evaluation {
 // Outer columns are written in full inside subqueries: without a join, Drizzle
 // writes a bare "id", which SQLite reads as the id of the inner table.
 const SUMMARY = {
-  id: sales.id, number: sales.number, at: sales.at, businessDate: sales.businessDate, customerId: sales.customerId,
+  id: sales.id, number: sales.number, at: sales.at, businessDate: sales.businessDate,
+  customerId: sql<number | null>`case when ${customers.deletedAt} is null then ${sales.customerId} end`,
   customerName: customers.fullName, userName: users.fullName, totalMillimes: sales.total,
   subtotal: sales.subtotal, discount: sales.discount, rewards: sales.rewards, vatPercent: sales.vatPercent, vat: sales.vat,
   bottles: sql<number>`(select sum(quantity) from sale_items where sale_id = sales.id)`,
@@ -64,7 +65,7 @@ const statusOf = (bottles: number, returned: number): SaleStatus =>
   returned === 0 ? 'completed' : returned >= bottles ? 'refunded' : 'partially_refunded'
 
 export function readSales(q: Queryable, where: SQL | undefined, limit: number): SaleSummary[] {
-  return q
+  const rows = q
     .select(SUMMARY)
     .from(sales)
     .innerJoin(users, eq(users.id, sales.userId))
@@ -73,9 +74,21 @@ export function readSales(q: Queryable, where: SQL | undefined, limit: number): 
     .orderBy(desc(sales.id))
     .limit(limit)
     .all()
-    .map(({ returned, subtotal: _s, discount: _d, rewards: _r, vatPercent: _p, vat: _v, ...sale }) => ({
-      ...sale, status: statusOf(sale.bottles, returned)
-    }))
+  const sold = new Map<number, SoldBottle[]>(rows.map((sale) => [sale.id, []]))
+  const items = q
+    .select({
+      saleId: saleItems.saleId, productName: saleItems.productName, imageId: products.imageId, volumeMilli: saleItems.volumeMilli,
+      quantity: saleItems.quantity, isReward: saleItems.isReward
+    })
+    .from(saleItems)
+    .innerJoin(products, eq(products.id, saleItems.productId))
+    .where(inArray(saleItems.saleId, [...sold.keys()]))
+    .orderBy(saleItems.id)
+    .all()
+  for (const { saleId, ...bottle } of items) sold.get(saleId)!.push(bottle)
+  return rows.map(({ returned, subtotal: _s, rewards: _r, vatPercent: _p, vat: _v, ...sale }) => ({
+    ...sale, status: statusOf(sale.bottles, returned), perfumes: sold.get(sale.id)!
+  }))
 }
 
 export function salesService({ db, now }: ServiceContext) {
@@ -163,7 +176,10 @@ export function salesService({ db, now }: ServiceContext) {
 
     // Loyalty.
     const customer = cart.customerId === null ? null : q.select().from(customers).where(eq(customers.id, cart.customerId)).get()
-    if (cart.customerId !== null && !customer?.isActive) problem("Ce client n'est plus actif.")
+    if (cart.customerId !== null) {
+      if (!actor.features.has('customers')) problem('Les clients sont désactivés dans les réglages. Retirez le client de cette vente.')
+      else if (!customer?.isActive) problem("Ce client n'est plus actif.")
+    }
     const rules = activeRules(q)
     const hints = new Map<number, number>()
     const loyalty = customer
@@ -228,7 +244,7 @@ export function salesService({ db, now }: ServiceContext) {
     const status = statusOf(sale.bottles, returned)
     const items = q
       .select({
-        id: saleItems.id, productId: saleItems.productId, productName: saleItems.productName, volumeMilli: saleItems.volumeMilli,
+        id: saleItems.id, productId: saleItems.productId, productName: saleItems.productName, imageId: products.imageId, volumeMilli: saleItems.volumeMilli,
         unitPrice: saleItems.unitPrice, quantity: saleItems.quantity, gross: saleItems.gross, discount: saleItems.discount,
         net: saleItems.net, isReward: saleItems.isReward,
         returned: sql<number>`(select coalesce(sum(l.quantity), 0) from sale_refund_lines l where l.sale_item_id = sale_items.id)`,
@@ -390,10 +406,16 @@ export function salesService({ db, now }: ServiceContext) {
       if (query.customerId) filters.push(eq(sales.customerId, query.customerId))
       if (query.from) filters.push(gte(sales.businessDate, query.from))
       if (query.to) filters.push(lte(sales.businessDate, query.to))
-      if (query.beforeId) filters.push(lt(sales.id, query.beforeId))
-      const rows = readSales(db.orm, and(...filters), query.limit + 1)
+      const rows = readSales(db.orm, and(...filters, query.beforeId ? lt(sales.id, query.beforeId) : undefined), query.limit + 1)
       const entries = rows.slice(0, query.limit)
-      return { entries, nextBeforeId: rows.length > query.limit ? (entries.at(-1)?.id ?? null) : null }
+      const days = db.orm
+        .select({ day: sales.businessDate, count: sql<number>`count(*)` })
+        .from(sales)
+        .leftJoin(customers, eq(customers.id, sales.customerId))
+        .where(and(...filters, inArray(sales.businessDate, [...new Set(entries.map((sale) => sale.businessDate))])))
+        .groupBy(sales.businessDate)
+        .all()
+      return { entries, days: Object.fromEntries(days.map(({ day, count }) => [day, count])), nextBeforeId: rows.length > query.limit ? (entries.at(-1)?.id ?? null) : null }
     },
 
     get(actor: Actor, id: number): SaleDetail {

@@ -13,7 +13,7 @@ export function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     show: false,
-    title: 'Misk Fragrance',
+    title: 'FragDesk',
     backgroundColor: '#f7f2ee',
     webPreferences: {
       preload: path.join(import.meta.dirname, '../preload/index.cjs'),

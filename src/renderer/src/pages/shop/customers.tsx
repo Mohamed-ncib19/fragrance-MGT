@@ -9,20 +9,21 @@ import type { CustomerSummary } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
 import { useCart } from '@/lib/cart'
 import { plural, useFormat, volume } from '@/lib/format'
-import { useUser } from '@/lib/session'
+import { queryClient, useUser } from '@/lib/session'
 import { customersQuery, refreshShop } from '@/lib/shop'
 import { CustomerSheet } from '@/components/customer-sheet'
+import { DeleteButton, DeleteDialog } from '@/components/delete-dialog'
 import { EmptyState, ErrorState, ListSkeleton, Panel, StatusBadge } from '@/components/feedback'
 import { LoyaltyCard } from '@/components/loyalty-card'
-import { SearchInput } from '@/components/shop'
+import { Avatar, SearchInput } from '@/components/shop'
 import { Button } from '@/components/ui/button'
-import { SalesTable } from './sales'
+import { SaleRow } from './sales'
 
 /** Everyone on the left, one person on the right. Each side scrolls on its own, as at the till. */
 export function CustomersPage() {
   const chosen = Number(useParams().id) || null
   const navigate = useNavigate()
-  const { can } = useUser()
+  const { can, has } = useUser()
   const customers = useQuery(customersQuery)
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
@@ -42,7 +43,7 @@ export function CustomersPage() {
       {customers.isPending && <ListSkeleton rows={8} />}
       {customers.isError && <ErrorState error={customers.error} onRetry={() => void customers.refetch()} />}
       {customers.data?.length === 0 && (
-        <EmptyState title="Aucun client enregistré" description="Un client enregistré cumule ses achats pour obtenir un parfum offert." action={add} />
+        <EmptyState title="Aucun client enregistré" description={has('loyalty') ? 'Un client enregistré cumule ses achats pour obtenir un parfum offert.' : 'Enregistrez un client pour retrouver ses achats et ses parfums préférés.'} action={add} />
       )}
       {!!customers.data?.length && shown && (
         <div className="grid min-h-0 grid-cols-[21rem_minmax(0,1fr)] max-lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -78,12 +79,6 @@ export function CustomersPage() {
   )
 }
 
-function Avatar({ name, className }: { name: string; className?: string }) {
-  const words = name.trim().split(/\s+/)
-  const initials = [words[0], words.length > 1 ? words.at(-1) : undefined].map((word) => word?.[0] ?? '').join('').toUpperCase()
-  return <span aria-hidden="true" className={cn('grid size-10 shrink-0 place-items-center rounded-full bg-gold/20 text-sm font-semibold text-gold-deep', className)}>{initials}</span>
-}
-
 function Row({ customer, isCurrent }: { customer: CustomerSummary; isCurrent: boolean }) {
   const { money } = useFormat()
   const row = useRef<HTMLLIElement>(null)
@@ -115,14 +110,26 @@ function CustomerCard({ id }: { id: number }) {
   const navigate = useNavigate()
   const { can } = useUser()
   const { money, moment, recentDay } = useFormat()
-  const { setCustomer } = useCart()
+  const { cart, setCustomer } = useCart()
   const customer = useQuery({ queryKey: ['customers', id], queryFn: () => call(api.customers.get({ id })) })
-  const [editing, setEditing] = useState(false)
+  const [open, setOpen] = useState<'edit' | 'delete' | null>(null)
   const setActive = useMutation({
     mutationFn: (isActive: boolean) => call(api.customers.setActive({ id, isActive })),
     onSuccess: (saved) => {
       refreshShop()
       toast.success(saved.isActive ? `${saved.fullName} est de nouveau actif` : `${saved.fullName} n'est plus proposé à la caisse`)
+    },
+    onError: (error) => toast.error(errorMessage(error))
+  })
+  const remove = useMutation({
+    mutationFn: () => call(api.customers.remove({ id })),
+    onSuccess: () => {
+      if (cart.customerId === id) setCustomer(null)
+      toast.success(`La fiche de ${customer.data?.fullName} est supprimée`)
+      // Leaves before reading the list again: this person is no longer in it.
+      void navigate('/clients', { replace: true })
+      queryClient.removeQueries({ queryKey: ['customers', id] })
+      refreshShop()
     },
     onError: (error) => toast.error(errorMessage(error))
   })
@@ -135,7 +142,7 @@ function CustomerCard({ id }: { id: number }) {
     ['Dernière visite', data.lastSaleDate ? recentDay(data.lastSaleDate) : 'Pas encore venu']
   ]
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="mx-auto grid max-w-3xl grid-cols-1 gap-5">
       <Panel guide="customer-card" className="grid gap-5 p-5">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-4">
           <Avatar name={data.fullName} className="size-20 text-2xl" />
@@ -151,9 +158,10 @@ function CustomerCard({ id }: { id: number }) {
             {can('customers.manage') && (
               <>
                 <Button variant="ghost" disabled={setActive.isPending} onClick={() => setActive.mutate(!data.isActive)}>{data.isActive ? 'Désactiver' : 'Réactiver'}</Button>
-                <Button variant="outline" onClick={() => setEditing(true)}>Modifier</Button>
+                <Button variant="outline" onClick={() => setOpen('edit')}>Modifier</Button>
               </>
             )}
+            {can('customers.delete') && <DeleteButton name={data.fullName} disabled={remove.isPending} onClick={() => setOpen('delete')} />}
             {can('sales.create') && data.isActive && (
               <Button
                 onClick={() => {
@@ -177,10 +185,10 @@ function CustomerCard({ id }: { id: number }) {
         {data.notes && <div className="border-t pt-4"><h3 className="text-sm text-muted-foreground">Notes</h3><p className="mt-0.5 whitespace-pre-line">{data.notes}</p></div>}
       </Panel>
       <Panel>
-        <h3 className="border-b px-5 py-4 text-lg font-semibold">Achats</h3>
+        <h3 className="px-5 py-4 text-lg font-semibold">Achats</h3>
         {data.sales.length === 0
           ? <EmptyState title="Aucun achat" description="Associez ce client à la caisse pour enregistrer ses achats." />
-          : <SalesTable sales={data.sales} showCustomer={false} />}
+          : <ul className="divide-y border-t">{data.sales.map((sale) => <SaleRow key={sale.id} sale={sale} ofCustomer />)}</ul>}
       </Panel>
       {(data.favorites.length > 0 || data.rewardHistory.length > 0) && (
         <div className="grid items-start gap-5 xl:grid-cols-2">
@@ -212,7 +220,18 @@ function CustomerCard({ id }: { id: number }) {
           )}
         </div>
       )}
-      {editing && <CustomerSheet customer={data} onClose={() => setEditing(false)} />}
+      {open === 'edit' && <CustomerSheet customer={data} onClose={() => setOpen(null)} />}
+      {open === 'delete' && (
+        <DeleteDialog
+          name={data.fullName} onClose={() => setOpen(null)} onDelete={() => remove.mutate()}
+          instead={data.isActive && can('customers.manage') ? { label: 'Désactiver', onSelect: () => setActive.mutate(false) } : undefined}
+        >
+          <p>Cette suppression est définitive : sa fiche, son numéro{data.notes && ', vos notes'}{data.loyalty.length > 0 && ' et sa fidélité'} disparaissent de l'application.</p>
+          {data.rewards > 0 && <p className="font-medium text-warning">{data.rewards > 1 ? `${data.rewards} parfums offerts l'attendent encore : ils seront perdus.` : 'Un parfum offert l\'attend encore : il sera perdu.'}</p>}
+          <p>{data.saleCount === 0 ? "Aucune vente n'est à son nom." : data.saleCount === 1 ? 'Sa vente reste dans vos comptes, à son nom.' : `Ses ${data.saleCount} ventes restent dans vos comptes, à son nom.`}</p>
+          {data.isActive && can('customers.manage') && <p>Désactiver garde sa fiche, mais ne la propose plus à la vente.</p>}
+        </DeleteDialog>
+      )}
     </div>
   )
 }

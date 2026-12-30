@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { formatQuantity } from '@shared/quantity'
 import type { PeriodQuery } from '@shared/schemas'
-import type { Report } from '@shared/types'
+import type { CustomerFigures, Report } from '@shared/types'
 import { api, call, errorMessage } from '@/lib/api'
 import { plural, useFormat } from '@/lib/format'
 import { KIND_LABELS } from '@/lib/labels'
@@ -27,6 +27,7 @@ const VIEWS = [
 export function ReportsPage() {
   const { query, picker } = usePeriod()
   const { day } = useFormat()
+  const { has } = useUser()
   const [view, setView] = useState<(typeof VIEWS)[number]['value']>('sales')
   const report = useQuery(reportQuery(query))
   const period = report.data?.period
@@ -34,18 +35,18 @@ export function ReportsPage() {
     <>
       <PageHeader
         title="Rapports"
-        description={!period ? 'Ventes, parfums, clients et stock sur une période.' : period.from === period.to ? `Le ${day(period.from)}, comparé au ${day(period.previous.from)}.` : `Du ${day(period.from)} au ${day(period.to)}, comparé à la période du ${day(period.previous.from)} au ${day(period.previous.to)}.`}
+        description={!period ? 'Les chiffres de la boutique sur une période.' : period.from === period.to ? `Le ${day(period.from)}, comparé au ${day(period.previous.from)}.` : `Du ${day(period.from)} au ${day(period.to)}, comparé à la période du ${day(period.previous.from)} au ${day(period.previous.to)}.`}
         actions={<ExportMenu query={query} />}
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div data-guide="report-tabs"><Views label="Rapport" value={view} options={VIEWS} onChange={setView} /></div>
+        <div data-guide="report-tabs"><Views label="Rapport" value={view} options={VIEWS.filter(({ value }) => value !== 'customers' || has('customers'))} onChange={setView} /></div>
         <div className="flex flex-wrap items-center gap-2">{picker}</div>
       </div>
       {report.isPending && <Panel><ListSkeleton rows={8} /></Panel>}
       {report.isError && <Panel><ErrorState error={report.error} onRetry={() => void report.refetch()} /></Panel>}
       {report.data && view === 'sales' && <Sales report={report.data} />}
       {report.data && view === 'products' && <Products report={report.data} />}
-      {report.data && view === 'customers' && <Customers report={report.data} />}
+      {report.data?.customers && view === 'customers' && <Customers figures={report.data.customers} />}
       {report.data && view === 'stock' && <Stock report={report.data} />}
     </>
   )
@@ -132,10 +133,11 @@ function Products({ report }: { report: Report }) {
   )
 }
 
-function Customers({ report }: { report: Report }) {
+function Customers({ figures: c }: { figures: NonNullable<Report['customers']> }) {
   const { money } = useFormat()
   const canOpen = useUser().can('customers.view')
-  const c = report.customers
+  const name = ({ customerId, fullName }: CustomerFigures) =>
+    canOpen && customerId !== null ? <Link to={`/clients/${customerId}`} className="underline-offset-4 hover:underline">{fullName}</Link> : fullName
   return (
     <>
       <div className="grid gap-4 md:grid-cols-3">
@@ -155,9 +157,9 @@ function Customers({ report }: { report: Report }) {
               <TableRow><TableHead className="pl-5">Client</TableHead><TableHead className="text-right">Ventes</TableHead><TableHead className="text-right">Flacons</TableHead><TableHead className="pr-5 text-right">Achats</TableHead></TableRow>
             </TableHeader>
             <TableBody>
-              {c.ranking.map((r) => (
-                <TableRow key={r.customerId}>
-                  <TableCell className="py-3 pl-5 font-medium">{canOpen ? <Link to={`/clients/${r.customerId}`} className="underline-offset-4 hover:underline">{r.fullName}</Link> : r.fullName}</TableCell>
+              {c.ranking.map((r, index) => (
+                <TableRow key={index}>
+                  <TableCell className="py-3 pl-5 font-medium">{name(r)}</TableCell>
                   <TableCell className="text-right">{r.saleCount}</TableCell>
                   <TableCell className="text-right">{r.bottles}</TableCell>
                   <TableCell className="pr-5 text-right font-medium">{money(r.spentMillimes)}</TableCell>

@@ -22,14 +22,22 @@ const folders = process.argv.slice(2).map((folder) => path.resolve(folder))
 if (folders.length < 2) throw new Error('Usage: node scripts/test-installer.mjs <folder> <folder> [...]')
 const LOCAL = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local')
 const DATA = path.join(process.env.APPDATA ?? path.join(os.homedir(), 'AppData', 'Roaming'), 'Misk Fragrance')
+// Neither folder followed the change of name: an update goes where the program already is.
 const PLACE = path.join(LOCAL, 'Programs', 'misk-fragrance')
-const EXE = path.join(PLACE, 'Misk Fragrance.exe')
 if (!process.env.CI) throw new Error('This installs and removes the application for real: only on a computer that can be thrown away (CI=true).')
 for (const taken of [PLACE, DATA]) if (fs.existsSync(taken)) throw new Error(`Already there, refusing to touch it: ${taken}`)
 
 const OWNER = { username: 'amira', password: 'jasmin-de-nuit' }
 const versionOf = (folder) => /^version: (.+)$/m.exec(fs.readFileSync(path.join(folder, 'latest.yml'), 'utf8'))[1].trim()
-const setupOf = (folder) => path.join(folder, `Misk-Fragrance-Setup-${versionOf(folder)}.exe`)
+/** The program was called Misk Fragrance until 0.5.0. */
+const titleOf = (folder) => (fs.existsSync(path.join(folder, `Misk-Fragrance-Setup-${versionOf(folder)}.exe`)) ? 'Misk Fragrance' : 'FragDesk')
+const setupOf = (folder) => path.join(folder, `${titleOf(folder).replace(' ', '-')}-Setup-${versionOf(folder)}.exe`)
+const exeOf = (title) => path.join(PLACE, `${title}.exe`)
+const uninstallerOf = (title) => path.join(PLACE, `Uninstall ${title}.exe`)
+const shortcutsOf = (title) => [
+  path.join(os.homedir(), 'Desktop', `${title}.lnk`),
+  path.join(path.dirname(DATA), 'Microsoft', 'Windows', 'Start Menu', 'Programs', `${title}.lnk`)
+]
 const step = (text) => console.log(`ok   ${text}`)
 const must = (condition, text) => {
   if (!condition) throw new Error(`FAILED: ${text}`)
@@ -39,8 +47,8 @@ const today = () => {
   const now = new Date()
   return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-')
 }
-const processes = () =>
-  execFileSync('tasklist', ['/FI', 'IMAGENAME eq Misk Fragrance.exe', '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).match(/^"Misk Fragrance\.exe"/gm)?.length ?? 0
+const processes = (title) =>
+  execFileSync('tasklist', ['/FI', `IMAGENAME eq ${title}.exe`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).split('\n').filter((line) => line.startsWith(`"${title}.exe"`)).length
 
 /** Stands for GitHub. `mode` spoils the installer on purpose. */
 let feed = { folder: folders[0], mode: 'good' }
@@ -62,11 +70,11 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const address = `http://127.0.0.1:${server.address().port}`
 
 /** Opens the installed copy, with its update address turned to this computer. */
-async function open(options = {}) {
+async function open(title, options = {}) {
   fs.writeFileSync(
     path.join(PLACE, 'resources', 'app-update.yml'), `provider: generic\nurl: ${address}\nupdaterCacheDirName: misk-fragrance-updater\n`
   )
-  const app = await launch(EXE, DATA)
+  const app = await launch(exeOf(title), DATA)
   if (options.signIn !== false) {
     await app.page.getByLabel("Nom d'utilisateur").fill(OWNER.username)
     await app.page.getByLabel('Mot de passe', { exact: true }).fill(OWNER.password)
@@ -88,12 +96,13 @@ const ask = (page, domain, action, input) =>
 let app = null
 try {
   // --- First installation ---
+  const first = titleOf(folders[0])
   execFileSync(setupOf(folders[0]), ['/S'])
-  await until('the application is installed', 60, () => fs.existsSync(EXE) && fs.existsSync(path.join(PLACE, 'Uninstall Misk Fragrance.exe')))
+  await until('the application is installed', 60, () => fs.existsSync(exeOf(first)) && fs.existsSync(uninstallerOf(first)))
   step(`version ${versionOf(folders[0])} installs without an administrator password`)
-  must(fs.existsSync(path.join(os.homedir(), 'Desktop', 'Misk Fragrance.lnk')), 'a shortcut is on the desktop')
+  must(shortcutsOf(first).every((file) => fs.existsSync(file)), 'a shortcut is on the desktop and in the Start menu')
 
-  app = await open({ signIn: false })
+  app = await open(first, { signIn: false })
   await app.page.getByRole('heading', { name: 'Votre boutique' }).waitFor()
   await ask(app.page, 'setup', 'complete', {
     boutique: { name: 'Boutique de démonstration', phone: '', address: '', email: '', taxId: '', currency: 'TND', language: 'fr', logoId: null },
@@ -116,9 +125,10 @@ try {
   // --- One update after the other ---
   for (const [index, folder] of folders.slice(1).entries()) {
     const [from, to] = [versionOf(folders[index]), versionOf(folder)]
+    const [before, title] = [titleOf(folders[index]), titleOf(folder)]
     for (const mode of index === 0 ? ['cut', 'altered', 'good'] : ['good']) {
       feed = { folder, mode }
-      app = await open()
+      app = await open(before)
       await app.page.evaluate(() => {
         location.hash = '#/a-propos'
       })
@@ -147,14 +157,16 @@ try {
       await app.page.getByRole('button', { name: 'Installer et rouvrir' }).click()
       await Promise.race([app.exited, until('the application closes', 60, () => false)])
       step(`${from} closes to install ${to}`)
-      await until(`version ${to} opens by itself`, 120, () => processes() > 0 && fs.existsSync(EXE) && installedVersion() === to)
+      await until(`version ${to} opens by itself`, 120, () => processes(title) > 0 && fs.existsSync(exeOf(title)) && installedVersion(title) === to)
       step(`${to} opens by itself`)
       // Opened by the installer, so out of reach of this script: closed, then opened again.
-      await until('it settles', 30, () => processes() >= 3)
-      execFileSync('taskkill', ['/IM', 'Misk Fragrance.exe', '/F'], { stdio: 'ignore' })
-      await until('it is closed', 20, () => processes() === 0)
+      await until('it settles', 30, () => processes(title) >= 3)
+      execFileSync('taskkill', ['/IM', `${title}.exe`, '/F'], { stdio: 'ignore' })
+      await until('it is closed', 20, () => processes(title) === 0)
+      must(shortcutsOf(title).every((file) => fs.existsSync(file)), `the shortcuts open ${title}`)
+      if (before !== title) must(![exeOf(before), ...shortcutsOf(before)].some((file) => fs.existsSync(file)), `nothing named ${before} is left`)
 
-      app = await open()
+      app = await open(title)
       const info = await ask(app.page, 'app', 'info')
       must(info.version === to, `the application is version ${info.version}`)
       const products = await ask(app.page, 'products', 'list')
@@ -168,8 +180,9 @@ try {
   must(!log.includes('ERROR'), 'no error logged')
 
   // --- Uninstallation ---
-  execFileSync(path.join(PLACE, 'Uninstall Misk Fragrance.exe'), ['/S'])
-  await until('the program is removed', 60, () => !fs.existsSync(EXE))
+  const last = titleOf(folders.at(-1))
+  execFileSync(uninstallerOf(last), ['/S'])
+  await until('the program is removed', 60, () => !fs.existsSync(exeOf(last)))
   must(fs.existsSync(path.join(DATA, 'data', 'misk.sqlite')), "uninstalling keeps the shop's data")
 } catch (error) {
   console.error(String(error))
@@ -182,10 +195,10 @@ server.close()
 process.exit(0)
 
 /** Read from the program file itself. */
-function installedVersion() {
+function installedVersion(title) {
   try {
     return execFileSync(
-      'powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${EXE.replaceAll("'", "''")}').VersionInfo.ProductVersion`], { encoding: 'utf8' }
+      'powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath '${exeOf(title).replaceAll("'", "''")}').VersionInfo.ProductVersion`], { encoding: 'utf8' }
     ).trim().replace(/^(\d+\.\d+\.\d+)\.\d+$/, '$1')
   } catch {
     return ''
